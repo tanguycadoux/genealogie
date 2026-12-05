@@ -31,10 +31,13 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    # Documentation de l'API (django-ninja) servie localement, sans CDN.
+    "ninja",
     # Applications du projet
     "apps.core",
     "apps.genealogy",
     "apps.gedcom",
+    "apps.api",
     # Après apps.genealogy : son admin étend celle des lieux.
     "apps.geocoding",
 ]

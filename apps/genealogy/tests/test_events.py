@@ -259,6 +259,29 @@ def test_main_event_refuses_other_kinds(jean):
         jean.main_event(Event.Kind.RESIDENCE)
 
 
+def test_marriage_of_a_union(union, brest):
+    assert union.marriage is None
+    marriage = Event.objects.create(kind=Event.Kind.MARRIAGE, union=union, date="1875", place=brest)
+    Event.objects.create(kind=Event.Kind.DIVORCE, union=union, date="1890")
+
+    assert union.marriage == marriage
+    with pytest.raises(ValueError, match="pas un événement principal"):
+        union.main_event(Event.Kind.DIVORCE)
+
+
+def test_union_with_main_events_loads_marriages_in_one_query(
+    union, brest, django_assert_num_queries
+):
+    Event.objects.create(kind=Event.Kind.MARRIAGE, union=union, date="1875", place=brest)
+
+    with django_assert_num_queries(2):
+        marriages = [
+            (str(u.marriage.date), u.marriage.place.name) for u in Union.objects.with_main_events()
+        ]
+
+    assert marriages == [("1875", "Brest")]
+
+
 def test_with_main_events_avoids_one_query_per_person(
     jean, marie, paul, brest, django_assert_num_queries
 ):
