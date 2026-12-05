@@ -1,0 +1,47 @@
+{% load static %}<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Généalogie{% endblock %}</title>
+  <link rel="preload" href="{% static 'fonts/MaterialSymbolsRounded.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% static 'fonts/material-symbols.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  {% block head %}{% endblock %}
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="bg-surface-container border-b border-outline-variant">
+    <div class="mx-auto max-w-5xl px-4 h-16 flex items-center justify-between gap-4">
+      <a href="{% url 'core:home' %}" class="flex items-center gap-2 text-xl font-medium text-on-surface">
+        {% include "components/icon.html" with name="family_history" class="text-primary" %}
+        Généalogie
+      </a>
+      {# Liens de navigation : mêmes dimensions que components/button.html (hauteur 2,5rem, icône 1,125rem, marges 0,6875rem). #}
+      <nav aria-label="Navigation principale">
+        <ul class="flex items-center gap-1">
+          {% url 'core:home' as home_url %}
+          <li>
+            <a href="{{ home_url }}"
+               class="inline-flex h-10 items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium {% if request.path == home_url %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
+               {% if request.path == home_url %}aria-current="page"{% endif %}>
+              {% include "components/icon.html" with name="home" class="text-lg/none" %}
+              Accueil
+            </a>
+          </li>
+          <li>
+            <a href="{% url 'admin:index' %}"
+               class="inline-flex h-10 items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium text-on-surface-variant hover:bg-surface-container-high">
+              {% include "components/icon.html" with name="admin_panel_settings" class="text-lg/none" %}
+              Administration
+            </a>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main class="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

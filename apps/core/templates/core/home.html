@@ -1,12 +1,25 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Généalogie</title>
-</head>
-<body>
-  <h1>Généalogie</h1>
-  <p>Le projet est installé. Le gabarit de base arrive avec #2.</p>
-</body>
-</html>
+{% extends "base.html" %}
+
+{% block title %}Accueil · Généalogie{% endblock %}
+
+{% block content %}
+  {% url "admin:index" as admin_url %}
+  <section class="flex flex-col gap-6">
+    <h1 class="text-3xl font-normal">Bienvenue</h1>
+    <p class="max-w-prose text-on-surface-variant">
+      Outil personnel pour représenter un arbre généalogique : arbre classique,
+      frise verticale descendante et carte. Les données se saisissent pour l'instant
+      depuis l'administration.
+    </p>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      {% include "components/card.html" with title="Administration" text="Saisir et corriger les données de l’arbre." icon="admin_panel_settings" href=admin_url link_label="Ouvrir l'administration" %}
+      {% include "components/card.html" with title="Représentations" text="L'arbre, la frise et la carte arriveront dans les prochaines étapes." icon="map" %}
+    </div>
+
+    <div class="flex flex-wrap gap-3">
+      {% include "components/button.html" with label="Administration" icon="admin_panel_settings" href=admin_url %}
+      {% include "components/button.html" with label="Documentation" icon="menu_book" href="https://github.com/tanguycadoux/genealogie#readme" variant="outlined" %}
+    </div>
+  </section>
+{% endblock %}

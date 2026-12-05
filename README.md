@@ -34,7 +34,31 @@ python manage.py runserver
 
 L'application est sur <http://127.0.0.1:8000/>, l'administration sur <http://127.0.0.1:8000/admin/>.
 
-Après une mise à jour du dépôt, relancer `pip install -r requirements-dev.txt` et `python manage.py migrate`.
+Après une mise à jour du dépôt (`git pull`, changement de branche), relancer `pip install -r requirements-dev.txt`, `python manage.py migrate` et `scripts/tailwind.sh build`.
+
+## Styles et icônes
+
+Les styles utilisent [Tailwind CSS](https://tailwindcss.com/) v4 par son CLI autonome (sans Node) ; les icônes sont les [Material Symbols](https://fonts.google.com/icons) (style Rounded), servies localement : tout fonctionne hors ligne.
+
+Installer le CLI une fois (téléchargement d'environ 110 Mo, somme de contrôle vérifiée, binaire placé dans `bin/`, non versionné) :
+
+```bash
+scripts/install-tailwind.sh
+```
+
+Compiler la feuille de styles (`static/src/app.css` vers `static/css/app.css`, fichier généré et non versionné) :
+
+```bash
+scripts/tailwind.sh build   # compilation unique, minifiée
+scripts/tailwind.sh watch   # recompilation automatique pendant le développement
+```
+
+À relancer après chaque modification des gabarits (ou laisser `watch` tourner à côté de `runserver`) : Tailwind ne génère que les classes trouvées dans `templates/` et `apps/*/templates/`.
+
+- Couleurs du thème (inspirées de Material 3) : bloc `@theme` de `static/src/app.css` (`bg-primary`, `text-on-surface`…).
+- Gabarit de base : `templates/base.html` (blocs `title`, `head` et `content`).
+- Composants réutilisables dans `templates/components/` : `icon.html`, `button.html`, `card.html` ; leurs paramètres sont décrits en tête de chaque fichier. Exemple : `{% include "components/icon.html" with name="home" %}`.
+- Police et CSS des icônes : `static/fonts/` (licence Apache 2.0).
 
 ## Organisation du code
 

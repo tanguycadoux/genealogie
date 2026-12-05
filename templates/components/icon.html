@@ -1,0 +1,12 @@
+{% comment %}
+Icône Material Symbols Rounded (police servie localement).
+
+Paramètres :
+  name   (obligatoire) nom de l'icône, voir https://fonts.google.com/icons?icon.style=Rounded (ex. "home", "person").
+  label  (facultatif)  texte lu par les lecteurs d'écran ; sans label, l'icône est décorative.
+  class  (facultatif)  classes Tailwind supplémentaires (taille avec hauteur de ligne 1 : text-lg/none, text-xl/none… ; couleur : text-primary…).
+
+Exemples :
+  {% include "components/icon.html" with name="home" %}
+  {% include "components/icon.html" with name="person" label="Personne" class="text-xl/none text-primary" %}
+{% endcomment %}<span class="material-symbols-rounded select-none{% if class %} {{ class }}{% endif %}"{% if label %} role="img" aria-label="{{ label }}"{% else %} aria-hidden="true"{% endif %}>{{ name }}</span>

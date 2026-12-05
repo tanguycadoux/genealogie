@@ -1,0 +1,42 @@
+/*
+ * Source Tailwind CSS (v4) du projet.
+ * Compilée vers static/css/app.css par `scripts/tailwind.sh build` (ou `watch`).
+ * Ne pas modifier static/css/app.css à la main : ce fichier est généré et non versionné.
+ */
+
+/* Les fichiers analysés sont déclarés explicitement ci-dessous. */
+@import "tailwindcss" source(none);
+
+@source "../../templates/**/*.html";
+@source "../../apps/**/templates/**/*.html";
+
+/*
+ * Palette inspirée de Material 3 (schéma clair, teinte bleu-vert).
+ * Chaque variable --color-* crée les utilitaires correspondants
+ * (bg-primary, text-on-surface, border-outline-variant…) : pour changer
+ * les couleurs du site, il suffit de modifier les valeurs ici.
+ */
+@theme {
+  --color-primary: #006a6a;
+  --color-on-primary: #ffffff;
+  --color-primary-container: #9cf1f0;
+  --color-on-primary-container: #002020;
+  --color-secondary-container: #cce8e7;
+  --color-on-secondary-container: #051f1f;
+  --color-surface: #f4fbfa;
+  --color-on-surface: #161d1d;
+  --color-on-surface-variant: #3f4948;
+  --color-surface-container-low: #eef5f4;
+  --color-surface-container: #e9efee;
+  --color-surface-container-high: #e3e9e9;
+  --color-outline: #6f7979;
+  --color-outline-variant: #bec9c8;
+  --color-error: #ba1a1a;
+  --color-on-error: #ffffff;
+}
+
+@layer base {
+  body {
+    @apply bg-surface text-on-surface antialiased;
+  }
+}

@@ -1,0 +1,39 @@
+/*
+ * Police Material Symbols Rounded (variable), servie localement.
+ * Repris du CSS fourni par Google Fonts, avec l'URL pointant vers la copie locale.
+ * Usage : <span class="material-symbols-rounded">home</span>
+ * (ou, dans les gabarits, {% include "components/icon.html" with name="home" %}).
+ */
+@font-face {
+  font-family: "Material Symbols Rounded";
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: block;
+  src: url("MaterialSymbolsRounded.woff2") format("woff2");
+}
+
+/*
+ * Règles placées dans la couche « components » : les utilitaires Tailwind
+ * (couche « utilities », plus prioritaire) peuvent ainsi changer la taille
+ * ou la couleur d'une icône (text-lg/none, text-primary…). Hors couche,
+ * ces règles l'emporteraient sur tous les utilitaires.
+ */
+@layer components {
+  .material-symbols-rounded {
+    font-family: "Material Symbols Rounded";
+    font-weight: normal;
+    font-style: normal;
+    font-size: 1.5rem;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-block;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    -webkit-font-feature-settings: "liga";
+    font-feature-settings: "liga";
+    -webkit-font-smoothing: antialiased;
+    font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+  }
+}

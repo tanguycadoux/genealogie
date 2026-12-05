@@ -24,3 +24,7 @@ htmlcov/
 
 # Configuration locale
 .env
+
+# Tailwind : CLI autonome (scripts/install-tailwind.sh) et CSS compilé
+/bin/
+/static/css/app.css
