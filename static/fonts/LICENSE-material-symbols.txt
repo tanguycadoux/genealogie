@@ -1,9 +1,9 @@
-MaterialSymbolsOutlined.woff2
+MaterialSymbolsRounded.woff2
 
-Police Material Symbols Outlined (variable, axes FILL, GRAD, opsz, wght),
+Police Material Symbols Rounded (variable, axes FILL, GRAD, opsz, wght),
 © Google, distribuée sous licence Apache 2.0 :
 https://www.apache.org/licenses/LICENSE-2.0
 
 Source : https://github.com/google/material-design-icons
-Fichier d'origine : variablefont/MaterialSymbolsOutlined[FILL,GRAD,opsz,wght].woff2
+Fichier d'origine : variablefont/MaterialSymbolsRounded[FILL,GRAD,opsz,wght].woff2
 (commit 10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7), renommé sans crochets.

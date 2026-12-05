@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Généalogie{% endblock %}</title>
-  <link rel="preload" href="{% static 'fonts/MaterialSymbolsOutlined.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="{% static 'fonts/MaterialSymbolsRounded.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'fonts/material-symbols.css' %}">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   {% block head %}{% endblock %}
@@ -16,21 +16,22 @@
         {% include "components/icon.html" with name="family_history" class="text-primary" %}
         Généalogie
       </a>
+      {# Liens de navigation : mêmes dimensions que components/button.html (hauteur 2,5rem, icône 1,125rem, marges 0,6875rem). #}
       <nav aria-label="Navigation principale">
         <ul class="flex items-center gap-1">
           {% url 'core:home' as home_url %}
           <li>
             <a href="{{ home_url }}"
-               class="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium {% if request.path == home_url %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
+               class="inline-flex h-10 items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium {% if request.path == home_url %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
                {% if request.path == home_url %}aria-current="page"{% endif %}>
-              {% include "components/icon.html" with name="home" class="text-xl/none" %}
+              {% include "components/icon.html" with name="home" class="text-lg/none" %}
               Accueil
             </a>
           </li>
           <li>
             <a href="{% url 'admin:index' %}"
-               class="flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium text-on-surface-variant hover:bg-surface-container-high">
-              {% include "components/icon.html" with name="admin_panel_settings" class="text-xl/none" %}
+               class="inline-flex h-10 items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium text-on-surface-variant hover:bg-surface-container-high">
+              {% include "components/icon.html" with name="admin_panel_settings" class="text-lg/none" %}
               Administration
             </a>
           </li>
