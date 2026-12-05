@@ -40,7 +40,7 @@ Le cœur : personnes, unions, filiations, événements, lieux, sources et citati
 
 ### Extension du domaine : `apps.documents`
 
-Documents et fichiers rattachés aux personnes et aux événements (M8). Dépend du domaine ; le domaine ne la connaît pas.
+Documents et fichiers rattachés aux personnes et aux événements (M9). Dépend du domaine ; le domaine ne la connaît pas.
 
 ### Applications utilisatrices
 
@@ -53,7 +53,7 @@ Elles dépendent du domaine (et des documents), **jamais les unes des autres** :
   - **`importer`** : convertit l'arbre en objets du domaine, en une transaction (tout ou rien), avec un nombre de requêtes SQL fixe quel que soit le nombre de personnes (`bulk_create` par type, lieux créés niveau par niveau ; vérifié par les tests).
   - **`management`** : la commande, qui lit le fichier, appelle l'import et affiche le rapport.
 
-  Choix de conversion : ce que le domaine ne sait pas représenter va dans les notes de l'objet (heure de naissance, cause de décès, autres noms, date de l'acte cité…) ; les codes de lieux du `FORM` ne deviennent pas des lieux : le code INSEE est conservé sur la commune (`Place.insee_code`, utile au géocodage), le code postal, commun à plusieurs communes, ne l'est pas ; les médias (`OBJE`) ne sont pas importés (M8, #20), mais personnes, unions et sources gardent leur `gedcom_id` pour qu'on puisse les y rattacher plus tard en relisant le fichier.
+  Choix de conversion : ce que le domaine ne sait pas représenter va dans les notes de l'objet (heure de naissance, cause de décès, autres noms, date de l'acte cité…) ; les codes de lieux du `FORM` ne deviennent pas des lieux : le code INSEE est conservé sur la commune (`Place.insee_code`, utile au géocodage), le code postal, commun à plusieurs communes, ne l'est pas ; les médias (`OBJE`) ne sont pas importés (M9, #20), mais personnes, unions et sources gardent leur `gedcom_id` pour qu'on puisse les y rattacher plus tard en relisant le fichier.
 - **`apps.geocoding`** : la recherche de coordonnées des lieux (#12), par la commande `python manage.py geocode_places` et depuis l'administration des lieux (voir le README). Quatre niveaux, du plus bas au plus haut :
   - **`http`**, en **Python pur, sans Django ni domaine** : un client HTTP minimal (`urllib.request`, délai d'attente, User-Agent générique `genealogie-geocodage/1.0`) qui renvoie du JSON ou lève une erreur typée : introuvable (404), refus (429, 403), erreur passagère (réseau, 5xx, JSON illisible).
   - **`providers`** et **`models`**, indépendants entre eux. `providers`, en **Python pur** lui aussi : les fournisseurs de coordonnées, derrière une même interface (`query(place)` construit la requête, `lookup(query, http)` renvoie les coordonnées ou rien). Dans l'ordre : l'[API Découpage administratif](https://geo.api.gouv.fr/decoupage-administratif) pour une commune qui a un code INSEE (résultat exact, sans clé) ; sinon [Nominatim](https://nominatim.org/) (OpenStreetMap) avec le nom complet du lieu et de ses lieux englobants, restreint au pays (`countrycodes`) quand le dernier niveau est un pays connu. Ajouter ou retirer un fournisseur, c'est modifier la liste `DEFAULT_PROVIDERS`. `models` : le cache des réponses (`GeocodingCache`, une ligne par fournisseur et requête normalisée, « rien trouvé » compris).
@@ -115,7 +115,7 @@ La CI lance cette commande à chaque PR. Contrats actuels :
 
 À ajouter quand le code correspondant arrivera (dans la PR qui le crée) :
 
-- avec les affichages (M5 à M7) : une vérification que les modules de `static/js/` ne s'importent pas entre eux.
+- avec les affichages (M5 à M8 : graphe en réseau, arbre, frise, carte) : une vérification que les modules de `static/js/` ne s'importent pas entre eux.
 
 ## Ajouter une application
 
