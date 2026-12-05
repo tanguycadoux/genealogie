@@ -28,3 +28,6 @@ htmlcov/
 # Tailwind : CLI autonome (scripts/install-tailwind.sh) et CSS compilé
 /bin/
 /static/css/app.css
+
+# Validateur HTML local (python manage.py install_validator)
+/.vnu/

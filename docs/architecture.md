@@ -78,6 +78,7 @@ Ainsi on peut changer le stockage sans toucher aux affichages, ou refaire la fri
 - Un dossier `tests/` par application, avec pytest.
 - Le domaine se teste sans passer par les vues ; les dates (`dates`) se testent sans base de données.
 - Le contrat JSON a ses propres tests (M4) : un changement de forme fait échouer un test.
+- Le HTML des pages principales est validé par le Nu Html Checker du W3C, **en local** (`apps/core/tests/test_html_validation.py`, validateur installé par `python manage.py install_validator` ; voir le README). Erreurs et avertissements font échouer le test ; il est ignoré si le validateur est absent, sauf en CI (`REQUIRE_HTML_VALIDATOR=1`). Chaque nouvelle page s'ajoute à la liste `PAGES` du test, dans la PR qui la crée ; la clôture d'un milestone qui touche au HTML vérifie que cette liste couvre bien ses pages.
 
 ## Vérification
 
