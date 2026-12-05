@@ -43,7 +43,7 @@ include_external_packages = true
 name = "Couches : domaine en bas, applications utilisatrices indépendantes entre elles"
 type = "layers"
 layers = [
-    "apps.core | (apps.api) | (apps.gedcom) | (apps.geocoding)",
+    "apps.core | (apps.api) | apps.gedcom | (apps.geocoding)",
     "(apps.documents)",
     "apps.genealogy",
 ]
@@ -71,4 +71,20 @@ layers = [
     "models",
     "fields",
     "dates",
+]
+
+[[tool.importlinter.contracts]]
+name = "Lecture GEDCOM, conversions et rapport en Python pur (sans Django)"
+type = "forbidden"
+source_modules = ["apps.gedcom.reader", "apps.gedcom.convert", "apps.gedcom.report"]
+forbidden_modules = ["django", "apps.genealogy"]
+
+[[tool.importlinter.contracts]]
+name = "Niveaux internes de l'import GEDCOM : commande, puis import, puis lecteur et conversions"
+type = "layers"
+containers = ["apps.gedcom"]
+layers = [
+    "management",
+    "importer",
+    "reader | convert | report",
 ]

@@ -25,6 +25,12 @@ htmlcov/
 # Configuration locale
 .env
 
+# Fichiers GEDCOM : données familiales réelles, jamais dans le dépôt (seul le fichier
+# fictif des tests est versionné)
+*.ged
+*.GED
+!/apps/gedcom/tests/data/exemple.ged
+
 # Tailwind : CLI autonome (scripts/install-tailwind.sh) et CSS compilé
 /bin/
 /static/css/app.css
