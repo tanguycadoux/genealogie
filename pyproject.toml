@@ -43,7 +43,7 @@ include_external_packages = true
 name = "Couches : domaine en bas, applications utilisatrices indépendantes entre elles"
 type = "layers"
 layers = [
-    "apps.core | (apps.api) | apps.gedcom | (apps.geocoding)",
+    "apps.core | (apps.api) | apps.gedcom | apps.geocoding",
     "(apps.documents)",
     "apps.genealogy",
 ]
@@ -87,4 +87,21 @@ layers = [
     "management",
     "importer",
     "reader | convert | report",
+]
+
+[[tool.importlinter.contracts]]
+name = "Fournisseurs de coordonnées et couche HTTP en Python pur (sans Django ni domaine)"
+type = "forbidden"
+source_modules = ["apps.geocoding.http", "apps.geocoding.providers"]
+forbidden_modules = ["django", "apps.genealogy"]
+
+[[tool.importlinter.contracts]]
+name = "Niveaux internes du géocodage : admin et commande, puis géocodeur, puis cache et fournisseurs, puis HTTP"
+type = "layers"
+containers = ["apps.geocoding"]
+layers = [
+    "admin | management",
+    "geocoder",
+    "models | providers",
+    "http",
 ]

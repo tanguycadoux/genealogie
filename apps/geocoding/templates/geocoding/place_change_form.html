@@ -1,0 +1,32 @@
+{% extends "admin/change_form.html" %}
+{% load admin_urls %}
+{% comment %}
+Fiche d'un lieu, avec un bouton « Géocoder » (apps.geocoding). Le bouton est un petit
+formulaire POST placé dans les outils de l'objet, hors du formulaire principal ; il
+reprend l'apparence des liens voisins (« Historique »).
+{% endcomment %}
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    .object-tools form { display: inline; margin: 0; }
+    .object-tools button {
+      display: block; float: left; padding: 0.1875rem 0.75rem; border: 0;
+      border-radius: 0.9375rem; background: var(--object-tools-bg);
+      color: var(--object-tools-fg); font: inherit; font-weight: 400;
+      font-size: 0.6875rem; text-transform: uppercase; letter-spacing: 0.03rem;
+      cursor: pointer;
+    }
+    .object-tools button:hover { background: var(--object-tools-hover-bg); }
+  </style>
+{% endblock %}
+{% block object-tools-items %}
+  {% if original.can_be_geocoded and has_change_permission %}
+    <li>
+      <form method="post" action="{% url opts|admin_urlname:'geocode' original.pk|admin_urlquote %}">
+        {% csrf_token %}
+        <button type="submit">Géocoder</button>
+      </form>
+    </li>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

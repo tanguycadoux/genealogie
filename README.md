@@ -58,6 +58,26 @@ L'import crée personnes, unions, filiations, événements, lieux (avec leurs co
 
 **Le fichier `.ged` contient des données familiales : ne jamais le placer dans le dépôt.** Le garder hors du dossier du projet ; `.gitignore` écarte de toute façon les fichiers `*.ged`, sauf le fichier fictif des tests (`apps/gedcom/tests/data/exemple.ged`).
 
+## Géocodage
+
+Les lieux sans coordonnées peuvent être placés sur la carte par géocodage, **à la demande** :
+
+```bash
+python manage.py geocode_places --dry-run --limit 10   # essai : rien n'est enregistré
+python manage.py geocode_places                        # lieux sans coordonnées
+```
+
+- Une commune qui a un code INSEE (rempli par l'import GEDCOM) est cherchée par l'[API Découpage administratif](https://geo.api.gouv.fr/decoupage-administratif) (geo.api.gouv.fr, service public gratuit) : on obtient le centre de la commune, sans ambiguïté. Une commune disparue (fusionnée depuis) n'y figure plus : on passe alors à Nominatim.
+- Les autres lieux sont cherchés par [Nominatim](https://nominatim.org/) (OpenStreetMap), avec leur nom complet (« Brest, Finistère, Bretagne, France »).
+- Seuls des noms de lieux et des codes INSEE sont envoyés, au plus une requête par seconde par service. Les réponses, « rien trouvé » compris, sont gardées en cache : une requête n'est jamais posée deux fois.
+- Une coordonnée saisie à la main ou importée n'est **jamais** remplacée ; une coordonnée géocodée peut toujours être corrigée à la main (choisir alors « Saisie à la main » comme origine).
+- Options : `--limit N` (au plus N lieux), `--niveau municipality` (un niveau seulement : `country`, `region`, `department`, `municipality`, `locality`, `other` ; option répétable), `--refresh` (géocoder à nouveau les lieux déjà géocodés), `--no-cache` (ignorer le cache), `--purge-cache` (le vider), `--dry-run` (rien n'est enregistré sur les lieux ; le cache, lui, est rempli).
+- La commande affiche chaque lieu traité et un résumé (trouvés, introuvables, ignorés, erreurs, réponses depuis le cache). Une erreur passagère est comptée et le traitement continue ; il s'arrête après 5 erreurs d'affilée, ou dès que le service refuse les requêtes (trop de requêtes) : réessayer plus tard.
+
+Dans l'administration, la liste des lieux propose l'action « Géocoder les lieux sélectionnés » (20 lieux au plus à la fois : au-delà, utiliser la commande), et la fiche d'un lieu un bouton « Géocoder ». Les réponses en cache se consultent dans « Géocodage › Réponses en cache » ; supprimer une réponse la fait redemander (utile après avoir corrigé le nom d'un lieu introuvable).
+
+Données cartographiques : © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright), sous licence [ODbL](https://opendatacommons.org/licenses/odbl/). Communes : API Découpage administratif (geo.api.gouv.fr).
+
 ## Styles et icônes
 
 Les styles utilisent [Tailwind CSS](https://tailwindcss.com/) v4 par son CLI autonome (sans Node) ; les icônes sont les [Material Symbols](https://fonts.google.com/icons) (style Rounded), servies localement : tout fonctionne hors ligne.
@@ -85,7 +105,7 @@ scripts/tailwind.sh watch   # recompilation automatique pendant le développemen
 ## Organisation du code
 
 - `config/` : réglages et routes du projet.
-- `apps/` : les applications Django (`apps/genealogy` : le domaine et sa saisie par l'administration ; `apps/core` : pages générales ; `apps/gedcom` : import GEDCOM).
+- `apps/` : les applications Django (`apps/genealogy` : le domaine et sa saisie par l'administration ; `apps/core` : pages générales ; `apps/gedcom` : import GEDCOM ; `apps/geocoding` : géocodage des lieux).
 - `templates/`, `static/` : gabarits et fichiers statiques communs.
 
 Les couches, les règles de dépendances et leur vérification sont décrites dans [docs/architecture.md](docs/architecture.md).
