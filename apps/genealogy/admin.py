@@ -252,14 +252,15 @@ class UnionAdmin(admin.ModelAdmin):
 
 @admin.register(Place)
 class PlaceAdmin(admin.ModelAdmin):
-    list_display = ["__str__", "kind", "latitude", "longitude", "coordinates_source"]
+    list_display = ["__str__", "kind", "insee_code", "latitude", "longitude", "coordinates_source"]
     list_filter = ["kind", "coordinates_source"]
     # Chaque mot doit se trouver dans le nom du lieu ou de son lieu englobant :
     # « Brest Finistère » retrouve la bonne commune.
-    search_fields = ["name", "parent__name"]
+    # « =insee_code » : un code se cherche en entier (« 29019 »).
+    search_fields = ["name", "parent__name", "=insee_code"]
     autocomplete_fields = ["parent"]
     fieldsets = [
-        (None, {"fields": ["name", "kind", "parent", "notes"]}),
+        (None, {"fields": ["name", "kind", "parent", "insee_code", "notes"]}),
         (
             "Coordonnées",
             {

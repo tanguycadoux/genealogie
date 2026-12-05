@@ -22,11 +22,12 @@ CREATED_ORDER = (PERSONS, UNIONS, FILIATIONS, PLACES, EVENTS, SOURCES, CITATIONS
 # Éléments volontairement laissés de côté.
 IGNORED_MEDIA_RECORDS = "enregistrements média (OBJE), repris par #20"
 IGNORED_MEDIA_LINKS = "renvois vers un média (OBJE), repris par #20"
-IGNORED_PLACE_CODES = "codes de lieux (INSEE, code postal…)"
+IGNORED_PLACE_CODES = "codes de lieux (code postal…)"
 
 # Catégories d'avertissements.
 HEADER = "En-tête"
 UNREADABLE_LINES = "Lignes illisibles"
+INSEE_CODES = "Codes INSEE écartés (invalides, sans commune ou en conflit)"
 UNINTERPRETED_DATES = "Dates non interprétées (conservées telles quelles)"
 CUSTOM_TAGS = "Balises personnalisées (_XXX) ignorées"
 UNSUPPORTED_TAGS = "Balises non prises en charge, ignorées"

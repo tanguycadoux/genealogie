@@ -304,9 +304,62 @@ def test_places_with_header_form():
         == "Les Granges, Hautcourt, Val-Fictif, Région Imaginaire, Utopie"
     )
     assert report.created[r.PLACES] == 6
-    assert report.ignored[r.IGNORED_PLACE_CODES] == 4
+    assert report.ignored[r.IGNORED_PLACE_CODES] == 2  # les codes postaux
+    assert places["Brumeval"].insee_code == "99001"
+    # Le code va sur la commune, pas sur le lieu-dit ni sur les niveaux au-dessus.
+    assert places["Hautcourt"].insee_code == "99002"
+    assert places["Les Granges"].insee_code == ""
+    assert places["Utopie"].insee_code == ""
     birth = Event.objects.get(kind=Event.Kind.BIRTH)
     assert birth.place == places["Brumeval"]
+
+
+def test_insee_code_of_corsica_is_kept_in_upper_case():
+    run("0 @I1@ INDI", "1 BIRT", "2 PLAC , Brumeval, 2a004, , , , Utopie")
+    assert Place.objects.get(name="Brumeval").insee_code == "2A004"
+
+
+@pytest.mark.parametrize(
+    "plac",
+    [
+        ", Brumeval, 9900, , , , Utopie",  # mal formé
+        ", , 99001, , , Région Imaginaire, Utopie",  # pas de commune où le mettre
+    ],
+)
+def test_unusable_insee_code_is_warned(plac):
+    report = run("0 @I1@ INDI", "1 BIRT", f"2 PLAC {plac}")
+    assert not Place.objects.exclude(insee_code="").exists()
+    assert categories(report) == {r.INSEE_CODES: 1}
+
+
+def test_conflicting_insee_codes_keep_the_first():
+    report = run(
+        "0 @I1@ INDI",
+        "1 BIRT",
+        f"2 PLAC {BRUMEVAL}",
+        "1 DEAT",
+        "2 PLAC , Brumeval, 99009, , , Région Imaginaire, Utopie",
+    )
+    assert Place.objects.get(name="Brumeval").insee_code == "99001"
+    assert categories(report) == {r.INSEE_CODES: 1}
+
+
+def test_insee_code_completes_an_existing_place_without_replacing_one():
+    utopie = Place.objects.create(name="Utopie")
+    region = Place.objects.create(name="Région Imaginaire", parent=utopie)
+    brumeval = Place.objects.create(name="Brumeval", parent=region)
+    hautcourt = Place.objects.create(name="Hautcourt", parent=region, insee_code="99777")
+    report = run(
+        "0 @I1@ INDI",
+        "1 BIRT",
+        f"2 PLAC {BRUMEVAL}",
+        "1 DEAT",
+        "2 PLAC , Hautcourt, 99002, , , Région Imaginaire, Utopie",
+    )
+    brumeval.refresh_from_db()
+    hautcourt.refresh_from_db()
+    assert (brumeval.insee_code, hautcourt.insee_code) == ("99001", "99777")
+    assert categories(report) == {r.INSEE_CODES: 1}
 
 
 def test_places_without_header_form():

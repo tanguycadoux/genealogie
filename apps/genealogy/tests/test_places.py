@@ -182,3 +182,17 @@ def test_geocoding_never_overwrites_manual_or_imported_coordinates(source, expec
         name="Brest", latitude=Decimal(48), longitude=Decimal(-4), coordinates_source=source
     )
     assert place.can_be_geocoded is expected
+
+
+@pytest.mark.parametrize("code", ["29019", "2A004", "2B033"])
+def test_valid_insee_codes(brest, code):
+    brest.insee_code = code
+    brest.full_clean()
+
+
+@pytest.mark.parametrize("code", ["2901", "29 019", "2C004", "ABCDE"])
+def test_invalid_insee_codes_are_refused(brest, code):
+    brest.insee_code = code
+    with pytest.raises(ValidationError) as exc:
+        brest.full_clean()
+    assert exc.value.error_dict["insee_code"][0].code == "invalid_insee_code"

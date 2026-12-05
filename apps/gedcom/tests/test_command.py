@@ -68,7 +68,7 @@ def test_import_example():
     assert "  personnes : 5\n" in output
     assert "  enregistrements média (OBJE), repris par #20 : 2\n" in output
     assert "  renvois vers un média (OBJE), repris par #20 : 3\n" in output
-    assert "  codes de lieux (INSEE, code postal…) : 8\n" in output
+    assert "  codes de lieux (code postal…) : 4\n" in output
     assert "Avertissements (8) :" in output
     assert "  Dates non interprétées (conservées telles quelles) : 2\n" in output
     assert "    - ligne 107, @F2@ : CHIL\n" in output

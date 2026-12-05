@@ -37,7 +37,7 @@ def test_place_form_levels():
     assert FORM == (
         PlaceLevel.LOCALITY,
         PlaceLevel.MUNICIPALITY,
-        PlaceLevel.CODE,
+        PlaceLevel.INSEE,
         PlaceLevel.CODE,
         PlaceLevel.DEPARTMENT,
         PlaceLevel.REGION,
@@ -51,6 +51,8 @@ def test_place_form_levels():
         ("City", PlaceLevel.MUNICIPALITY),
         ("Zip code", PlaceLevel.CODE),
         ("Code postal", PlaceLevel.CODE),
+        ("Code INSEE", PlaceLevel.INSEE),
+        ("INSEE", PlaceLevel.INSEE),
         ("County", PlaceLevel.DEPARTMENT),
         ("State", PlaceLevel.REGION),
         ("Country", PlaceLevel.COUNTRY),
@@ -69,7 +71,8 @@ def test_split_place_with_form_drops_codes_and_empty_parts():
         ("Région Imaginaire", PlaceLevel.REGION),
         ("Brumeval", PlaceLevel.MUNICIPALITY),
     )
-    assert parts.codes == 2
+    assert parts.codes == 1
+    assert parts.insee_code == "99001"
     assert not parts.form_mismatch
 
 

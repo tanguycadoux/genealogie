@@ -50,7 +50,8 @@ class PlaceLevel(StrEnum):
     DEPARTMENT = "department"
     MUNICIPALITY = "municipality"
     LOCALITY = "locality"
-    CODE = "code"  # code INSEE, code postal… : pas un lieu
+    INSEE = "insee"  # code INSEE de la commune : pas un lieu, mais conservé sur la commune
+    CODE = "code"  # code postal… : pas un lieu, ni conservé
     UNKNOWN = "unknown"
 
 
@@ -69,6 +70,8 @@ def place_level(label: str) -> PlaceLevel:
     """La nature d'une partie de lieu d'après son libellé dans le ``FORM``."""
     key = unicodedata.normalize("NFKD", label).encode("ascii", "ignore").decode().lower()
     key = re.sub(r"[\s_\-.]", "", key)
+    if "insee" in key:
+        return PlaceLevel.INSEE
     if any(key == word or key.startswith(word) for word in _CODE_WORDS):
         return PlaceLevel.CODE
     for level, labels in _LEVEL_LABELS.items():
@@ -87,7 +90,8 @@ class PlaceParts:
     """Un ``PLAC`` découpé.
 
     ``levels`` va du plus vaste au plus précis (pays d'abord), sans parties vides ni
-    codes ; ``codes`` compte les codes non vides écartés. ``form_mismatch`` est vrai si
+    codes ; ``insee_code`` est le code INSEE (vide s'il manque) ; ``codes`` compte les
+    autres codes non vides écartés (code postal…). ``form_mismatch`` est vrai si
     le nombre de parties ne correspond pas au ``FORM`` : on a alors gardé toutes les
     parties non vides, sans nature connue.
     """
@@ -95,6 +99,7 @@ class PlaceParts:
     levels: tuple[tuple[str, PlaceLevel], ...]
     codes: int = 0
     form_mismatch: bool = False
+    insee_code: str = ""
 
 
 def split_place(value: str, form: tuple[PlaceLevel, ...] | None = None) -> PlaceParts:
@@ -102,16 +107,20 @@ def split_place(value: str, form: tuple[PlaceLevel, ...] | None = None) -> Place
 
     Avec un ``FORM`` du même nombre de parties, chaque partie prend sa nature et les
     codes sont écartés. Sans ``FORM`` (ou s'il ne correspond pas), toutes les parties non
-    vides deviennent des lieux.
+    vides deviennent des lieux. Le code INSEE, s'il est présent, est mis à part
+    (``insee_code``) : c'est à l'import de le rattacher à la commune.
     """
     parts = [_squeeze(part) for part in value.split(",")]
     mismatch = form is not None and len(form) != len(parts)
     if form is None or mismatch:
         levels = [(part, PlaceLevel.UNKNOWN) for part in parts if part]
         return PlaceParts(tuple(reversed(levels)), form_mismatch=mismatch)
-    kept = [(p, lvl) for p, lvl in zip(parts, form, strict=True) if p and lvl != PlaceLevel.CODE]
-    codes = sum(1 for p, lvl in zip(parts, form, strict=True) if p and lvl == PlaceLevel.CODE)
-    return PlaceParts(tuple(reversed(kept)), codes=codes)
+    pairs = [(p, lvl) for p, lvl in zip(parts, form, strict=True) if p]
+    not_places = (PlaceLevel.CODE, PlaceLevel.INSEE)
+    kept = [(p, lvl) for p, lvl in pairs if lvl not in not_places]
+    codes = sum(1 for _, lvl in pairs if lvl == PlaceLevel.CODE)
+    insee = next((p for p, lvl in pairs if lvl == PlaceLevel.INSEE), "")
+    return PlaceParts(tuple(reversed(kept)), codes=codes, insee_code=insee)
 
 
 # Coordonnées

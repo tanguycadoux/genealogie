@@ -50,7 +50,7 @@ python manage.py import_gedcom ~/chemin/vers/arbre.ged --dry-run   # simulation 
 python manage.py import_gedcom ~/chemin/vers/arbre.ged             # import réel
 ```
 
-L'import crée personnes, unions, filiations, événements, lieux (avec leurs coordonnées), sources et citations, en une seule transaction : en cas d'erreur, rien n'est enregistré. Il affiche un rapport : nombres d'éléments créés, éléments ignorés (médias `OBJE`, repris par #20 ; codes INSEE et postaux des lieux), puis les avertissements par catégorie avec quelques exemples localisés par numéro de ligne et identifiant (`--exemples N` pour en voir plus). Le rapport ne cite jamais le contenu du fichier.
+L'import crée personnes, unions, filiations, événements, lieux (avec leurs coordonnées), sources et citations, en une seule transaction : en cas d'erreur, rien n'est enregistré. Il affiche un rapport : nombres d'éléments créés, éléments ignorés (médias `OBJE`, repris par #20 ; codes postaux des lieux ; le code INSEE, lui, est conservé sur la commune), puis les avertissements par catégorie avec quelques exemples localisés par numéro de ligne et identifiant (`--exemples N` pour en voir plus). Le rapport ne cite jamais le contenu du fichier.
 
 - Les dates qui ne se lisent pas (calendrier julien ou républicain, texte libre…) sont conservées telles quelles et signalées.
 - Une base qui contient déjà des personnes est refusée, pour ne pas tout dupliquer en relançant l'import. `--force` ajoute quand même le fichier aux données existantes, sans rien supprimer ni fusionner (les lieux de même nom au même endroit sont réutilisés) ; un fichier déjà importé (mêmes identifiants GEDCOM) reste refusé.

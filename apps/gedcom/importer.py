@@ -25,6 +25,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+from django.core.exceptions import ValidationError
 from django.db import transaction
 
 from apps.gedcom import report as r
@@ -161,6 +162,7 @@ UNKNOWN_SOURCE_TITLE = "(source sans titre)"
 class _PlaceSpec:
     kind: str
     coordinates: tuple[Decimal, Decimal] | None = None
+    insee_code: str = ""
 
 
 @dataclass
@@ -487,18 +489,42 @@ class _Importer:
         if parts.codes:
             self.report.ignore(r.IGNORED_PLACE_CODES, parts.codes)
         path: tuple[str, ...] = ()
+        municipality: tuple[str, ...] | None = None
         for name, level in parts.levels:
             if len(name) > Place._meta.get_field("name").max_length:
                 self.report.warn(r.TRUNCATED, "partie de PLAC", line=node.line, xref=xref)
                 name = name[: Place._meta.get_field("name").max_length]
             path += (name,)
             self.places.setdefault(path, _PlaceSpec(PLACE_KINDS.get(level, "")))
+            if level == PlaceLevel.MUNICIPALITY:
+                municipality = path
+        if parts.insee_code:
+            self._insee_code(parts.insee_code, municipality, node, xref)
         for child in node.children:
             if child.tag == "MAP":
                 self._coordinates(child, path, xref)
             elif child.tag not in ("FORM", "NOTE", "SOUR"):
                 self._unsupported(child, xref)
         return path or None
+
+    def _insee_code(
+        self, code: str, municipality: tuple[str, ...] | None, node: Node, xref: str
+    ) -> None:
+        """Rattache le code INSEE à la commune du ``PLAC`` (le premier lu l'emporte)."""
+        code = code.upper()
+        try:
+            Place._meta.get_field("insee_code").run_validators(code)
+        except ValidationError:
+            municipality = None
+        if municipality is None:
+            # Code mal formé, ou ``PLAC`` sans commune : on ne sait pas où le mettre.
+            self.report.warn(r.INSEE_CODES, "PLAC", line=node.line, xref=xref)
+            return
+        spec = self.places[municipality]
+        if not spec.insee_code:
+            spec.insee_code = code
+        elif spec.insee_code != code:
+            self.report.warn(r.INSEE_CODES, "PLAC", line=node.line, xref=xref)
 
     def _coordinates(self, node: Node, path: tuple[str, ...], xref: str) -> None:
         lat_text, lon_text = node.value_of("LATI"), node.value_of("LONG")
@@ -626,9 +652,18 @@ class _Importer:
                 place = by_path.get(path)
                 if place is None:
                     parent = by_path[path[:-1]] if depth > 1 else None
-                    place = Place(name=path[-1], kind=spec.kind, parent=parent)
+                    place = Place(
+                        name=path[-1], kind=spec.kind, parent=parent, insee_code=spec.insee_code
+                    )
                     by_path[path] = place
                     new.append(place)
+                elif spec.insee_code:
+                    # Lieu déjà en base : on complète son code, sans jamais le remplacer.
+                    if not place.insee_code:
+                        place.insee_code = spec.insee_code
+                        to_update.append(place)
+                    elif place.insee_code != spec.insee_code:
+                        self.report.warn(r.INSEE_CODES, "lieu déjà présent en base")
                 if spec.coordinates is not None:
                     if place.has_coordinates:
                         if (place.latitude, place.longitude) != spec.coordinates:
@@ -636,12 +671,14 @@ class _Importer:
                         continue
                     place.latitude, place.longitude = spec.coordinates
                     place.coordinates_source = Place.CoordinatesSource.IMPORTED
-                    if place.pk is not None:
+                    if place.pk is not None and place not in to_update:
                         to_update.append(place)
             Place.objects.bulk_create(new)
             created += len(new)
         if to_update:
-            Place.objects.bulk_update(to_update, ["latitude", "longitude", "coordinates_source"])
+            Place.objects.bulk_update(
+                to_update, ["latitude", "longitude", "coordinates_source", "insee_code"]
+            )
         self.report.add_created(r.PLACES, created)
         return by_path
 
