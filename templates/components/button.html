@@ -1,0 +1,16 @@
+{% comment %}
+Bouton inspiré de Material 3. Rendu en lien <a> si href est fourni, sinon en <button>.
+
+Paramètres :
+  label   (obligatoire) texte du bouton.
+  icon    (facultatif)  nom d'une icône Material Symbols affichée avant le texte.
+  href    (facultatif)  URL : le bouton devient un lien.
+  variant (facultatif)  "filled" (par défaut), "tonal", "outlined" ou "text".
+  type    (facultatif)  type du <button> : "button" (par défaut), "submit" ou "reset".
+  class   (facultatif)  classes Tailwind supplémentaires.
+
+Exemples :
+  {% include "components/button.html" with label="Enregistrer" icon="save" type="submit" %}
+  {% url "admin:index" as admin_url %}
+  {% include "components/button.html" with label="Administration" href=admin_url variant="outlined" %}
+{% endcomment %}{% if href %}<a href="{{ href }}"{% else %}<button type="{{ type|default:'button' }}"{% endif %} class="inline-flex h-10 items-center justify-center gap-2 rounded-full text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40 {% if variant == 'tonal' %}bg-secondary-container px-6 text-on-secondary-container hover:shadow-sm{% elif variant == 'outlined' %}border border-outline px-6 text-primary hover:bg-primary/10{% elif variant == 'text' %}px-3 text-primary hover:bg-primary/10{% else %}bg-primary px-6 text-on-primary hover:shadow-md{% endif %}{% if class %} {{ class }}{% endif %}">{% if icon %}{% include "components/icon.html" with name=icon class="text-lg" only %}{% endif %}{{ label }}{% if href %}</a>{% else %}</button>{% endif %}

@@ -1,0 +1,28 @@
+{% comment %}
+Carte inspirée de Material 3 : titre, texte et lien facultatifs.
+
+Paramètres :
+  title      (obligatoire) titre de la carte.
+  text       (facultatif)  paragraphe de contenu.
+  icon       (facultatif)  nom d'une icône Material Symbols affichée à côté du titre.
+  href       (facultatif)  URL d'un lien affiché en bas de la carte.
+  link_label (facultatif)  texte de ce lien (par défaut « Ouvrir »).
+  class      (facultatif)  classes Tailwind supplémentaires.
+
+Exemple :
+  {% include "components/card.html" with title="Personnes" text="Rechercher une personne." icon="person" href="/" %}
+
+Un gabarit inclus ne peut pas recevoir de bloc de contenu : pour un contenu riche,
+reprendre les classes de la balise <article> ci-dessous.
+{% endcomment %}<article class="flex flex-col gap-3 rounded-xl border border-outline-variant bg-surface-container-low p-5{% if class %} {{ class }}{% endif %}">
+  <h2 class="flex items-center gap-2 text-lg font-medium text-on-surface">
+    {% if icon %}{% include "components/icon.html" with name=icon class="text-primary" only %}{% endif %}
+    {{ title }}
+  </h2>
+  {% if text %}<p class="text-sm text-on-surface-variant">{{ text }}</p>{% endif %}
+  {% if href %}
+    <div class="mt-auto pt-2">
+      {% include "components/button.html" with label=link_label|default:"Ouvrir" href=href variant="text" icon="arrow_forward" only %}
+    </div>
+  {% endif %}
+</article>

@@ -1,0 +1,14 @@
+{% comment %}
+Icône Material Symbols Outlined (police servie localement).
+
+Paramètres :
+  name   (obligatoire) nom de l'icône, voir https://fonts.google.com/icons (ex. "home", "person").
+  filled (facultatif)  si vrai, variante pleine de l'icône.
+  label  (facultatif)  texte lu par les lecteurs d'écran ; sans label, l'icône est décorative.
+  class  (facultatif)  classes Tailwind supplémentaires (taille : text-xl, text-4xl… ; couleur : text-primary…).
+
+Exemples :
+  {% include "components/icon.html" with name="home" %}
+  {% include "components/icon.html" with name="favorite" filled=True class="text-primary" %}
+  {% include "components/icon.html" with name="delete" label="Supprimer" %}
+{% endcomment %}<span class="material-symbols-outlined select-none{% if filled %} filled{% endif %}{% if class %} {{ class }}{% endif %}"{% if label %} role="img" aria-label="{{ label }}"{% else %} aria-hidden="true"{% endif %}>{{ name }}</span>
