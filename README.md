@@ -34,7 +34,7 @@ python manage.py runserver
 
 L'application est sur <http://127.0.0.1:8000/>, l'administration sur <http://127.0.0.1:8000/admin/>.
 
-Après une mise à jour du dépôt, relancer `pip install -r requirements-dev.txt` et `python manage.py migrate`.
+Après une mise à jour du dépôt (`git pull`, changement de branche), relancer `pip install -r requirements-dev.txt`, `python manage.py migrate` et `scripts/tailwind.sh build`.
 
 ## Styles et icônes
 
