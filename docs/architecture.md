@@ -54,7 +54,13 @@ Elles dépendent du domaine (et des documents), **jamais les unes des autres** :
   - **`management`** : la commande, qui lit le fichier, appelle l'import et affiche le rapport.
 
   Choix de conversion : ce que le domaine ne sait pas représenter va dans les notes de l'objet (heure de naissance, cause de décès, autres noms, date de l'acte cité…) ; les codes de lieux du `FORM` ne deviennent pas des lieux : le code INSEE est conservé sur la commune (`Place.insee_code`, utile au géocodage), le code postal, commun à plusieurs communes, ne l'est pas ; les médias (`OBJE`) ne sont pas importés (M8, #20), mais personnes, unions et sources gardent leur `gedcom_id` pour qu'on puisse les y rattacher plus tard en relisant le fichier.
-- **`apps.geocoding`** : la recherche de coordonnées des lieux (#12).
+- **`apps.geocoding`** : la recherche de coordonnées des lieux (#12), par la commande `python manage.py geocode_places` et depuis l'administration des lieux (voir le README). Quatre niveaux, du plus bas au plus haut :
+  - **`http`**, en **Python pur, sans Django ni domaine** : un client HTTP minimal (`urllib.request`, délai d'attente, User-Agent générique `genealogie-geocodage/1.0`) qui renvoie du JSON ou lève une erreur typée : introuvable (404), refus (429, 403), erreur passagère (réseau, 5xx, JSON illisible).
+  - **`providers`**, en **Python pur** lui aussi : les fournisseurs de coordonnées, derrière une même interface (`query(place)` construit la requête, `lookup(query, http)` renvoie les coordonnées ou rien). Dans l'ordre : l'[API Découpage administratif](https://geo.api.gouv.fr/decoupage-administratif) pour une commune qui a un code INSEE (résultat exact, sans clé) ; sinon [Nominatim](https://nominatim.org/) (OpenStreetMap) avec le nom complet du lieu et de ses lieux englobants, restreint au pays (`countrycodes`) quand le dernier niveau est un pays connu. Ajouter ou retirer un fournisseur, c'est modifier la liste `DEFAULT_PROVIDERS`. `models` : le cache des réponses (`GeocodingCache`, une ligne par fournisseur et requête normalisée, « rien trouvé » compris).
+  - **`geocoder`** : pour un lieu, consulte les fournisseurs dans l'ordre jusqu'au premier qui trouve ; lit d'abord le cache, n'appelle le réseau qu'en cas d'absence, après le délai d'une seconde par fournisseur (injectable, pour des tests instantanés) ; écrit les coordonnées arrondies à 6 décimales avec l'origine « géocodée », et seulement si `Place.can_be_geocoded` : une coordonnée saisie à la main ou importée n'est jamais remplacée.
+  - **`management`** et **`admin`** : la commande, et l'extension de la saisie des lieux. Le domaine ne connaît pas le géocodage : c'est `apps/geocoding/admin.py` qui désenregistre `Place` et réenregistre une sous-classe de `PlaceAdmin` avec l'action « Géocoder les lieux sélectionnés » (20 lieux au plus par action) et un bouton « Géocoder » sur la fiche. Retirer l'application rend la saisie d'origine ; elle doit donc venir après `apps.genealogy` dans `INSTALLED_APPS`.
+
+  **Ce qui sort** : seuls des noms de lieux (avec leur hiérarchie) et des codes INSEE sont envoyés, à geo.api.gouv.fr et nominatim.openstreetmap.org ; jamais de personne, de date ni de note. Les tests ne font aucun appel réseau (faux client HTTP, `urlopen` bloqué).
 
 Si deux d'entre elles ont besoin du même code, ce code descend dans le domaine (ou dans un module commun placé sous elles), au lieu qu'elles s'importent l'une l'autre.
 
@@ -97,12 +103,14 @@ lint-imports
 
 La CI lance cette commande à chaque PR. Contrats actuels :
 
-1. **Couches** : `apps.genealogy` en bas, `apps.documents` au-dessus, puis `apps.core`, `apps.api`, `apps.gedcom` et `apps.geocoding`, indépendantes entre elles. Une couche encore inexistante (`apps.documents`, `apps.api`, `apps.geocoding`) est notée entre parenthèses dans `pyproject.toml` : la règle s'appliquera dès sa création.
+1. **Couches** : `apps.genealogy` en bas, `apps.documents` au-dessus, puis `apps.core`, `apps.api`, `apps.gedcom` et `apps.geocoding`, indépendantes entre elles. Une couche encore inexistante (`apps.documents`, `apps.api`) est notée entre parenthèses dans `pyproject.toml` : la règle s'appliquera dès sa création.
 2. **Configuration** : aucune application n'importe `config`.
 3. **Dates en Python pur** : `apps.genealogy.dates` n'importe pas Django (#5).
 4. **Niveaux internes du domaine** : `admin` au-dessus de `services`, au-dessus de `models`, au-dessus de `fields`, au-dessus de `dates` ; un niveau n'importe jamais un niveau supérieur (#10). `admin` y figure (#9) pour garantir que rien, dans le domaine, ne dépend de l'interface de saisie.
 5. **Import GEDCOM en Python pur** : `apps.gedcom.reader`, `convert` et `report` n'importent ni Django ni le domaine (#11).
 6. **Niveaux internes de l'import** : `management` au-dessus d'`importer`, au-dessus de `reader`, `convert` et `report`, indépendants entre eux (#11).
+7. **Géocodage en Python pur** : `apps.geocoding.http` et `providers` n'importent ni Django ni le domaine (#12).
+8. **Niveaux internes du géocodage** : `admin` et `management` au-dessus de `geocoder`, au-dessus de `models` et `providers`, au-dessus de `http` (#12).
 
 À ajouter quand le code correspondant arrivera (dans la PR qui le crée) :
 

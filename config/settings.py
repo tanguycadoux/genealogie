@@ -35,6 +35,8 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.genealogy",
     "apps.gedcom",
+    # Après apps.genealogy : son admin étend celle des lieux.
+    "apps.geocoding",
 ]
 
 MIDDLEWARE = [
