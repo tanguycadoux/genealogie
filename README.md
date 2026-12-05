@@ -78,3 +78,11 @@ lint-imports         # règles de dépendances entre applications
 ```
 
 La CI (GitHub Actions) vérifie à chaque PR et sur `main` : formatage, lint, règles d'architecture, migrations à jour et tests. La configuration de ruff et de pytest est dans `pyproject.toml` ; les tests sont rangés dans un dossier `tests/` de chaque application.
+
+## Avancement
+
+Le travail est suivi en [issues regroupées en milestones](https://github.com/tanguycadoux/genealogie/milestones).
+
+### Milestones terminés
+
+- **M1 · Socle** : projet Django, Tailwind et Material Symbols servis en local, ruff, pytest et CI, documentation de l'architecture et vérification des dépendances entre couches.
