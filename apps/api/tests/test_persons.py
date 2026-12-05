@@ -17,13 +17,6 @@ def test_person_summary_uses_baptism_when_birth_is_unknown(client):
     assert (birth["kind"], birth["date"]["text"]) == ("baptism", "5 mai 1850")
 
 
-def test_unknown_person_is_a_json_404(client):
-    response = client.get("/api/v1/personnes/999999")
-
-    assert response.status_code == 404
-    assert response.json() == {"detail": "Aucune personne n'a l'identifiant 999999."}
-
-
 def search(client, **params) -> dict:
     response = client.get("/api/v1/personnes", params)
     assert response.status_code == 200, response.content

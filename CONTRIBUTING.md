@@ -83,7 +83,7 @@ chore/cloture-m05
 
 - **Une PR par issue**, avec `Closes #n` dans sa description, qui explique aussi les choix faits.
 - **Clôture d'un milestone** : sans issue, une branche `chore/cloture-mXX` et sa PR `chore: clôture de Mx (…)` : élagage des tests, validation HTML des pages du milestone, mise à jour du README.
-- **Avant d'ouvrir une PR**, les vérifications de la CI doivent passer en local : formatage et lint (ruff), règles d'architecture (`lint-imports`), migrations à jour (`python manage.py makemigrations --check --dry-run`), tests et validation HTML (pytest). Les autres commandes sont dans le README, section [Tests et qualité](README.md#tests-et-qualité).
+- **Avant d'ouvrir une PR**, les vérifications de la CI doivent passer en local : formatage et lint (ruff), règles d'architecture (import-linter), migrations à jour, tests et validation HTML (pytest). Les commandes sont dans le README, section [Tests et qualité](README.md#tests-et-qualité).
 
 ## Langue
 

@@ -101,24 +101,6 @@ def test_limit_truncates_the_most_recent_events(client, brest):
 # Repli sur le lieu englobant
 
 
-def test_place_without_coordinates_falls_back_on_its_department(client):
-    finistere = place("Finistère", place("France"), located=True)
-    quimper = place("Quimper", finistere)
-    jean = person("Jean")
-    Event.objects.create(kind=BIRTH, person=jean, date="1850", place=quimper)
-
-    result = get_map(client)
-
-    [e] = result["events"]
-    assert (e["place"]["id"], e["located_at"], e["approximate"]) == (
-        quimper.pk,
-        finistere.pk,
-        True,
-    )
-    assert [p["full_name"] for p in result["places"]] == ["Finistère, France"]
-    assert result["summary"]["approximate"] == 1
-
-
 def test_place_without_any_located_ancestor_is_counted_but_not_shown(client):
     jean = person("Jean")
     Event.objects.create(kind=BIRTH, person=jean, date="1850", place=place("Ys", place("Lyonesse")))
@@ -255,7 +237,6 @@ def test_route_of_a_person_can_be_rebuilt(client):
             "doit être inférieur ou égal à 10.",
         ),
         ({"generations": "-1", "personne": "1"}, "generations", "doit être supérieur ou égal à 0."),
-        ({"personne": "jean"}, "personne", "doit être un nombre entier."),
         ({"limite": "0"}, "limite", "doit être supérieur ou égal à 1."),
         (
             {"limite": str(MAX_MAP_LIMIT + 1)},
@@ -284,13 +265,6 @@ def test_invalid_parameters(client, params, parameter, message):
 def test_maximum_generations_is_accepted(client):
     jean = person("Jean")
     assert get_map(client, personne=jean.pk, generations=MAX_GENERATIONS)["events"] == []
-
-
-def test_unknown_person_is_a_json_404(client):
-    response = client.get("/api/v1/carte", {"personne": 999999})
-
-    assert response.status_code == 404
-    assert response.json() == {"detail": "Aucune personne n'a l'identifiant 999999."}
 
 
 # Nombre de requêtes

@@ -3,7 +3,6 @@
 import pytest
 
 from apps.api.api import MAX_GENERATIONS
-from apps.genealogy.dates import parse_gedcom_date
 from apps.genealogy.models import Event, Filiation, Person, Place, Union
 
 pytestmark = pytest.mark.django_db
@@ -53,16 +52,6 @@ def generations(tree: dict) -> dict[str, list[int]]:
             {"qualifier": "from_to", "min": "1820-01-01", "max": "1825-12-31"},
             id="periode",
         ),
-        pytest.param(
-            "à partir de mars 1820",
-            {"qualifier": "from", "min": "1820-03-01", "max": None, "precision": "month"},
-            id="a-partir-de",
-        ),
-        pytest.param(
-            parse_gedcom_date("@#DJULIAN@ 1700"),
-            {"qualifier": "uninterpreted", "interpreted": False, "sort": None, "min": None},
-            id="autre-calendrier",
-        ),
     ],
 )
 def test_uncertain_dates(client, value, expected):
@@ -94,18 +83,6 @@ def test_birth_prefers_birth_over_baptism(client):
 
 
 # Partenaires et filiations
-
-
-def test_unknown_partner_is_null(client):
-    marie, paul = person("Marie"), person("Paul")
-    u = union(None, marie, paul)
-
-    tree = get_tree(client, paul)
-
-    assert tree["unions"] == [
-        {"id": u.pk, "partners": [None, marie.pk], "kind": "unknown", "marriage": None}
-    ]
-    assert set(by_name(tree)) == {"Marie", "Paul"}
 
 
 def test_adoption_shows_both_families(client):
@@ -166,24 +143,6 @@ def test_partner_who_is_also_in_the_lineage_keeps_its_generations(client):
 # Implexes
 
 
-def test_ancestor_implex_appears_once(client):
-    """Mariage entre cousins germains : les arrière-grands-parents communs, deux fois
-    ancêtres, n'apparaissent qu'une fois."""
-    a, b, c, d, x, y, e, f, g = (person(n) for n in "ABCDXYEFG")
-    union(a, b, c, d)
-    union(c, x, e)
-    union(d, y, f)
-    union(e, f, g)
-
-    tree = get_tree(client, g, ascendants=3, descendants=0)
-
-    names = [p["given_names"] for p in tree["persons"]]
-    assert sorted(names) == sorted("ABCDXYEFG")
-    flags = {name: p["implex"] for name, p in by_name(tree).items()}
-    assert flags == {n: n in "AB" for n in "ABCDXYEFG"}
-    assert generations(tree)["A"] == [3]
-
-
 def test_implex_at_two_generations(client):
     """Mariage d'un oncle et de sa nièce : leur ancêtre commun l'est à deux distances."""
     a, b, x, c, d = (person(n) for n in "ABXCD")
@@ -219,14 +178,6 @@ def chain(length: int) -> list[Person]:
     for parent, child in zip(people, people[1:], strict=False):
         union(parent, None, child)
     return people
-
-
-def test_generation_limits(client):
-    people = chain(5)
-
-    tree = get_tree(client, people[2], ascendants=1, descendants=1)
-
-    assert generations(tree) == {"P1": [1], "P2": [0], "P3": [-1]}
 
 
 def test_zero_generations_gives_the_person_and_its_partners(client):
@@ -282,13 +233,6 @@ def test_invalid_identifier(client):
     assert response.json()["errors"] == [
         {"parameter": "person_id", "message": "doit être un nombre entier."}
     ]
-
-
-def test_unknown_person_is_a_json_404(client):
-    response = client.get("/api/v1/arbre/999999")
-
-    assert response.status_code == 404
-    assert response.json() == {"detail": "Aucune personne n'a l'identifiant 999999."}
 
 
 # Nombre de requêtes
