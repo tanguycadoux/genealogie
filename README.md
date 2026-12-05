@@ -34,6 +34,8 @@ python manage.py runserver
 
 L'application est sur <http://127.0.0.1:8000/>, l'administration sur <http://127.0.0.1:8000/admin/>.
 
+Les données se saisissent pour l'instant dans l'administration, avec le compte créé par `createsuperuser` : personnes, unions (partenaires et enfants), événements, lieux, sources et citations. Les dates s'écrivent en français, y compris incertaines : « 12/03/1901 », « mars 1901 », « v. 1850 », « avant 1900 », « entre 1820 et 1825 »…
+
 Après une mise à jour du dépôt (`git pull`, changement de branche), relancer `pip install -r requirements-dev.txt`, `python manage.py migrate` et `scripts/tailwind.sh build`.
 
 ## Styles et icônes

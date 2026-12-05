@@ -21,7 +21,7 @@ Objectif : qu'une modification à un endroit n'entraîne pas de changements en c
                           │
                           ▼
                     apps.genealogy                             domaine
-     services (parenté, citations) → modèles → champs → dates
+  admin (saisie) → services (parenté, citations) → modèles → champs → dates
 ```
 
 Une flèche signifie « peut importer ». Rien ne remonte : le domaine ignore qui l'utilise.
@@ -30,12 +30,13 @@ Une flèche signifie « peut importer ». Rien ne remonte : le domaine ignore qu
 
 ### Domaine : `apps.genealogy`
 
-Le cœur : personnes, unions, filiations, événements, lieux, sources et citations (M2). Il ne dépend d'aucune autre application du projet. À l'intérieur, quatre niveaux, du plus bas au plus haut :
+Le cœur : personnes, unions, filiations, événements, lieux, sources et citations (M2). Il ne dépend d'aucune autre application du projet. À l'intérieur, cinq niveaux, du plus bas au plus haut :
 
 - **`dates`** : les dates généalogiques incertaines (#5), en **Python pur, sans Django**. On peut les tester et les faire évoluer sans toucher à la base.
 - **`fields`** : les champs de modèle propres au domaine (stockage des dates généalogiques). Ils utilisent `dates`.
 - **`models`** : les modèles Django. Ils peuvent utiliser `fields` et `dates`.
 - **`services`** : les requêtes de lecture de l'arbre. D'une part la parenté (#10) : parents, enfants, conjoints, fratrie (germaine, demi-, adoptive ou incertaine quand la nature de la filiation est inconnue), ascendants et descendants sur *n* générations. D'autre part les citations qui appuient une personne ou une union, celles de leurs événements comprises (#8). C'est **la porte d'entrée pour lire l'arbre** : les autres applications appellent ces services au lieu d'écrire leurs propres requêtes ORM sur les liens familiaux. Si la façon de stocker ces liens change, seuls les services changent. Les services ne renvoient que des données (objets du modèle, dataclasses), jamais de HTML ni de JSON, et leur nombre de requêtes SQL est borné par génération, pas par personne ni par citation (vérifié par les tests).
+- **`admin`** : la saisie des données par l'administration de Django (#9), en attendant de vraies vues. Elle s'appuie sur les modèles et n'est importée par personne (Django la découvre seul). Ses listes et ses autocomplétions font un nombre de requêtes fixe, quel que soit le nombre de lignes (vérifié par les tests). Les titres de l'administration sont définis dans `config/urls.py`, qui connaît déjà le site d'administration.
 
 ### Extension du domaine : `apps.documents`
 
@@ -79,7 +80,7 @@ Ainsi on peut changer le stockage sans toucher aux affichages, ou refaire la fri
 - Un dossier `tests/` par application, avec pytest.
 - Le domaine se teste sans passer par les vues ; les dates (`dates`) se testent sans base de données.
 - Le contrat JSON a ses propres tests (M4) : un changement de forme fait échouer un test.
-- Le HTML des pages principales est validé par le Nu Html Checker du W3C, **en local** (`apps/core/tests/test_html_validation.py`, validateur installé par `python manage.py install_validator` ; voir le README). Erreurs et avertissements font échouer le test ; il est ignoré si le validateur est absent, sauf en CI (`REQUIRE_HTML_VALIDATOR=1`). Chaque nouvelle page s'ajoute à la liste `PAGES` du test, dans la PR qui la crée ; la clôture d'un milestone qui touche au HTML vérifie que cette liste couvre bien ses pages.
+- Le HTML des pages principales est validé par le Nu Html Checker du W3C, **en local** (`apps/core/tests/test_html_validation.py`, validateur installé par `python manage.py install_validator` ; voir le README). Erreurs et avertissements font échouer le test ; il est ignoré si le validateur est absent, sauf en CI (`REQUIRE_HTML_VALIDATOR=1`). Chaque nouvelle page s'ajoute à la liste `PAGES` du test, dans la PR qui la crée ; la clôture d'un milestone qui touche au HTML vérifie que cette liste couvre bien ses pages. Les pages de l'administration de Django n'y sont pas : le validateur n'y relève que des défauts du balisage propre à Django (tableaux de la barre latérale, option vide des listes à autocomplétion), que le projet ne maîtrise pas.
 
 ## Vérification
 
@@ -94,7 +95,7 @@ La CI lance cette commande à chaque PR. Contrats actuels :
 1. **Couches** : `apps.genealogy` en bas, `apps.documents` au-dessus, puis `apps.core`, `apps.api`, `apps.gedcom` et `apps.geocoding`, indépendantes entre elles. Une couche encore inexistante est notée entre parenthèses : la règle s'appliquera dès sa création.
 2. **Configuration** : aucune application n'importe `config`.
 3. **Dates en Python pur** : `apps.genealogy.dates` n'importe pas Django (#5).
-4. **Niveaux internes du domaine** : `services` au-dessus de `models`, au-dessus de `fields`, au-dessus de `dates` ; un niveau n'importe jamais un niveau supérieur (#10).
+4. **Niveaux internes du domaine** : `admin` au-dessus de `services`, au-dessus de `models`, au-dessus de `fields`, au-dessus de `dates` ; un niveau n'importe jamais un niveau supérieur (#10). `admin` y figure (#9) pour garantir que rien, dans le domaine, ne dépend de l'interface de saisie.
 
 À ajouter quand le code correspondant arrivera (dans la PR qui le crée) :
 

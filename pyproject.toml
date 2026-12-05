@@ -61,10 +61,12 @@ source_modules = ["apps.genealogy.dates"]
 forbidden_modules = ["django"]
 
 [[tool.importlinter.contracts]]
-name = "Niveaux internes du domaine : services, puis modèles, puis champs, puis dates"
+name = "Niveaux internes du domaine : admin, puis services, puis modèles, puis champs, puis dates"
 type = "layers"
 containers = ["apps.genealogy"]
 layers = [
+    # L'administration (saisie) utilise le domaine ; rien dans le domaine ne l'importe.
+    "admin",
     "services",
     "models",
     "fields",
