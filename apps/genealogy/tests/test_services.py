@@ -10,6 +10,7 @@ pytestmark = pytest.mark.django_db
 
 BIO = Filiation.Kind.BIOLOGICAL
 ADOPTED = Filiation.Kind.ADOPTED
+UNKNOWN = Filiation.Kind.UNKNOWN
 
 
 def person(name: str) -> Person:
@@ -187,6 +188,31 @@ def test_adopted_child_keeps_biological_siblings():
     Filiation.objects.create(child=paul, union=adoptive, kind=ADOPTED)
 
     assert sibling_kinds(paul) == {"Léa": SiblingKind.FULL, "Tom": SiblingKind.ADOPTIVE}
+
+
+def test_sibling_through_unknown_filiation_is_uncertain():
+    jean, marie, paul, lea = (person(n) for n in ("Jean", "Marie", "Paul", "Léa"))
+    u = union(jean, marie, paul)
+    Filiation.objects.create(child=lea, union=u, kind=UNKNOWN)
+
+    assert sibling_kinds(paul) == {"Léa": SiblingKind.UNCERTAIN}
+    assert sibling_kinds(lea) == {"Paul": SiblingKind.UNCERTAIN}
+
+
+def test_unknown_and_adopted_filiations_make_an_adoptive_sibling():
+    jean, marie, paul, lea = (person(n) for n in ("Jean", "Marie", "Paul", "Léa"))
+    u = union(jean, marie, paul, kind=UNKNOWN)
+    Filiation.objects.create(child=lea, union=u, kind=ADOPTED)
+
+    assert sibling_kinds(paul) == {"Léa": SiblingKind.ADOPTIVE}
+
+
+def test_half_sibling_through_unknown_filiation_is_uncertain():
+    jean, marie, anne, paul, lea = (person(n) for n in ("Jean", "Marie", "Anne", "Paul", "Léa"))
+    union(jean, marie, paul)
+    union(jean, anne, lea, kind=UNKNOWN)
+
+    assert sibling_kinds(paul) == {"Léa": SiblingKind.UNCERTAIN}
 
 
 # Ascendants et descendants

@@ -66,9 +66,12 @@ class SiblingKind(StrEnum):
 
     FULL = "full"  # germain : mêmes deux parents, par filiation biologique
     HALF = "half"  # demi : un seul parent biologique en commun
-    # Le lien passe par au moins une filiation non biologique (adoptive,
-    # d'accueil, autre ou inconnue) : frère ou sœur adoptif, d'accueil…
+    # Le lien passe par une filiation dont on sait qu'elle n'est pas biologique
+    # (adoptive, d'accueil, autre) : frère ou sœur adoptif, d'accueil…
     ADOPTIVE = "adoptive"
+    # Le lien ne passe que par des filiations de nature inconnue : on ne peut
+    # dire ni s'il est biologique, ni s'il est adoptif.
+    UNCERTAIN = "uncertain"
 
 
 @dataclass(frozen=True)
@@ -138,8 +141,30 @@ def partners(person: Person) -> list[PartnerLink]:
     return [PartnerLink(partner=_other_partner(u, person.pk), union=u) for u in unions]
 
 
+_KNOWN_NON_BIOLOGICAL = frozenset(
+    {Filiation.Kind.ADOPTED, Filiation.Kind.FOSTER, Filiation.Kind.OTHER}
+)
+
+
+def _known_link(kind: str, own_kinds: set[str]) -> bool:
+    """Vrai si l'on connaît la nature d'un chemin de fratrie.
+
+    Le chemin relie une filiation de l'autre enfant (``kind``) à l'une de celles
+    de la personne (``own_kinds``) par une union ou un parent commun. Sa nature
+    est connue si l'un des deux côtés est sûrement non biologique, ou si aucun
+    des deux n'est de nature inconnue.
+    """
+    unknown = Filiation.Kind.UNKNOWN
+    return any(
+        kind in _KNOWN_NON_BIOLOGICAL
+        or own in _KNOWN_NON_BIOLOGICAL
+        or (kind != unknown and own != unknown)
+        for own in own_kinds
+    )
+
+
 def siblings(person: Person) -> list[SiblingLink]:
-    """Frères et sœurs de ``person`` : germains, demi- et adoptifs (deux requêtes).
+    """Frères et sœurs de ``person`` : germains, demi-, adoptifs ou incertains (deux requêtes).
 
     Deux personnes sont frères ou sœurs si elles sont issues d'une même union ou
     ont un parent connu en commun. Le lien est :
@@ -147,7 +172,10 @@ def siblings(person: Person) -> list[SiblingLink]:
     - **germain** s'ils sont issus biologiquement de la même union, ou ont
       biologiquement les mêmes deux parents connus (même à travers deux unions) ;
     - **demi** s'ils ont biologiquement un seul parent connu en commun ;
-    - **adoptif** sinon : le lien passe par une filiation non biologique.
+    - **adoptif** sinon, si le lien passe par une filiation qu'on sait non
+      biologique (adoptive, d'accueil, autre) ;
+    - **incertain** si le lien ne passe que par des filiations de nature
+      inconnue d'un côté ou de l'autre : il peut être biologique comme adoptif.
 
     Les enfants d'un beau-parent, sans parent commun, ne sont pas des frères et
     sœurs.
@@ -165,6 +193,13 @@ def siblings(person: Person) -> list[SiblingLink]:
         p.pk for f in own if f.kind == Filiation.Kind.BIOLOGICAL for p in _partners_of(f.union)
     }
     bio_union_ids = {f.union_id for f in own if f.kind == Filiation.Kind.BIOLOGICAL}
+    # Natures des filiations de la personne, par union et par parent.
+    own_kinds_by_union: dict[int, set[str]] = {}
+    own_kinds_by_parent: dict[int, set[str]] = {}
+    for f in own:
+        own_kinds_by_union.setdefault(f.union_id, set()).add(f.kind)
+        for p in _partners_of(f.union):
+            own_kinds_by_parent.setdefault(p.pk, set()).add(f.kind)
 
     candidates = (
         Filiation.objects.filter(Q(union_id__in=union_ids) | _filiations_as_partner(parent_by_id))
@@ -176,16 +211,25 @@ def siblings(person: Person) -> list[SiblingLink]:
     for f in candidates:
         entry = found.setdefault(
             f.child_id,
-            {"person": f.child, "parents": {}, "bio_parents": set(), "unions": {}, "full": False},
+            {
+                "person": f.child,
+                "parents": {},
+                "bio_parents": set(),
+                "unions": {},
+                "full": False,
+                "known": False,  # au moins un chemin de nature connue
+            },
         )
         biological = f.kind == Filiation.Kind.BIOLOGICAL
         if f.union_id in union_ids:
             entry["unions"][f.union_id] = f.union
+            entry["known"] |= _known_link(f.kind, own_kinds_by_union[f.union_id])
             if biological and f.union_id in bio_union_ids:
                 entry["full"] = True
         for parent in _partners_of(f.union):
             if parent.pk in parent_by_id:
                 entry["parents"][parent.pk] = parent
+                entry["known"] |= _known_link(f.kind, own_kinds_by_parent[parent.pk])
                 if biological and parent.pk in bio_parent_ids:
                     entry["bio_parents"].add(parent.pk)
 
@@ -195,8 +239,10 @@ def siblings(person: Person) -> list[SiblingLink]:
             kind = SiblingKind.FULL
         elif entry["bio_parents"]:
             kind = SiblingKind.HALF
-        else:
+        elif entry["known"]:
             kind = SiblingKind.ADOPTIVE
+        else:
+            kind = SiblingKind.UNCERTAIN
         result.append(
             SiblingLink(
                 sibling=entry["person"],

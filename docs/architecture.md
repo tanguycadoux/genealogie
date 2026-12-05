@@ -35,7 +35,7 @@ Le cœur : personnes, unions, filiations, événements, lieux, sources (M2). Il 
 - **`dates`** : les dates généalogiques incertaines (#5), en **Python pur, sans Django**. On peut les tester et les faire évoluer sans toucher à la base.
 - **`fields`** : les champs de modèle propres au domaine (stockage des dates généalogiques). Ils utilisent `dates`.
 - **`models`** : les modèles Django. Ils peuvent utiliser `fields` et `dates`.
-- **`services`** : les requêtes de parenté (#10) : parents, enfants, conjoints, fratrie (germaine, demi-, adoptive), ascendants et descendants sur *n* générations. C'est **la porte d'entrée pour lire l'arbre** : les autres applications appellent ces services au lieu d'écrire leurs propres requêtes ORM sur les liens familiaux. Si la façon de stocker ces liens change, seuls les services changent. Les services ne renvoient que des données (objets du modèle, dataclasses), jamais de HTML ni de JSON, et leur nombre de requêtes SQL est borné par génération, pas par personne (vérifié par les tests).
+- **`services`** : les requêtes de parenté (#10) : parents, enfants, conjoints, fratrie (germaine, demi-, adoptive ou incertaine quand la nature de la filiation est inconnue), ascendants et descendants sur *n* générations. C'est **la porte d'entrée pour lire l'arbre** : les autres applications appellent ces services au lieu d'écrire leurs propres requêtes ORM sur les liens familiaux. Si la façon de stocker ces liens change, seuls les services changent. Les services ne renvoient que des données (objets du modèle, dataclasses), jamais de HTML ni de JSON, et leur nombre de requêtes SQL est borné par génération, pas par personne (vérifié par les tests).
 
 ### Extension du domaine : `apps.documents`
 
