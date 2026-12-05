@@ -40,8 +40,24 @@ Qualifier = Literal[
 Precision = Literal["year", "month", "day"]
 UnionKind = Literal["marriage", "civil_partnership", "cohabitation", "other", "unknown"]
 FiliationKind = Literal["biological", "adopted", "foster", "other", "unknown"]
-EventKind = Literal["birth", "baptism", "death", "burial", "marriage"]
+EventKind = Literal[
+    "birth",
+    "baptism",
+    "death",
+    "burial",
+    "occupation",
+    "marriage_banns",
+    "marriage_contract",
+    "marriage",
+    "divorce",
+    "residence",
+    "other",
+]
 SiblingKind = Literal["full", "half", "adoptive", "uncertain"]
+PlaceKind = Literal["country", "region", "department", "municipality", "locality", "other"]
+CoordinatesSource = Literal["manual", "imported", "geocoded"]
+ParticipantRole = Literal["witness", "godfather", "godmother", "informant", "officiant", "other"]
+Branch = Literal["ancestors", "descendants"]
 
 
 class Date(Schema):
@@ -95,7 +111,9 @@ class EventSummary(Schema):
     """Résumé d'un événement : son type, sa date et son lieu."""
 
     kind: EventKind = Field(
-        description="Type d'événement. Pour la naissance d'une personne, « baptism » indique "
+        description="Type d'événement : naissance, baptême, décès, inhumation, profession, "
+        "publication des bans, contrat de mariage, mariage, divorce, résidence ou autre. "
+        "Pour la naissance d'une personne (``birth`` de son résumé), « baptism » indique "
         "que le baptême remplace une naissance inconnue ; de même « burial » pour le décès."
     )
     date: Date | None = Field(description="Date ; null si inconnue.")
@@ -182,6 +200,207 @@ class Tree(Schema):
     filiations: list[Filiation] = Field(
         description="Liens enfant → union de la lignée, triés par union puis enfant."
     )
+
+
+# Frise
+
+
+class Event(EventSummary):
+    """Un événement de la frise ou de la carte : son résumé, son identifiant et sa précision."""
+
+    id: int
+    description: str = Field(
+        description="Précision libre : intitulé de la profession, nature d'un événement "
+        "« other »… ; vide sinon."
+    )
+
+
+class TimelinePerson(PersonSummary):
+    """Une personne de la frise : son résumé, sa génération et tous ses événements.
+
+    ``birth`` et ``death`` (hérités du résumé) donnent le début et la fin de vie déduits :
+    naissance ou à défaut baptême, décès ou à défaut inhumation.
+    """
+
+    generations: list[int] = Field(
+        description="Générations relatives à l'ancêtre choisi, triées, comme dans l'arbre : "
+        "0 pour lui, −1 pour ses enfants, −2 pour ses petits-enfants… Plusieurs valeurs si la "
+        "personne descend de lui par plusieurs chemins (implexe). Vide pour un conjoint hors "
+        "lignée."
+    )
+    implex: bool = Field(
+        description="Vrai si la personne descend de l'ancêtre par plusieurs chemins (implexe)."
+    )
+    events: list[Event] = Field(
+        description="Tous les événements dont la personne est le sujet, en ordre "
+        "chronologique (``date.sort``), puis ceux dont la date est non interprétée ou "
+        "absente, dans l'ordre de saisie. Vide pour un conjoint hors lignée si "
+        "``partner_events`` est faux."
+    )
+
+
+class TimelineUnion(Union):
+    """Une union de la frise : l'union et tous ses événements."""
+
+    events: list[Event] = Field(
+        description="Tous les événements de l'union (bans, contrat, mariage, divorce…), dans "
+        "le même ordre que ceux des personnes."
+    )
+
+
+class TimeSpan(Schema):
+    """L'étendue dans le temps des événements de la frise, pour régler l'axe."""
+
+    start: str | None = Field(
+        description="Plus petite borne connue (``min``, ou à défaut ``max``) parmi toutes les "
+        "dates interprétées, en ISO AAAA-MM-JJ ; null si aucune.",
+        examples=["1820-03-03"],
+    )
+    end: str | None = Field(
+        description="Plus grande borne connue (``max``, ou à défaut ``min``) parmi toutes les "
+        "dates interprétées, en ISO AAAA-MM-JJ ; null si aucune.",
+        examples=["1990-12-31"],
+    )
+    undated: int = Field(
+        description="Nombre d'événements de la frise sans date utilisable : absente ou non "
+        "interprétée. Ils figurent quand même dans les listes."
+    )
+
+
+class Timeline(Schema):
+    """Frise : la descendance d'un ancêtre, avec tous les événements de chacun."""
+
+    root: int = Field(description="Identifiant de l'ancêtre choisi.")
+    descendants: int = Field(description="Nombre de générations de descendants demandé.")
+    partner_events: bool = Field(
+        description="Vrai si les événements des conjoints hors lignée sont inclus."
+    )
+    span: TimeSpan = Field(description="Étendue dans le temps, pour l'axe.")
+    persons: list[TimelinePerson] = Field(
+        description="L'ancêtre, ses descendants et leurs conjoints, chacun une seule fois, "
+        "par id croissant."
+    )
+    unions: list[TimelineUnion] = Field(
+        description="Toutes les unions des personnes de la lignée, par id croissant : celles "
+        "qui relient les générations, les remariages et les unions sans enfant."
+    )
+    filiations: list[Filiation] = Field(
+        description="Liens enfant → union de la descendance, triés par union puis enfant : "
+        "ils rattachent chaque personne à ses parents."
+    )
+
+
+# Carte
+
+
+class MapPlace(Place):
+    """Un lieu localisé de la carte : coordonnées, nom complet et niveau."""
+
+    full_name: str = Field(
+        description="Nom suivi des lieux englobants : « Brest, Finistère, Bretagne, France »."
+    )
+    kind: PlaceKind | None = Field(
+        description="Niveau : pays, région, département, commune, lieu-dit ou autre ; null "
+        "si inconnu."
+    )
+    latitude: float = Field(description="Latitude en degrés décimaux (WGS 84).")
+    longitude: float = Field(description="Longitude en degrés décimaux (WGS 84).")
+    coordinates_source: CoordinatesSource = Field(
+        description="Origine des coordonnées : saisies à la main, importées du GEDCOM ou géocodées."
+    )
+
+
+class Participant(Schema):
+    """Une personne présente à un événement, autre que son sujet : témoin, parrain…"""
+
+    person: int = Field(description="Identifiant de la personne (dans ``persons``).")
+    role: ParticipantRole = Field(
+        description="Rôle : témoin, parrain, marraine, déclarant, officiant ou autre."
+    )
+    description: str = Field(
+        description="Précision, par exemple le lien avec le sujet ; vide sinon."
+    )
+
+
+class MapEvent(Event):
+    """Un événement de la carte : où il s'est passé, où il est placé, et qui il concerne."""
+
+    person: int | None = Field(
+        description="Identifiant de la personne sujet (dans ``persons``) ; null si le sujet "
+        "est une union."
+    )
+    union: int | None = Field(
+        description="Identifiant de l'union sujet (dans ``unions``) ; null si le sujet est "
+        "une personne."
+    )
+    participants: list[Participant] = Field(
+        description="Autres personnes présentes (témoins, parrain…), par rôle."
+    )
+    located_at: int = Field(
+        description="Identifiant du lieu (dans ``places``) où l'événement est placé sur la "
+        "carte : son lieu (``place``) s'il a des coordonnées, sinon le lieu englobant le "
+        "plus proche qui en a."
+    )
+    approximate: bool = Field(
+        description="Vrai si ``located_at`` est un lieu englobant (par exemple le "
+        "département d'une commune sans coordonnées) : la position est approchée."
+    )
+
+
+class MapFilter(Schema):
+    """Le filtre appliqué à la carte."""
+
+    person: int = Field(description="Identifiant de la personne de départ.")
+    branch: Branch | None = Field(
+        description="Branche : ascendants, descendants, ou null pour les deux."
+    )
+    generations: int = Field(description="Nombre de générations parcourues dans la branche.")
+
+
+class MapSummary(Schema):
+    """Décompte des événements, sur la carte ou non."""
+
+    located: int = Field(description="Événements placés sur la carte (``events``).")
+    approximate: int = Field(
+        description="Parmi eux, ceux placés sur un lieu englobant (``approximate``)."
+    )
+    without_place: int = Field(description="Événements sans lieu : pas sur la carte.")
+    without_coordinates: int = Field(
+        description="Événements dont ni le lieu, ni aucun lieu englobant n'a de coordonnées : "
+        "pas sur la carte."
+    )
+    limit: int = Field(description="Nombre d'événements avec un lieu examinés au plus.")
+    truncated: bool = Field(
+        description="Vrai si la limite est atteinte : les événements les plus récents, au-delà, "
+        "manquent (et ne sont pas comptés dans ``without_coordinates``)."
+    )
+
+
+class Map(Schema):
+    """Carte : les lieux localisés et les événements qui s'y rattachent.
+
+    Pour retracer le parcours d'une personne, prendre dans ``events`` (déjà en ordre
+    chronologique) ceux dont elle est le sujet (``person``), ou dont l'union sujet
+    (``union``) la compte parmi ses partenaires, et suivre leurs ``located_at``.
+    """
+
+    filter: MapFilter | None = Field(description="Filtre appliqué ; null pour toute la base.")
+    places: list[MapPlace] = Field(
+        description="Lieux où au moins un événement est placé, chacun une seule fois, par id "
+        "croissant."
+    )
+    events: list[MapEvent] = Field(
+        description="Événements placés sur la carte, en ordre chronologique (``date.sort``), "
+        "puis ceux dont la date est non interprétée ou absente, dans l'ordre de saisie."
+    )
+    persons: list[PersonSummary] = Field(
+        description="Personnes référencées par les événements (sujets, partenaires des unions "
+        "sujets, participants), chacune une seule fois, par id croissant."
+    )
+    unions: list[Union] = Field(
+        description="Unions sujets d'un événement, chacune une seule fois, par id croissant."
+    )
+    summary: MapSummary = Field(description="Décompte des événements.")
 
 
 class PersonSearch(Schema):

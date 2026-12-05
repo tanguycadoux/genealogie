@@ -6,8 +6,8 @@ préchargés). Les fonctions sont pures, ce qui permet de les tester sans vue.
 
 from apps.api import schemas
 from apps.genealogy.dates import GenealogicalDate
-from apps.genealogy.models import Event, Filiation, Person, Union
-from apps.genealogy.services import CenteredTree
+from apps.genealogy.models import Event, Filiation, Person, Place, Union
+from apps.genealogy.services import CenteredTree, EventMap, Timeline
 
 
 def date(value: GenealogicalDate | None) -> schemas.Date | None:
@@ -25,15 +25,25 @@ def date(value: GenealogicalDate | None) -> schemas.Date | None:
     )
 
 
+def event_fields(value: Event) -> dict:
+    """Champs du résumé d'un événement : type, date et lieu (réduit à son nom)."""
+    place = value.place
+    return {
+        "kind": value.kind,
+        "date": date(value.date or None),
+        "place": schemas.Place(id=place.pk, name=place.name) if place else None,
+    }
+
+
 def event(value: Event | None) -> schemas.EventSummary | None:
     if value is None:
         return None
-    place = value.place
-    return schemas.EventSummary(
-        kind=value.kind,
-        date=date(value.date or None),
-        place=schemas.Place(id=place.pk, name=place.name) if place else None,
-    )
+    return schemas.EventSummary(**event_fields(value))
+
+
+def detailed_event_fields(value: Event) -> dict:
+    """Champs d'un événement de la frise ou de la carte : résumé, identifiant, précision."""
+    return {**event_fields(value), "id": value.pk, "description": value.description}
 
 
 def person_fields(person: Person) -> dict:
@@ -53,13 +63,17 @@ def person(value: Person) -> schemas.PersonSummary:
     return schemas.PersonSummary(**person_fields(value))
 
 
+def union_fields(value: Union) -> dict:
+    return {
+        "id": value.pk,
+        "partners": (value.partner1_id, value.partner2_id),
+        "kind": value.kind,
+        "marriage": event(value.marriage),
+    }
+
+
 def union(value: Union) -> schemas.Union:
-    return schemas.Union(
-        id=value.pk,
-        partners=(value.partner1_id, value.partner2_id),
-        kind=value.kind,
-        marriage=event(value.marriage),
-    )
+    return schemas.Union(**union_fields(value))
 
 
 def filiation(value: Filiation) -> schemas.Filiation:
@@ -100,4 +114,107 @@ def tree(
         filiations=[
             filiation(f) for f in sorted(value.filiations, key=lambda f: (f.union_id, f.child_id))
         ],
+    )
+
+
+def _span(events: list[Event]) -> schemas.TimeSpan:
+    """Plus petite et plus grande borne connues des dates de ``events``, et nombre
+    d'événements sans date utilisable (absente ou non interprétée)."""
+    bounds = []
+    undated = 0
+    for e in events:
+        value = e.date or None
+        if value is None or not value.is_interpreted:
+            undated += 1
+            continue
+        bounds += [d for d in (value.min_date, value.max_date) if d is not None]
+    return schemas.TimeSpan(
+        start=min(bounds).isoformat() if bounds else None,
+        end=max(bounds).isoformat() if bounds else None,
+        undated=undated,
+    )
+
+
+def timeline(value: Timeline, descendants: int, partner_events: bool) -> schemas.Timeline:
+    """La frise, avec la convention des générations de l'arbre : 0 pour l'ancêtre, −1 pour
+    ses enfants… (voir :class:`schemas.TimelinePerson`)."""
+    tree = value.tree
+    nodes = tree.descendants.nodes
+    persons = [
+        schemas.TimelinePerson(
+            **person_fields(p),
+            generations=sorted(-g for g in nodes[pk].generations) if pk in nodes else [],
+            implex=pk in nodes and nodes[pk].is_implex,
+            events=[schemas.Event(**detailed_event_fields(e)) for e in value.person_events[pk]],
+        )
+        for pk, p in sorted(tree.people.items())
+    ]
+    unions = [
+        schemas.TimelineUnion(
+            **union_fields(u),
+            events=[schemas.Event(**detailed_event_fields(e)) for e in value.union_events[pk]],
+        )
+        for pk, u in sorted(tree.unions.items())
+    ]
+    every_event = [
+        e
+        for events in (*value.person_events.values(), *value.union_events.values())
+        for e in events
+    ]
+    return schemas.Timeline(
+        root=tree.root.pk,
+        descendants=descendants,
+        partner_events=partner_events,
+        span=_span(every_event),
+        persons=persons,
+        unions=unions,
+        filiations=[
+            filiation(f) for f in sorted(tree.filiations, key=lambda f: (f.union_id, f.child_id))
+        ],
+    )
+
+
+def map_place(value: Place) -> schemas.MapPlace:
+    """Un lieu localisé ; sa hiérarchie doit être chargée (voir :func:`services.event_map`)."""
+    return schemas.MapPlace(
+        id=value.pk,
+        name=value.name,
+        full_name=str(value),
+        kind=value.kind or None,
+        latitude=float(value.latitude),
+        longitude=float(value.longitude),
+        coordinates_source=value.coordinates_source,
+    )
+
+
+def map_event(value: Event, located_at: Place) -> schemas.MapEvent:
+    return schemas.MapEvent(
+        **detailed_event_fields(value),
+        person=value.person_id,
+        union=value.union_id,
+        participants=[
+            schemas.Participant(person=p.person_id, role=p.role, description=p.description)
+            for p in value.participants.all()
+        ],
+        located_at=located_at.pk,
+        approximate=located_at.pk != value.place_id,
+    )
+
+
+def event_map(value: EventMap, applied: schemas.MapFilter | None, limit: int) -> schemas.Map:
+    events = [map_event(e, value.located_at[e.pk]) for e in value.events]
+    return schemas.Map(
+        filter=applied,
+        places=[map_place(p) for _, p in sorted(value.places.items())],
+        events=events,
+        persons=[person(p) for _, p in sorted(value.people.items())],
+        unions=[union(u) for _, u in sorted(value.unions.items())],
+        summary=schemas.MapSummary(
+            located=len(events),
+            approximate=sum(e.approximate for e in events),
+            without_place=value.without_place,
+            without_coordinates=value.without_coordinates,
+            limit=limit,
+            truncated=value.truncated,
+        ),
     )

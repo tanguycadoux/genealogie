@@ -18,6 +18,8 @@ personnes connectées (famille), il suffira de les changer, par exemple :
 Tous les points d'accès, présents et à venir, en héritent, documentation comprise.
 """
 
+from typing import Literal
+
 from django.db.models import Q
 from django.http import HttpRequest
 from ninja import NinjaAPI, Query
@@ -36,6 +38,15 @@ DOCS_ACCESS = None
 DEFAULT_ANCESTORS = 3
 DEFAULT_DESCENDANTS = 3
 MAX_GENERATIONS = 10
+
+#: Générations de descendants par défaut de la frise (au plus : MAX_GENERATIONS).
+DEFAULT_TIMELINE_DESCENDANTS = 3
+
+#: Générations par défaut de la carte filtrée par personne (au plus : MAX_GENERATIONS).
+DEFAULT_MAP_GENERATIONS = 3
+#: Événements avec un lieu examinés par défaut et au plus par la carte.
+DEFAULT_MAP_LIMIT = 5000
+MAX_MAP_LIMIT = 10000
 
 #: Résultats par défaut et au plus d'une recherche de personnes.
 DEFAULT_SEARCH_LIMIT = 20
@@ -73,14 +84,27 @@ _MESSAGES = {
     "less_than_equal": "doit être inférieur ou égal à {le}.",
     "string_too_short": "doit contenir au moins {min_length} caractère(s).",
     "string_too_long": "doit contenir au plus {max_length} caractères.",
+    "bool_parsing": "doit valoir true ou false.",
+    "literal_error": "doit valoir {expected}.",
+    "requires_person": "n'est possible qu'avec « personne ».",
 }
+
+
+def _expected(ctx: dict) -> dict:
+    """« 'a' or 'b' » (Pydantic) devient « « a » ou « b » »."""
+    if "expected" in ctx:
+        values = [v.strip().strip("'") for v in ctx["expected"].replace(" or ", ", ").split(",")]
+        ctx = {**ctx, "expected": " ou ".join(f"« {v} »" for v in values)}
+    return ctx
 
 
 def _parameter_error(error: dict) -> dict:
     loc = error.get("loc") or ()
     name = str(loc[-1]) if loc else ""
     template = _MESSAGES.get(error.get("type", ""))
-    message = template.format(**error.get("ctx", {})) if template else error.get("msg", "")
+    message = (
+        template.format(**_expected(error.get("ctx", {}))) if template else error.get("msg", "")
+    )
     return {"parameter": name, "message": message}
 
 
@@ -146,6 +170,121 @@ def tree(
     person = _get_person(person_id)
     centered = services.centered_tree(person, ascendants, descendants, with_siblings=fratrie)
     return serializers.tree(centered, ascendants, descendants, fratrie)
+
+
+@api.get(
+    "/frise/{person_id}",
+    response={200: schemas.Timeline, **ERRORS},
+    summary="Frise : descendance d'un ancêtre et événements datés",
+    tags=["frise"],
+)
+def timeline(
+    request: HttpRequest,
+    person_id: int,
+    descendants: int = Query(
+        DEFAULT_TIMELINE_DESCENDANTS,
+        ge=0,
+        le=MAX_GENERATIONS,
+        description="Générations de descendants (0 : l'ancêtre seul, avec ses conjoints).",
+    ),
+    conjoints: bool = Query(
+        True,
+        description="Inclure les événements des conjoints hors lignée. Les conjoints "
+        "figurent toujours dans ``persons`` (résumé, naissance et décès), car les unions les "
+        "désignent ; avec ``false``, leur liste ``events`` est vide.",
+    ),
+):
+    """L'ancêtre choisi et ses descendants sur ``descendants`` générations, avec **tous**
+    leurs événements (dates complètes : bornes, précision, clé de tri) et ceux de leurs
+    unions, en ordre chronologique.
+
+    Chaque personne se rattache à ses parents par ``filiations`` et ``unions``, comme dans
+    l'arbre. Début et fin de vie : ``birth`` (naissance, ou à défaut baptême) et ``death``
+    (décès, ou à défaut inhumation) de chaque personne ; leur ``kind`` dit lequel. Les
+    dates non interprétées sont présentes (``interpreted=false``) ; ``span`` donne
+    l'étendue des dates, pour l'axe.
+
+    Nombre de requêtes SQL borné par génération, pas par personne ni par événement.
+    """
+    person = _get_person(person_id)
+    value = services.descendants_timeline(person, descendants, with_partner_events=conjoints)
+    return serializers.timeline(value, descendants, conjoints)
+
+
+@api.get(
+    "/carte",
+    response={200: schemas.Map, **ERRORS},
+    summary="Carte : lieux localisés et événements",
+    tags=["carte"],
+)
+def event_map(
+    request: HttpRequest,
+    personne: int | None = Query(
+        None,
+        description="Identifiant de la personne de départ. Sans elle, toute la base (dans la "
+        "limite de ``limite`` événements).",
+    ),
+    branche: Literal["ascendants", "descendants"] | None = Query(
+        None,
+        description="Avec ``personne`` : ses ascendants ou ses descendants ; les deux si absent.",
+    ),
+    generations: int | None = Query(
+        None,
+        ge=0,
+        le=MAX_GENERATIONS,
+        description=f"Avec ``personne`` : générations parcourues dans la branche "
+        f"({DEFAULT_MAP_GENERATIONS} par défaut ; 0 : la personne seule).",
+    ),
+    limite: int = Query(
+        DEFAULT_MAP_LIMIT,
+        ge=1,
+        le=MAX_MAP_LIMIT,
+        description="Nombre d'événements avec un lieu examinés au plus, dans l'ordre "
+        "chronologique ; au-delà, ``summary.truncated`` est vrai.",
+    ),
+):
+    """Les lieux localisés et les événements qui s'y rattachent, avec les personnes et les
+    unions qu'ils concernent (listes à plat, chacune une seule fois).
+
+    Un événement dont le lieu n'a pas de coordonnées est placé sur le lieu englobant le
+    plus proche qui en a (``located_at``, ``approximate``). Un événement sans lieu, ou dont
+    aucun lieu englobant n'a de coordonnées, n'est pas sur la carte, mais ``summary`` le
+    compte.
+
+    Avec ``personne``, les événements de sa lignée : ceux dont le sujet est une personne de
+    la branche, ou une union dont l'un des partenaires en est (mariage avec un conjoint).
+
+    Les événements sont en ordre chronologique : le parcours d'une personne est la suite
+    des ``located_at`` de ses événements et de ceux de ses unions.
+
+    Nombre de requêtes SQL fixe sans ``personne``, borné par génération avec elle ; jamais
+    proportionnel au nombre de personnes, d'événements ou de lieux.
+    """
+    if personne is None:
+        misplaced = [
+            name
+            for name, value in (("branche", branche), ("generations", generations))
+            if value is not None
+        ]
+        if misplaced:
+            raise ValidationError(
+                [{"loc": ("query", name), "type": "requires_person"} for name in misplaced]
+            )
+        value = services.event_map(limit=limite)
+        return serializers.event_map(value, None, limite)
+
+    person = _get_person(personne)
+    if generations is None:
+        generations = DEFAULT_MAP_GENERATIONS
+    value = services.event_map(
+        person,
+        ancestors_generations=generations if branche != "descendants" else 0,
+        descendants_generations=generations if branche != "ascendants" else 0,
+        limit=limite,
+    )
+    branch = {"ascendants": "ancestors", "descendants": "descendants"}.get(branche)
+    applied = schemas.MapFilter(person=person.pk, branch=branch, generations=generations)
+    return serializers.event_map(value, applied, limite)
 
 
 @api.get(

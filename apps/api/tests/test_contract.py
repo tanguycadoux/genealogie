@@ -5,6 +5,7 @@ S'ils échouent après une modification voulue du contrat, voir docs/architectur
 """
 
 from datetime import date
+from decimal import Decimal
 from typing import get_args
 
 import pytest
@@ -12,7 +13,7 @@ import pytest
 from apps.api import schemas
 from apps.genealogy import services
 from apps.genealogy.dates import Precision, Qualifier
-from apps.genealogy.models import Event, Filiation, Person, Place, Union
+from apps.genealogy.models import Event, EventParticipant, Filiation, Person, Place, Union
 
 
 def sort_key(day: date, rank: int, precision: int) -> int:
@@ -257,6 +258,403 @@ def test_person_summary_response(client):
     }
 
 
+@pytest.mark.django_db
+def test_full_timeline_response(client):
+    """Réponse complète d'une petite frise, comparée champ par champ.
+
+    Jean MARTIN, laboureur, épouse Marie DUPONT ; ils ont Paul. Le décès de Jean est
+    daté dans un autre calendrier (non interprété), une résidence de Paul n'a pas de date.
+    """
+    brest = Place.objects.create(name="Brest")
+    jean = Person.objects.create(surname="Martin", given_names="Jean", sex="M")
+    marie = Person.objects.create(surname="Dupont", given_names="Marie", sex="F")
+    paul = Person.objects.create(surname="Martin", given_names="Paul", sex="M")
+    u = Union.objects.create(partner1=jean, partner2=marie, kind=Union.Kind.MARRIAGE)
+    Filiation.objects.create(child=paul, union=u)
+    birth = Event.objects.create(
+        kind=Event.Kind.BIRTH, person=jean, date="3 mars 1820", place=brest
+    )
+    work = Event.objects.create(
+        kind=Event.Kind.OCCUPATION, person=jean, date="1845", description="Laboureur"
+    )
+    death = Event.objects.create(kind=Event.Kind.DEATH, person=jean, date="(an XII)")
+    marie_birth = Event.objects.create(
+        kind=Event.Kind.BIRTH, person=marie, date="entre 1822 et 1825"
+    )
+    paul_birth = Event.objects.create(kind=Event.Kind.BIRTH, person=paul, date="vers 1850")
+    home = Event.objects.create(kind=Event.Kind.RESIDENCE, person=paul, place=brest)
+    marriage = Event.objects.create(
+        kind=Event.Kind.MARRIAGE, union=u, date="mars 1845", place=brest
+    )
+
+    response = client.get(f"/api/v1/frise/{jean.pk}?descendants=1")
+
+    assert response.status_code == 200
+    brest_json = {"id": brest.pk, "name": "Brest"}
+    birth_date = {
+        "text": "3 mars 1820",
+        "gedcom": "3 MAR 1820",
+        "interpreted": True,
+        "qualifier": "exact",
+        "precision": "day",
+        "min": "1820-03-03",
+        "max": "1820-03-03",
+        "sort": sort_key(date(1820, 3, 3), 5, 2),
+    }
+    death_date = {
+        "text": "an XII",
+        "gedcom": "(an XII)",
+        "interpreted": False,
+        "qualifier": "uninterpreted",
+        "precision": None,
+        "min": None,
+        "max": None,
+        "sort": None,
+    }
+    marie_date = {
+        "text": "entre 1822 et 1825",
+        "gedcom": "BET 1822 AND 1825",
+        "interpreted": True,
+        "qualifier": "between",
+        "precision": "year",
+        "min": "1822-01-01",
+        "max": "1825-12-31",
+        "sort": sort_key(date(1822, 1, 1), 6, 0),
+    }
+    paul_date = {
+        "text": "vers 1850",
+        "gedcom": "ABT 1850",
+        "interpreted": True,
+        "qualifier": "about",
+        "precision": "year",
+        "min": "1845-01-01",
+        "max": "1855-12-31",
+        "sort": sort_key(date(1850, 1, 1), 2, 0),
+    }
+    marriage_date = {
+        "text": "mars 1845",
+        "gedcom": "MAR 1845",
+        "interpreted": True,
+        "qualifier": "exact",
+        "precision": "month",
+        "min": "1845-03-01",
+        "max": "1845-03-31",
+        "sort": sort_key(date(1845, 3, 1), 5, 1),
+    }
+    assert response.json() == {
+        "root": jean.pk,
+        "descendants": 1,
+        "partner_events": True,
+        "span": {"start": "1820-03-03", "end": "1855-12-31", "undated": 2},
+        "persons": [
+            {
+                "id": jean.pk,
+                "surname": "Martin",
+                "given_names": "Jean",
+                "display_name": "Jean MARTIN",
+                "sex": "M",
+                "birth": {"kind": "birth", "date": birth_date, "place": brest_json},
+                "death": {"kind": "death", "date": death_date, "place": None},
+                "generations": [0],
+                "implex": False,
+                "events": [
+                    {
+                        "id": birth.pk,
+                        "kind": "birth",
+                        "description": "",
+                        "date": birth_date,
+                        "place": brest_json,
+                    },
+                    {
+                        "id": work.pk,
+                        "kind": "occupation",
+                        "description": "Laboureur",
+                        "date": {
+                            "text": "1845",
+                            "gedcom": "1845",
+                            "interpreted": True,
+                            "qualifier": "exact",
+                            "precision": "year",
+                            "min": "1845-01-01",
+                            "max": "1845-12-31",
+                            "sort": sort_key(date(1845, 1, 1), 5, 0),
+                        },
+                        "place": None,
+                    },
+                    {
+                        "id": death.pk,
+                        "kind": "death",
+                        "description": "",
+                        "date": death_date,
+                        "place": None,
+                    },
+                ],
+            },
+            {
+                "id": marie.pk,
+                "surname": "Dupont",
+                "given_names": "Marie",
+                "display_name": "Marie DUPONT",
+                "sex": "F",
+                "birth": {"kind": "birth", "date": marie_date, "place": None},
+                "death": None,
+                "generations": [],
+                "implex": False,
+                "events": [
+                    {
+                        "id": marie_birth.pk,
+                        "kind": "birth",
+                        "description": "",
+                        "date": marie_date,
+                        "place": None,
+                    },
+                ],
+            },
+            {
+                "id": paul.pk,
+                "surname": "Martin",
+                "given_names": "Paul",
+                "display_name": "Paul MARTIN",
+                "sex": "M",
+                "birth": {"kind": "birth", "date": paul_date, "place": None},
+                "death": None,
+                "generations": [-1],
+                "implex": False,
+                "events": [
+                    {
+                        "id": paul_birth.pk,
+                        "kind": "birth",
+                        "description": "",
+                        "date": paul_date,
+                        "place": None,
+                    },
+                    {
+                        "id": home.pk,
+                        "kind": "residence",
+                        "description": "",
+                        "date": None,
+                        "place": brest_json,
+                    },
+                ],
+            },
+        ],
+        "unions": [
+            {
+                "id": u.pk,
+                "partners": [jean.pk, marie.pk],
+                "kind": "marriage",
+                "marriage": {"kind": "marriage", "date": marriage_date, "place": brest_json},
+                "events": [
+                    {
+                        "id": marriage.pk,
+                        "kind": "marriage",
+                        "description": "",
+                        "date": marriage_date,
+                        "place": brest_json,
+                    },
+                ],
+            },
+        ],
+        "filiations": [{"child": paul.pk, "union": u.pk, "kind": "biological"}],
+    }
+
+
+@pytest.mark.django_db
+def test_full_map_response(client):
+    """Réponse complète d'une petite carte, comparée champ par champ.
+
+    Brest est localisée ; Quimper non, mais le Finistère, qui l'englobe, l'est ; Ys n'a
+    ni coordonnées, ni lieu englobant. Jean naît à Brest, épouse Marie à Brest (Pierre est
+    témoin), meurt à Quimper (placé sur le Finistère), habite Ys (pas sur la carte) et est
+    laboureur (sans lieu : pas sur la carte).
+    """
+    france = Place.objects.create(name="France", kind=Place.Kind.COUNTRY)
+    finistere = Place.objects.create(
+        name="Finistère",
+        kind=Place.Kind.DEPARTMENT,
+        parent=france,
+        latitude=Decimal("48.25"),
+        longitude=Decimal("-4"),
+        coordinates_source=Place.CoordinatesSource.GEOCODED,
+    )
+    brest = Place.objects.create(
+        name="Brest",
+        kind=Place.Kind.MUNICIPALITY,
+        parent=finistere,
+        latitude=Decimal("48.390394"),
+        longitude=Decimal("-4.486076"),
+        coordinates_source=Place.CoordinatesSource.MANUAL,
+    )
+    quimper = Place.objects.create(name="Quimper", kind=Place.Kind.MUNICIPALITY, parent=finistere)
+    ys = Place.objects.create(name="Ys")
+    jean = Person.objects.create(surname="Martin", given_names="Jean", sex="M")
+    marie = Person.objects.create(surname="Dupont", given_names="Marie", sex="F")
+    pierre = Person.objects.create(surname="Martin", given_names="Pierre", sex="M")
+    u = Union.objects.create(partner1=jean, partner2=marie, kind=Union.Kind.MARRIAGE)
+    birth = Event.objects.create(
+        kind=Event.Kind.BIRTH, person=jean, date="3 mars 1820", place=brest
+    )
+    death = Event.objects.create(kind=Event.Kind.DEATH, person=jean, date="1890", place=quimper)
+    Event.objects.create(kind=Event.Kind.RESIDENCE, person=jean, date="1880", place=ys)
+    Event.objects.create(kind=Event.Kind.OCCUPATION, person=jean, description="Laboureur")
+    marriage = Event.objects.create(
+        kind=Event.Kind.MARRIAGE, union=u, date="mars 1845", place=brest
+    )
+    EventParticipant.objects.create(
+        event=marriage,
+        person=pierre,
+        role=EventParticipant.Role.WITNESS,
+        description="frère de l'époux",
+    )
+
+    response = client.get(f"/api/v1/carte?personne={jean.pk}&generations=1")
+
+    assert response.status_code == 200
+    brest_json = {"id": brest.pk, "name": "Brest"}
+    birth_date = {
+        "text": "3 mars 1820",
+        "gedcom": "3 MAR 1820",
+        "interpreted": True,
+        "qualifier": "exact",
+        "precision": "day",
+        "min": "1820-03-03",
+        "max": "1820-03-03",
+        "sort": sort_key(date(1820, 3, 3), 5, 2),
+    }
+    death_date = {
+        "text": "1890",
+        "gedcom": "1890",
+        "interpreted": True,
+        "qualifier": "exact",
+        "precision": "year",
+        "min": "1890-01-01",
+        "max": "1890-12-31",
+        "sort": sort_key(date(1890, 1, 1), 5, 0),
+    }
+    marriage_date = {
+        "text": "mars 1845",
+        "gedcom": "MAR 1845",
+        "interpreted": True,
+        "qualifier": "exact",
+        "precision": "month",
+        "min": "1845-03-01",
+        "max": "1845-03-31",
+        "sort": sort_key(date(1845, 3, 1), 5, 1),
+    }
+    assert response.json() == {
+        "filter": {"person": jean.pk, "branch": None, "generations": 1},
+        "places": [
+            {
+                "id": finistere.pk,
+                "name": "Finistère",
+                "full_name": "Finistère, France",
+                "kind": "department",
+                "latitude": 48.25,
+                "longitude": -4.0,
+                "coordinates_source": "geocoded",
+            },
+            {
+                "id": brest.pk,
+                "name": "Brest",
+                "full_name": "Brest, Finistère, France",
+                "kind": "municipality",
+                "latitude": 48.390394,
+                "longitude": -4.486076,
+                "coordinates_source": "manual",
+            },
+        ],
+        "events": [
+            {
+                "id": birth.pk,
+                "kind": "birth",
+                "description": "",
+                "date": birth_date,
+                "place": brest_json,
+                "person": jean.pk,
+                "union": None,
+                "participants": [],
+                "located_at": brest.pk,
+                "approximate": False,
+            },
+            {
+                "id": marriage.pk,
+                "kind": "marriage",
+                "description": "",
+                "date": marriage_date,
+                "place": brest_json,
+                "person": None,
+                "union": u.pk,
+                "participants": [
+                    {"person": pierre.pk, "role": "witness", "description": "frère de l'époux"}
+                ],
+                "located_at": brest.pk,
+                "approximate": False,
+            },
+            {
+                "id": death.pk,
+                "kind": "death",
+                "description": "",
+                "date": death_date,
+                "place": {"id": quimper.pk, "name": "Quimper"},
+                "person": jean.pk,
+                "union": None,
+                "participants": [],
+                "located_at": finistere.pk,
+                "approximate": True,
+            },
+        ],
+        "persons": [
+            {
+                "id": jean.pk,
+                "surname": "Martin",
+                "given_names": "Jean",
+                "display_name": "Jean MARTIN",
+                "sex": "M",
+                "birth": {"kind": "birth", "date": birth_date, "place": brest_json},
+                "death": {
+                    "kind": "death",
+                    "date": death_date,
+                    "place": {"id": quimper.pk, "name": "Quimper"},
+                },
+            },
+            {
+                "id": marie.pk,
+                "surname": "Dupont",
+                "given_names": "Marie",
+                "display_name": "Marie DUPONT",
+                "sex": "F",
+                "birth": None,
+                "death": None,
+            },
+            {
+                "id": pierre.pk,
+                "surname": "Martin",
+                "given_names": "Pierre",
+                "display_name": "Pierre MARTIN",
+                "sex": "M",
+                "birth": None,
+                "death": None,
+            },
+        ],
+        "unions": [
+            {
+                "id": u.pk,
+                "partners": [jean.pk, marie.pk],
+                "kind": "marriage",
+                "marriage": {"kind": "marriage", "date": marriage_date, "place": brest_json},
+            },
+        ],
+        "summary": {
+            "located": 3,
+            "approximate": 1,
+            "without_place": 1,
+            "without_coordinates": 1,
+            "limit": 5000,
+            "truncated": False,
+        },
+    }
+
+
 @pytest.mark.parametrize(
     ("contract", "domain"),
     [
@@ -268,11 +666,12 @@ def test_person_summary_response(client):
         ),
         pytest.param(schemas.Qualifier, [q.value for q in Qualifier], id="qualificatif"),
         pytest.param(schemas.Precision, [p.value for p in Precision], id="precision"),
+        pytest.param(schemas.EventKind, Event.Kind.values, id="type-evenement"),
+        pytest.param(schemas.PlaceKind, Place.Kind.values, id="niveau-lieu"),
         pytest.param(
-            schemas.EventKind,
-            [*Event.MAIN_PERSON_KINDS, *Event.MAIN_UNION_KINDS],
-            id="type-evenement",
+            schemas.CoordinatesSource, Place.CoordinatesSource.values, id="origine-coordonnees"
         ),
+        pytest.param(schemas.ParticipantRole, EventParticipant.Role.values, id="role-participant"),
     ],
 )
 def test_contract_values_match_the_domain(contract, domain):
@@ -287,12 +686,27 @@ def test_openapi_documents_the_contract(client):
     assert schema["info"]["version"] == "1"
     assert set(schema["paths"]) == {
         "/api/v1/arbre/{person_id}",
+        "/api/v1/frise/{person_id}",
+        "/api/v1/carte",
         "/api/v1/personnes/{person_id}",
         "/api/v1/personnes",
     }
     components = schema["components"]["schemas"]
-    for name in ("Tree", "TreePerson", "PersonSummary", "Union", "Filiation", "Date"):
+    for name in (
+        *("Tree", "TreePerson", "PersonSummary", "Union", "Filiation", "Date"),
+        *("Timeline", "TimelinePerson", "TimelineUnion", "TimeSpan", "Event"),
+        *("Map", "MapPlace", "MapEvent", "MapFilter", "MapSummary", "Participant"),
+    ):
         assert components[name]["description"], name
+        # Chaque champ est décrit, sauf les identifiants, explicites.
+        for field, spec in components[name]["properties"].items():
+            assert field == "id" or spec.get("description"), f"{name}.{field}"
+    # Chaque paramètre des points d'accès est décrit, sauf l'identifiant du chemin.
+    for path, operations in schema["paths"].items():
+        for parameter in operations["get"].get("parameters", []):
+            assert parameter["in"] == "path" or parameter.get("description"), (
+                f"{path} {parameter['name']}"
+            )
 
 
 def test_interactive_docs_are_served_locally(client):

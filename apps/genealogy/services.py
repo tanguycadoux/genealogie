@@ -17,6 +17,10 @@ Nombre de requêtes SQL :
 - :func:`descendants` : deux requêtes par génération parcourue ;
 - :func:`centered_tree` : celles d'``ancestors`` et de ``descendants``, plus trois ;
 - :func:`load_main_events` : une requête par liste non vide ;
+- :func:`descendants_timeline` : celles de ``centered_tree`` sans ascendants, plus deux ;
+- :func:`event_map` : cinq sans personne ; avec une personne, celles d'``ancestors`` et de
+  ``descendants`` en plus ; une de plus par tranche de quatre niveaux de lieux au-delà
+  des quatre premiers (commune, département, région, pays) ;
 - :func:`person_citations`, :func:`union_citations` : une requête.
 
 Rappel du modèle : un enfant est rattaché par une filiation (biologique,
@@ -31,9 +35,18 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from django.db.models import Q, prefetch_related_objects
+from django.db.models import Prefetch, Q, prefetch_related_objects
 
-from apps.genealogy.models import Citation, Event, Filiation, Person, Union, main_events_prefetch
+from apps.genealogy.models import (
+    Citation,
+    Event,
+    EventParticipant,
+    Filiation,
+    Person,
+    Place,
+    Union,
+    main_events_prefetch,
+)
 
 # Liens simples
 
@@ -617,6 +630,208 @@ def _add_siblings(tree: CenteredTree, seen_filiations: set[int]) -> None:
             if partner.pk not in tree.people:
                 tree.people[partner.pk] = partner
                 tree.partners.add(partner.pk)
+
+
+# Événements datés et lieux (frise et carte)
+
+
+@dataclass
+class Timeline:
+    """Descendance d'une personne avec tous les événements de chacun, pour la frise.
+
+    - ``tree`` : l'arbre centré, sans ascendants (voir :class:`CenteredTree`) : la
+      personne et ses descendants, leurs partenaires, toutes leurs unions et les
+      filiations de la lignée ; événements principaux préchargés ;
+    - ``person_events`` : pour chaque personne de ``tree.people``, les événements dont
+      elle est le sujet, lieu chargé, en ordre chronologique (clé de tri, puis ceux dont
+      la date est absente ou non interprétée, dans l'ordre de saisie). Vide pour un
+      partenaire hors lignée si ses événements n'ont pas été demandés ;
+    - ``union_events`` : de même pour chaque union de ``tree.unions``.
+    """
+
+    tree: CenteredTree
+    person_events: dict[int, list[Event]] = field(default_factory=dict)
+    union_events: dict[int, list[Event]] = field(default_factory=dict)
+
+
+def descendants_timeline(
+    person: Person, generations: int, *, with_partner_events: bool = True
+) -> Timeline:
+    """``person`` et ses descendants sur ``generations`` générations, avec tous leurs
+    événements et ceux de leurs unions (voir :class:`Timeline`).
+
+    Avec ``with_partner_events=False``, les partenaires hors lignée (conjoints) restent
+    dans l'arbre, mais sans leurs événements.
+
+    Requêtes : celles de :func:`centered_tree` sans ascendants (deux par génération, plus
+    trois), plus deux pour les événements des personnes et des unions.
+    """
+    tree = centered_tree(person, 0, generations)
+    timeline = Timeline(
+        tree=tree,
+        person_events={pk: [] for pk in tree.people},
+        union_events={pk: [] for pk in tree.unions},
+    )
+    ids = [pk for pk in tree.people if with_partner_events or pk not in tree.partners]
+    for event in Event.objects.filter(person_id__in=ids).select_related("place"):
+        event.person = tree.people[event.person_id]
+        timeline.person_events[event.person_id].append(event)
+    if tree.unions:
+        events = Event.objects.filter(union_id__in=list(tree.unions)).select_related("place")
+        for event in events:
+            event.union = tree.unions[event.union_id]
+            timeline.union_events[event.union_id].append(event)
+    return timeline
+
+
+@dataclass
+class EventMap:
+    """Les événements placés sur la carte, avec leurs lieux, personnes et unions.
+
+    - ``events`` : les événements localisables, en ordre chronologique (comme
+      :class:`Timeline`). Sujet (personne, ou union et ses partenaires), lieu et
+      participants (avec leur personne) sont chargés : les lire ne fait pas de requête ;
+    - ``located_at`` : pour chaque événement de ``events`` (par clé), le lieu qui le place
+      sur la carte : son propre lieu s'il a des coordonnées, sinon le lieu englobant le
+      plus proche qui en a (la commune sans coordonnées se rabat sur son département…) ;
+    - ``places`` : ces lieux-là, par clé, hiérarchie chargée (``str(place)`` sans requête) ;
+    - ``people`` : les personnes référencées (sujets, partenaires connus des unions sujets,
+      participants), événements principaux préchargés ;
+    - ``unions`` : les unions sujets d'un événement, mariage préchargé ;
+    - ``without_place`` : événements du périmètre sans lieu (comptés, pas sur la carte) ;
+    - ``without_coordinates`` : événements examinés dont ni le lieu ni aucun lieu
+      englobant n'a de coordonnées (comptés, pas sur la carte) ;
+    - ``truncated`` : vrai si la limite d'événements a été atteinte : les plus récents
+      (dans l'ordre chronologique) n'ont pas été examinés.
+    """
+
+    events: list[Event] = field(default_factory=list)
+    located_at: dict[int, Place] = field(default_factory=dict)
+    places: dict[int, Place] = field(default_factory=dict)
+    people: dict[int, Person] = field(default_factory=dict)
+    unions: dict[int, Union] = field(default_factory=dict)
+    without_place: int = 0
+    without_coordinates: int = 0
+    truncated: bool = False
+
+
+def event_map(
+    person: Person | None = None,
+    *,
+    ancestors_generations: int = 0,
+    descendants_generations: int = 0,
+    limit: int | None = None,
+) -> EventMap:
+    """Les événements localisables, pour la carte (voir :class:`EventMap`).
+
+    Sans ``person``, tous les événements de la base. Avec ``person``, ceux de sa lignée :
+    la personne, ses ascendants sur ``ancestors_generations`` générations et ses
+    descendants sur ``descendants_generations`` ; un événement en fait partie si son sujet
+    est une personne de la lignée ou une union dont l'un des partenaires en est (le
+    mariage d'un descendant avec son conjoint, par exemple). Les événements personnels des
+    conjoints hors lignée n'en font pas partie.
+
+    ``limit`` : nombre d'événements avec un lieu examinés au plus, dans l'ordre
+    chronologique (``None`` : tous).
+
+    Requêtes : cinq au plus (événements, participants, décompte des événements sans lieu,
+    événements principaux des personnes et des unions), plus une par tranche de quatre
+    niveaux de lieux au-delà des quatre premiers ; avec ``person``, celles
+    d':func:`ancestors` et de :func:`descendants` en plus. Le nombre ne dépend ni du
+    nombre de personnes, ni de celui des événements ou des lieux.
+    """
+    _check_generations(ancestors_generations)
+    _check_generations(descendants_generations)
+    if limit is not None and limit < 0:
+        raise ValueError("La limite doit être positive ou nulle.")
+    scope = Q()
+    if person is not None:
+        lineage = {person.pk}
+        lineage.update(ancestors(person, ancestors_generations).nodes)
+        lineage.update(descendants(person, descendants_generations).nodes)
+        scope = (
+            Q(person_id__in=lineage)
+            | Q(union__partner1_id__in=lineage)
+            | Q(union__partner2_id__in=lineage)
+        )
+
+    result = EventMap(without_place=Event.objects.filter(scope, place__isnull=True).count())
+    events = (
+        Event.objects.filter(scope, place__isnull=False)
+        .select_related(
+            "person", "union__partner1", "union__partner2", "place__parent__parent__parent"
+        )
+        .prefetch_related(
+            Prefetch("participants", queryset=EventParticipant.objects.select_related("person"))
+        )
+    )
+    if limit is not None:
+        events = list(events[: limit + 1])
+        result.truncated = len(events) > limit
+        events = events[:limit]
+    else:
+        events = list(events)
+
+    places = _load_place_hierarchies(event.place for event in events)
+    for event in events:
+        event.place = places[event.place_id]
+        located_at = next((p for p in event.place.hierarchy() if p.has_coordinates), None)
+        if located_at is None:
+            result.without_coordinates += 1
+            continue
+        result.events.append(event)
+        result.located_at[event.pk] = located_at
+        result.places.setdefault(located_at.pk, located_at)
+        _gather_subjects(event, result.people, result.unions)
+
+    load_main_events(result.people.values(), result.unions.values())
+    return result
+
+
+def _gather_subjects(event: Event, people: dict[int, Person], unions: dict[int, Union]) -> None:
+    """Range le sujet de ``event`` et ses participants dans ``people`` et ``unions``, sans
+    doublon : un même objet par clé, que l'événement désigne ensuite."""
+    if event.person_id:
+        event.person = people.setdefault(event.person_id, event.person)
+    if event.union_id:
+        event.union = unions.setdefault(event.union_id, event.union)
+        for partner in _partners_of(event.union):
+            people.setdefault(partner.pk, partner)
+    for participant in event.participants.all():
+        participant.person = people.setdefault(participant.person_id, participant.person)
+
+
+def _load_place_hierarchies(loaded: Iterable[Place]) -> dict[int, Place]:
+    """Tous les lieux de ``loaded`` et tous leurs lieux englobants, par clé, reliés entre
+    eux : ``place.parent`` et ``place.hierarchy()`` ne font plus de requête.
+
+    ``loaded`` vient d'un ``select_related`` sur quatre niveaux ; une requête de plus par
+    tranche de quatre niveaux au-delà (aucune dans le cas courant : commune, département,
+    région, pays). Une hiérarchie circulaire (données incohérentes) ne boucle pas.
+    """
+    places: dict[int, Place] = {}
+    parent = Place._meta.get_field("parent")
+
+    def collect(place: Place | None) -> None:
+        while place is not None and place.pk not in places:
+            places[place.pk] = place
+            if not parent.is_cached(place):
+                return
+            place = place.parent
+
+    for place in loaded:
+        collect(place)
+    missing = {p.parent_id for p in places.values() if p.parent_id and p.parent_id not in places}
+    while missing:
+        for place in Place.objects.filter(pk__in=missing).select_related("parent__parent__parent"):
+            collect(place)
+        missing = {
+            p.parent_id for p in places.values() if p.parent_id and p.parent_id not in places
+        }
+    for place in places.values():
+        if place.parent_id in places:
+            place.parent = places[place.parent_id]
+    return places
 
 
 # Sources
