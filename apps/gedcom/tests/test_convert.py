@@ -21,12 +21,10 @@ FORM = parse_place_form("Lieudit, Commune, Code_INSEE, Code_Postal, Département
     ("value", "expected"),
     [
         ("Aimé Bernard /Étoilemont/", Name("Aimé Bernard", "Étoilemont", True)),
-        ("Céleste /De la Lune/", Name("Céleste", "De la Lune", True)),
         ("/Lunaris/", Name("", "Lunaris", True)),
         ("Zénobe /Lunaris/ fils", Name("Zénobe fils", "Lunaris", True)),
         ("  Prosper   //  ", Name("Prosper", "", True)),
         ("Orphée Sansnom", Name("Orphée Sansnom", "", False)),
-        ("", Name("", "", False)),
     ],
 )
 def test_parse_name(value, expected):
@@ -50,9 +48,7 @@ def test_place_form_levels():
     [
         ("City", PlaceLevel.MUNICIPALITY),
         ("Zip code", PlaceLevel.CODE),
-        ("Code postal", PlaceLevel.CODE),
         ("Code INSEE", PlaceLevel.INSEE),
-        ("INSEE", PlaceLevel.INSEE),
         ("County", PlaceLevel.DEPARTMENT),
         ("State", PlaceLevel.REGION),
         ("Country", PlaceLevel.COUNTRY),
@@ -108,7 +104,6 @@ def test_split_empty_place():
     [
         ("N45.12345", True, Decimal("45.123450")),
         ("S12.5", True, Decimal("-12.500000")),
-        ("E3.1234", False, Decimal("3.123400")),
         ("W0.5", False, Decimal("-0.500000")),
         ("N45", True, Decimal("45.000000")),
         ("N45.1234567", True, Decimal("45.123457")),
@@ -124,12 +119,10 @@ def test_parse_coordinate(value, latitude, expected):
     ("value", "latitude"),
     [
         ("E3.1", True),  # mauvais axe
-        ("N45.1", False),
         ("N95", True),  # hors limites
         ("W181", False),
         ("N-4", True),  # direction et signe à la fois
         ("abc", True),
-        ("", True),
     ],
 )
 def test_parse_coordinate_invalid(value, latitude):

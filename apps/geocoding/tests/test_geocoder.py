@@ -99,8 +99,10 @@ def test_refusal_propagates(brest, fake_http, make_geocoder):
 # Respect des coordonnées existantes
 
 
-@pytest.mark.parametrize("source", ["manual", "imported"])
-def test_manual_and_imported_never_overwritten(brest, fake_http, make_geocoder, source):
+def test_imported_never_overwritten(brest, fake_http, make_geocoder):
+    # Une coordonnée saisie à la main est protégée de même (Place.can_be_geocoded, testé
+    # dans genealogy) : voir aussi les tests de la commande et de l'administration.
+    source = "imported"
     Place.objects.filter(pk=brest.pk).update(
         latitude=Decimal(1), longitude=Decimal(2), coordinates_source=source
     )
