@@ -43,3 +43,13 @@ Après une mise à jour du dépôt, relancer `pip install -r requirements-dev.tx
 - `templates/`, `static/` : gabarits et fichiers statiques communs.
 
 Les règles d'architecture seront décrites dans `docs/architecture.md` (#4).
+
+## Tests et qualité
+
+```bash
+ruff format .        # formater le code
+ruff check .         # lint (ajouter --fix pour corriger ce qui peut l'être)
+pytest               # tests
+```
+
+La CI (GitHub Actions) vérifie à chaque PR et sur `main` : formatage, lint, migrations à jour et tests. La configuration de ruff et de pytest est dans `pyproject.toml` ; les tests sont rangés dans un dossier `tests/` de chaque application.
