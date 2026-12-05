@@ -21,7 +21,7 @@ Objectif : qu'une modification à un endroit n'entraîne pas de changements en c
                           │
                           ▼
                     apps.genealogy                             domaine
-     services (requêtes de parenté) → modèles → champs → dates
+     services (parenté, citations) → modèles → champs → dates
 ```
 
 Une flèche signifie « peut importer ». Rien ne remonte : le domaine ignore qui l'utilise.
@@ -30,12 +30,12 @@ Une flèche signifie « peut importer ». Rien ne remonte : le domaine ignore qu
 
 ### Domaine : `apps.genealogy`
 
-Le cœur : personnes, unions, filiations, événements, lieux, sources (M2). Il ne dépend d'aucune autre application du projet. À l'intérieur, quatre niveaux, du plus bas au plus haut :
+Le cœur : personnes, unions, filiations, événements, lieux, sources et citations (M2). Il ne dépend d'aucune autre application du projet. À l'intérieur, quatre niveaux, du plus bas au plus haut :
 
 - **`dates`** : les dates généalogiques incertaines (#5), en **Python pur, sans Django**. On peut les tester et les faire évoluer sans toucher à la base.
 - **`fields`** : les champs de modèle propres au domaine (stockage des dates généalogiques). Ils utilisent `dates`.
 - **`models`** : les modèles Django. Ils peuvent utiliser `fields` et `dates`.
-- **`services`** : les requêtes de parenté (#10) : parents, enfants, conjoints, fratrie (germaine, demi-, adoptive ou incertaine quand la nature de la filiation est inconnue), ascendants et descendants sur *n* générations. C'est **la porte d'entrée pour lire l'arbre** : les autres applications appellent ces services au lieu d'écrire leurs propres requêtes ORM sur les liens familiaux. Si la façon de stocker ces liens change, seuls les services changent. Les services ne renvoient que des données (objets du modèle, dataclasses), jamais de HTML ni de JSON, et leur nombre de requêtes SQL est borné par génération, pas par personne (vérifié par les tests).
+- **`services`** : les requêtes de lecture de l'arbre. D'une part la parenté (#10) : parents, enfants, conjoints, fratrie (germaine, demi-, adoptive ou incertaine quand la nature de la filiation est inconnue), ascendants et descendants sur *n* générations. D'autre part les citations qui appuient une personne ou une union, celles de leurs événements comprises (#8). C'est **la porte d'entrée pour lire l'arbre** : les autres applications appellent ces services au lieu d'écrire leurs propres requêtes ORM sur les liens familiaux. Si la façon de stocker ces liens change, seuls les services changent. Les services ne renvoient que des données (objets du modèle, dataclasses), jamais de HTML ni de JSON, et leur nombre de requêtes SQL est borné par génération, pas par personne ni par citation (vérifié par les tests).
 
 ### Extension du domaine : `apps.documents`
 

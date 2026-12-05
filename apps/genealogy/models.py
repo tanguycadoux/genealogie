@@ -1,4 +1,4 @@
-"""Modèles du domaine : personnes, unions, filiations, lieux et événements.
+"""Modèles du domaine : personnes, unions, filiations, lieux, événements et sources.
 
 Un lien familial passe toujours par une union : un enfant est rattaché à une
 union (filiation), et une union réunit jusqu'à deux partenaires. Un parent
@@ -12,6 +12,10 @@ Un événement (naissance, mariage…) a un sujet : une personne ou une union. L
 personnes présentes (témoins, parrain, marraine…) y participent avec un rôle. Un
 événement peut avoir lieu dans un lieu, rangé dans une hiérarchie (commune dans un
 département, dans un pays…).
+
+Une source (registre, acte, ouvrage…) est citée à l'appui d'un événement, d'une
+personne ou d'une union : la citation précise où, dans la source, se trouve
+l'information.
 """
 
 from decimal import Decimal
@@ -259,8 +263,12 @@ class Filiation(models.Model):
             return
         if self.child_id in (self.union.partner1_id, self.union.partner2_id):
             raise ValidationError(
-                {"child": "Un enfant ne peut pas être partenaire de l'union dont il est issu."},
-                code="child_is_partner",
+                {
+                    "child": ValidationError(
+                        "Un enfant ne peut pas être partenaire de l'union dont il est issu.",
+                        code="child_is_partner",
+                    )
+                }
             )
 
 
@@ -638,3 +646,157 @@ class EventParticipant(models.Model):
                     )
                 }
             )
+
+
+class Source(models.Model):
+    """Une source : registre paroissial, acte d'état civil, recensement, ouvrage…
+
+    Correspond au ``SOUR`` de niveau 0 du GEDCOM. Le dépôt (lieu de conservation) est
+    un simple texte : il ne sert qu'à retrouver le document, pas à naviguer.
+    """
+
+    title = models.CharField("titre", max_length=255)
+    author = models.CharField("auteur", max_length=255, blank=True)
+    repository = models.CharField(
+        "dépôt",
+        max_length=255,
+        blank=True,
+        help_text="Lieu de conservation, par exemple « Archives départementales du Finistère ».",
+    )
+    call_number = models.CharField(
+        "cote", max_length=100, blank=True, help_text="Par exemple « 3 E 12/4 »."
+    )
+    url = models.URLField("lien", max_length=500, blank=True)
+    notes = models.TextField("notes", blank=True)
+    gedcom_id = models.CharField(
+        "identifiant GEDCOM",
+        max_length=100,
+        blank=True,
+        help_text="Identifiant de la source dans le fichier GEDCOM importé (ex. « @S1@ »).",
+    )
+
+    class Meta:
+        verbose_name = "source"
+        verbose_name_plural = "sources"
+        ordering = ["title", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["gedcom_id"],
+                condition=~Q(gedcom_id=""),
+                name="source_unique_gedcom_id",
+                violation_error_message="Une source porte déjà cet identifiant GEDCOM.",
+            ),
+        ]
+
+    def __str__(self):
+        """Le titre, suivi de l'auteur s'il est connu : « Mémoires (Jean Dupont) »."""
+        return f"{self.title} ({self.author})" if self.author else self.title
+
+
+class Citation(models.Model):
+    """Une référence à une source, à l'appui d'un événement, d'une personne ou d'une union.
+
+    Correspond au ``SOUR`` placé sous un ``INDI``, une ``FAM`` ou un événement du GEDCOM,
+    avec sa ``PAGE``, son ``DATA``/``TEXT`` et son ``QUAY``. Le sujet est exactement
+    un des trois : la citation d'un acte de naissance appuie l'événement « naissance »,
+    pas la personne en général.
+    """
+
+    class Confidence(models.IntegerChoices):
+        # Valeurs du `QUAY` GEDCOM.
+        UNRELIABLE = 0, "Peu fiable"
+        QUESTIONABLE = 1, "Douteuse"
+        SECONDARY = 2, "Preuve indirecte"
+        PRIMARY = 3, "Preuve directe"
+
+    # PROTECT : une source encore citée ne peut pas être supprimée, sans quoi toutes
+    # les preuves qui s'appuient sur elle disparaîtraient d'un coup, dans tout l'arbre.
+    # Il faut d'abord supprimer (ou rattacher ailleurs) ses citations.
+    source = models.ForeignKey(
+        Source,
+        verbose_name="source",
+        on_delete=models.PROTECT,
+        related_name="citations",
+    )
+    page = models.CharField(
+        "localisation",
+        max_length=255,
+        blank=True,
+        help_text="Où trouver l'information dans la source : page, folio, numéro d'acte…",
+    )
+    text = models.TextField(
+        "détail", blank=True, help_text="Transcription ou résumé du passage cité."
+    )
+    confidence = models.PositiveSmallIntegerField(
+        "confiance",
+        choices=Confidence,
+        null=True,
+        blank=True,
+        help_text="Laisser vide si non évaluée.",
+    )
+    notes = models.TextField("notes", blank=True)
+    # CASCADE : une citation n'a pas de sens sans son sujet. Supprimer un événement,
+    # une personne ou une union supprime ses citations, jamais la source.
+    event = models.ForeignKey(
+        Event,
+        verbose_name="événement",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="citations",
+    )
+    person = models.ForeignKey(
+        Person,
+        verbose_name="personne",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="citations",
+    )
+    union = models.ForeignKey(
+        Union,
+        verbose_name="union",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="citations",
+    )
+
+    class Meta:
+        verbose_name = "citation"
+        verbose_name_plural = "citations"
+        ordering = ["pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(event__isnull=False, person__isnull=True, union__isnull=True)
+                | Q(event__isnull=True, person__isnull=False, union__isnull=True)
+                | Q(event__isnull=True, person__isnull=True, union__isnull=False),
+                name="citation_single_subject",
+                violation_error_message=(
+                    "Une citation concerne soit un événement, soit une personne, soit une "
+                    "union (un seul des trois)."
+                ),
+            ),
+            models.CheckConstraint(
+                condition=Q(confidence__isnull=True) | Q(confidence__gte=0, confidence__lte=3),
+                name="citation_confidence_range",
+                violation_error_message="La confiance doit être comprise entre 0 et 3.",
+            ),
+        ]
+
+    def __str__(self):
+        """Par exemple « État civil de Brest, acte 12 (Naissance de Jean DUPONT) »."""
+        reference = f"{self.source}, {self.page}" if self.page else str(self.source)
+        subject = self.subject
+        return f"{reference} ({subject})" if subject else reference
+
+    @property
+    def subject(self):
+        """L'événement, la personne ou l'union que la citation appuie."""
+        if self.event_id:
+            return self.event
+        if self.person_id:
+            return self.person
+        if self.union_id:
+            return self.union
+        return None
