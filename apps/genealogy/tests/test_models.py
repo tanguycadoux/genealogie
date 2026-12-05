@@ -205,7 +205,7 @@ def test_child_cannot_be_partner_of_own_union(jean, paul):
     with pytest.raises(ValidationError) as excinfo:
         Filiation(child=paul, union=union).full_clean()
 
-    assert "child" in excinfo.value.message_dict
+    assert [error.code for error in excinfo.value.error_dict["child"]] == ["child_is_partner"]
 
 
 # Suppression

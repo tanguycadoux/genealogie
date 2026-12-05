@@ -1,8 +1,9 @@
 """Tests du stockage en base des dates généalogiques.
 
-Le champ n'est encore utilisé par aucun modèle (ce sera le cas des événements, #7) : les
-tests déclarent un modèle temporaire, isolé du registre des applications, dont la table
-est créée puis supprimée autour de chaque test qui touche la base.
+Les tests du champ lui-même ne passent pas par :class:`~apps.genealogy.models.Event`, qui
+l'utilise depuis #7 : ils déclarent un modèle temporaire minimal, isolé du registre des
+applications, dont la table est créée puis supprimée autour de chaque test qui touche la
+base. Ainsi, une évolution du modèle Event ne les touche pas.
 """
 
 from datetime import date

@@ -259,8 +259,12 @@ class Filiation(models.Model):
             return
         if self.child_id in (self.union.partner1_id, self.union.partner2_id):
             raise ValidationError(
-                {"child": "Un enfant ne peut pas être partenaire de l'union dont il est issu."},
-                code="child_is_partner",
+                {
+                    "child": ValidationError(
+                        "Un enfant ne peut pas être partenaire de l'union dont il est issu.",
+                        code="child_is_partner",
+                    )
+                }
             )
 
 
