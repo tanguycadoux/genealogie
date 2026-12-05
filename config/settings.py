@@ -33,6 +33,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # Applications du projet
     "apps.core",
+    "apps.genealogy",
 ]
 
 MIDDLEWARE = [
