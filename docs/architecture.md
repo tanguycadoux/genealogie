@@ -92,10 +92,10 @@ La CI lance cette commande à chaque PR. Contrats actuels :
 
 1. **Couches** : `apps.genealogy` en bas, `apps.documents` au-dessus, puis `apps.core`, `apps.api`, `apps.gedcom` et `apps.geocoding`, indépendantes entre elles. Une couche encore inexistante est notée entre parenthèses : la règle s'appliquera dès sa création.
 2. **Configuration** : aucune application n'importe `config`.
+3. **Dates en Python pur** : `apps.genealogy.dates` n'importe pas Django (#5).
 
 À ajouter quand le code correspondant arrivera (dans la PR qui le crée) :
 
-- avec #5 : un contrat « `apps.genealogy.dates` n'importe pas Django » ;
 - avec #10 : les niveaux internes du domaine (`services` → `models` → `dates`) ;
 - avec les affichages (M5 à M7) : une vérification que les modules de `static/js/` ne s'importent pas entre eux.
 

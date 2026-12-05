@@ -36,6 +36,8 @@ addopts = "--strict-markers"
 # la règle s'appliquera dès que l'application existera.
 [tool.importlinter]
 root_packages = ["apps", "config"]
+# Nécessaire pour interdire un paquet externe (Django) à un module.
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
 name = "Couches : domaine en bas, applications utilisatrices indépendantes entre elles"
@@ -51,3 +53,9 @@ name = "Les applications ne dépendent pas de la configuration du projet"
 type = "forbidden"
 source_modules = ["apps"]
 forbidden_modules = ["config"]
+
+[[tool.importlinter.contracts]]
+name = "Les dates généalogiques sont en Python pur (sans Django)"
+type = "forbidden"
+source_modules = ["apps.genealogy.dates"]
+forbidden_modules = ["django"]
