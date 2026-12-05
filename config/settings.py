@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     # Applications du projet
     "apps.core",
     "apps.genealogy",
+    "apps.gedcom",
 ]
 
 MIDDLEWARE = [

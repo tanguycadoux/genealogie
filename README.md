@@ -36,9 +36,27 @@ python manage.py runserver
 
 L'application est sur <http://127.0.0.1:8000/>, l'administration sur <http://127.0.0.1:8000/admin/>.
 
-Les données se saisissent pour l'instant dans l'administration, avec le compte créé par `createsuperuser` : personnes, unions (partenaires et enfants), événements, lieux, sources et citations. Les dates s'écrivent en français, y compris incertaines : « 12/03/1901 », « mars 1901 », « v. 1850 », « avant 1900 », « entre 1820 et 1825 »…
+Les données s'importent d'un fichier GEDCOM (voir [Import d'un fichier GEDCOM](#import-dun-fichier-gedcom)) ou se saisissent dans l'administration, avec le compte créé par `createsuperuser` : personnes, unions (partenaires et enfants), événements, lieux, sources et citations. Les dates s'écrivent en français, y compris incertaines : « 12/03/1901 », « mars 1901 », « v. 1850 », « avant 1900 », « entre 1820 et 1825 »…
 
 Après une mise à jour du dépôt (`git pull`, changement de branche), relancer `pip install -r requirements-dev.txt`, `python manage.py migrate` et `scripts/tailwind.sh build`.
+
+## Import d'un fichier GEDCOM
+
+Un arbre exporté d'un logiciel de généalogie (GEDCOM 5.5.1, en UTF-8, avec ou sans BOM) s'importe dans une base **vide** :
+
+```bash
+python manage.py migrate
+python manage.py import_gedcom ~/chemin/vers/arbre.ged --dry-run   # simulation : rapport, rien d'enregistré
+python manage.py import_gedcom ~/chemin/vers/arbre.ged             # import réel
+```
+
+L'import crée personnes, unions, filiations, événements, lieux (avec leurs coordonnées), sources et citations, en une seule transaction : en cas d'erreur, rien n'est enregistré. Il affiche un rapport : nombres d'éléments créés, éléments ignorés (médias `OBJE`, repris par #20 ; codes postaux des lieux ; le code INSEE, lui, est conservé sur la commune), puis les avertissements par catégorie avec quelques exemples localisés par numéro de ligne et identifiant (`--exemples N` pour en voir plus). Le rapport ne cite jamais le contenu du fichier.
+
+- Les dates qui ne se lisent pas (calendrier julien ou républicain, texte libre…) sont conservées telles quelles et signalées.
+- Une base qui contient déjà des personnes est refusée, pour ne pas tout dupliquer en relançant l'import. `--force` ajoute quand même le fichier aux données existantes, sans rien supprimer ni fusionner (les lieux de même nom au même endroit sont réutilisés) ; un fichier déjà importé (mêmes identifiants GEDCOM) reste refusé.
+- Pour repartir de zéro : supprimer `db.sqlite3`, puis `python manage.py migrate` et `createsuperuser`.
+
+**Le fichier `.ged` contient des données familiales : ne jamais le placer dans le dépôt.** Le garder hors du dossier du projet ; `.gitignore` écarte de toute façon les fichiers `*.ged`, sauf le fichier fictif des tests (`apps/gedcom/tests/data/exemple.ged`).
 
 ## Styles et icônes
 
@@ -67,7 +85,7 @@ scripts/tailwind.sh watch   # recompilation automatique pendant le développemen
 ## Organisation du code
 
 - `config/` : réglages et routes du projet.
-- `apps/` : les applications Django (`apps/genealogy` : le domaine et sa saisie par l'administration ; `apps/core` : pages générales).
+- `apps/` : les applications Django (`apps/genealogy` : le domaine et sa saisie par l'administration ; `apps/core` : pages générales ; `apps/gedcom` : import GEDCOM).
 - `templates/`, `static/` : gabarits et fichiers statiques communs.
 
 Les couches, les règles de dépendances et leur vérification sont décrites dans [docs/architecture.md](docs/architecture.md).

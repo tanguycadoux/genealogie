@@ -21,7 +21,7 @@ l'information.
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models import F, Prefetch, Q
 
@@ -340,6 +340,22 @@ class Place(models.Model):
         choices=CoordinatesSource,
         blank=True,
         help_text="Vide si le lieu n'a pas de coordonnées.",
+    )
+    # Code officiel de la commune (5 caractères, « 2A »/« 2B » pour la Corse) : il
+    # l'identifie sans ambiguïté, là où le nom peut être partagé, ce qui fiabilise le
+    # géocodage (#12). Ce n'est pas le code postal, commun à plusieurs communes.
+    insee_code = models.CharField(
+        "code INSEE",
+        max_length=5,
+        blank=True,
+        validators=[
+            RegexValidator(
+                r"^(\d{2}|2[AB])\d{3}$",
+                "Un code INSEE compte 5 caractères : 5 chiffres, ou 2A/2B suivi de 3 chiffres.",
+                code="invalid_insee_code",
+            )
+        ],
+        help_text="Pour une commune française, par exemple « 29019 » pour Brest.",
     )
     notes = models.TextField("notes", blank=True)
 

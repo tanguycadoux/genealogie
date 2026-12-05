@@ -48,7 +48,12 @@ Elles dépendent du domaine (et des documents), **jamais les unes des autres** :
 
 - **`apps.core`** : pages HTML (accueil, fiche personne, pages qui accueillent les affichages).
 - **`apps.api`** : le JSON lu par les affichages (M4).
-- **`apps.gedcom`** : l'import GEDCOM (#11). Il crée des objets du domaine et n'est utilisé par personne.
+- **`apps.gedcom`** : l'import GEDCOM (#11), par la commande `python manage.py import_gedcom` (voir le README). Il crée des objets du domaine et n'est utilisé par personne. Trois niveaux, du plus bas au plus haut :
+  - **`reader`**, **`convert`** et **`report`**, en **Python pur, sans Django ni domaine** : le lecteur transforme le texte en arbre d'enregistrements (encodage et BOM, fins de ligne, niveaux, `CONT`/`CONC`) sans rien savoir du sens des balises ; `convert` découpe les valeurs (noms, lieux selon le `FORM` de l'en-tête, coordonnées) ; `report` tient les nombres et les avertissements. Les messages du rapport ne décrivent que la forme du fichier (balise, ligne, xref), jamais son contenu.
+  - **`importer`** : convertit l'arbre en objets du domaine, en une transaction (tout ou rien), avec un nombre de requêtes SQL fixe quel que soit le nombre de personnes (`bulk_create` par type, lieux créés niveau par niveau ; vérifié par les tests).
+  - **`management`** : la commande, qui lit le fichier, appelle l'import et affiche le rapport.
+
+  Choix de conversion : ce que le domaine ne sait pas représenter va dans les notes de l'objet (heure de naissance, cause de décès, autres noms, date de l'acte cité…) ; les codes de lieux du `FORM` ne deviennent pas des lieux : le code INSEE est conservé sur la commune (`Place.insee_code`, utile au géocodage), le code postal, commun à plusieurs communes, ne l'est pas ; les médias (`OBJE`) ne sont pas importés (M8, #20), mais personnes, unions et sources gardent leur `gedcom_id` pour qu'on puisse les y rattacher plus tard en relisant le fichier.
 - **`apps.geocoding`** : la recherche de coordonnées des lieux (#12).
 
 Si deux d'entre elles ont besoin du même code, ce code descend dans le domaine (ou dans un module commun placé sous elles), au lieu qu'elles s'importent l'une l'autre.
@@ -92,10 +97,12 @@ lint-imports
 
 La CI lance cette commande à chaque PR. Contrats actuels :
 
-1. **Couches** : `apps.genealogy` en bas, `apps.documents` au-dessus, puis `apps.core`, `apps.api`, `apps.gedcom` et `apps.geocoding`, indépendantes entre elles. Une couche encore inexistante (`apps.documents`, `apps.api`, `apps.gedcom`, `apps.geocoding`) est notée entre parenthèses dans `pyproject.toml` : la règle s'appliquera dès sa création.
+1. **Couches** : `apps.genealogy` en bas, `apps.documents` au-dessus, puis `apps.core`, `apps.api`, `apps.gedcom` et `apps.geocoding`, indépendantes entre elles. Une couche encore inexistante (`apps.documents`, `apps.api`, `apps.geocoding`) est notée entre parenthèses dans `pyproject.toml` : la règle s'appliquera dès sa création.
 2. **Configuration** : aucune application n'importe `config`.
 3. **Dates en Python pur** : `apps.genealogy.dates` n'importe pas Django (#5).
 4. **Niveaux internes du domaine** : `admin` au-dessus de `services`, au-dessus de `models`, au-dessus de `fields`, au-dessus de `dates` ; un niveau n'importe jamais un niveau supérieur (#10). `admin` y figure (#9) pour garantir que rien, dans le domaine, ne dépend de l'interface de saisie.
+5. **Import GEDCOM en Python pur** : `apps.gedcom.reader`, `convert` et `report` n'importent ni Django ni le domaine (#11).
+6. **Niveaux internes de l'import** : `management` au-dessus d'`importer`, au-dessus de `reader`, `convert` et `report`, indépendants entre eux (#11).
 
 À ajouter quand le code correspondant arrivera (dans la PR qui le crée) :
 

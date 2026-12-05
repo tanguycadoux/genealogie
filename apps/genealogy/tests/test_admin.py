@@ -207,6 +207,12 @@ def test_search_place_with_parent(admin_client, tree):
     assert search(admin_client, "place", "Brest Finistère") == [tree["place"]]
 
 
+def test_search_place_by_insee_code(admin_client, tree):
+    Place.objects.filter(pk=tree["place"].pk).update(insee_code="29019")
+    assert search(admin_client, "place", "29019") == [tree["place"]]
+    assert search(admin_client, "place", "290") == []  # le code se cherche en entier
+
+
 def test_search_event_by_subject(admin_client, tree):
     assert search(admin_client, "event", "Pierre") == [tree["event"]]
 
