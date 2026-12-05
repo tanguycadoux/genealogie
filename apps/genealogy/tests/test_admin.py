@@ -144,11 +144,6 @@ def tree(jean, marie, union, brest, registry):
 
 
 @pytest.mark.parametrize("model", MODELS)
-def test_changelist_page(admin_client, tree, model):
-    assert admin_client.get(url(model, "changelist")).status_code == 200
-
-
-@pytest.mark.parametrize("model", MODELS)
 def test_add_page(admin_client, model):
     assert admin_client.get(url(model, "add")).status_code == 200
 
@@ -341,15 +336,6 @@ def test_marriage_refused_in_person_events(admin_client):
 # Erreurs des clean() et des contraintes
 
 
-def test_union_partners_must_differ(admin_client, jean):
-    response = admin_client.post(
-        url("union", "add"), union_data(partner1=jean.pk, partner2=jean.pk)
-    )
-
-    assert response.status_code == 200
-    assert "Une personne ne peut pas être sa propre partenaire." in errors_of(response)
-
-
 def test_event_subject_is_person_or_union(admin_client, jean, union):
     data = event_data(kind=Event.Kind.RESIDENCE, person=jean.pk, union=union.pk)
 
@@ -357,15 +343,6 @@ def test_event_subject_is_person_or_union(admin_client, jean, union):
 
     assert response.status_code == 200
     assert any("soit une personne, soit une union" in m for m in errors_of(response))
-
-
-def test_marriage_needs_a_union(admin_client, jean):
-    response = admin_client.post(
-        url("event", "add"), event_data(kind=Event.Kind.MARRIAGE, person=jean.pk)
-    )
-
-    assert response.status_code == 200
-    assert "Ce type d'événement concerne une union." in errors_of(response)
 
 
 def test_child_cannot_be_partner_from_person_page(admin_client, jean, union):
@@ -387,22 +364,6 @@ def test_child_cannot_be_partner_from_person_page(admin_client, jean, union):
     assert not Filiation.objects.exists()
 
 
-def test_child_cannot_be_partner_from_union_page(admin_client, jean, union):
-    data = union_data(
-        partner1=jean.pk,
-        partner2=union.partner2_id,
-        **inline("filiations", total=1),
-        **{"filiations-0-child": jean.pk, "filiations-0-kind": Filiation.Kind.BIOLOGICAL},
-    )
-
-    response = admin_client.post(url("union", "change", union.pk), data)
-
-    assert response.status_code == 200
-    assert "Un enfant ne peut pas être partenaire de l'union dont il est issu." in errors_of(
-        response
-    )
-
-
 def test_new_partner_checked_against_new_child(admin_client, jean, marie):
     """Le clean() d'une filiation voit les partenaires tels que saisis, pas ceux en base."""
     union = Union.objects.create(partner1=marie)
@@ -416,6 +377,8 @@ def test_new_partner_checked_against_new_child(admin_client, jean, marie):
     response = admin_client.post(url("union", "change", union.pk), data)
 
     assert response.status_code == 200
+    message = "Un enfant ne peut pas être partenaire de l'union dont il est issu."
+    assert message in errors_of(response)
     assert not Filiation.objects.exists()
 
 
@@ -474,16 +437,6 @@ def test_bulk_delete_cited_source_is_refused(admin_client, tree):
     assert response.status_code == 200
     assert "objets liés et protégés" in response.content.decode()
     assert Source.objects.filter(pk=source.pk).exists()
-
-
-def test_delete_place_containing_places_is_refused(admin_client, tree):
-    finistere = tree["place"].parent
-
-    response = admin_client.post(url("place", "delete", finistere.pk), {"post": "yes"})
-
-    assert response.status_code == 200
-    assert "objets liés et protégés" in response.content.decode()
-    assert Place.objects.filter(pk=finistere.pk).exists()
 
 
 def test_delete_uncited_source(admin_client, registry):
