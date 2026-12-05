@@ -13,7 +13,8 @@ Nombre de requêtes SQL :
 - :func:`parents`, :func:`children`, :func:`partners` : une requête ;
 - :func:`siblings` : deux requêtes ;
 - :func:`ancestors` : une requête par génération parcourue ;
-- :func:`descendants` : deux requêtes par génération parcourue.
+- :func:`descendants` : deux requêtes par génération parcourue ;
+- :func:`person_citations`, :func:`union_citations` : une requête.
 
 Rappel du modèle : un enfant est rattaché par une filiation (biologique,
 adoptive…) à une union, qui réunit jusqu'à deux partenaires, chacun pouvant être
@@ -29,7 +30,7 @@ from enum import StrEnum
 
 from django.db.models import Q
 
-from apps.genealogy.models import Filiation, Person, Union
+from apps.genealogy.models import Citation, Filiation, Person, Union
 
 # Liens simples
 
@@ -469,3 +470,47 @@ def _build_tree(
         if pk in linked or any(p.pk in levels for p in _partners_of(union))
     }
     return tree
+
+
+# Sources
+
+
+def person_citations(person: Person) -> list[Citation]:
+    """Les citations qui appuient une personne : celles qui la concernent directement et
+    celles des événements dont elle est le sujet (naissance, décès…), par ordre de saisie.
+
+    Les citations de ses unions (mariage…) n'en font pas partie : voir
+    :func:`union_citations`. Source, événement et lieu de l'événement sont chargés dans la
+    même requête : ``str(citation)`` n'en fait pas d'autre.
+    """
+    citations = list(
+        Citation.objects.filter(Q(person=person) | Q(event__person=person)).select_related(
+            "source", "event__place"
+        )
+    )
+    for citation in citations:
+        # Le sujet est la personne déjà en mémoire : inutile de la recharger.
+        if citation.event_id:
+            citation.event.person = person
+        else:
+            citation.person = person
+    return citations
+
+
+def union_citations(union: Union) -> list[Citation]:
+    """Les citations qui appuient une union : celles qui la concernent directement et
+    celles de ses événements (mariage, divorce…), par ordre de saisie.
+
+    Comme :func:`person_citations`, en une requête.
+    """
+    citations = list(
+        Citation.objects.filter(Q(union=union) | Q(event__union=union)).select_related(
+            "source", "event__place"
+        )
+    )
+    for citation in citations:
+        if citation.event_id:
+            citation.event.union = union
+        else:
+            citation.union = union
+    return citations
