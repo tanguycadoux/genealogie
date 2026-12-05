@@ -1,0 +1,32 @@
+[project]
+name = "genealogie"
+version = "0.1.0"
+description = "Outil personnel pour représenter un arbre généalogique."
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["**/migrations/*.py"]
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle (erreurs)
+    "W",    # pycodestyle (avertissements)
+    "F",    # pyflakes
+    "I",    # tri des imports
+    "UP",   # syntaxe Python moderne
+    "B",    # bugbear : pièges courants
+    "SIM",  # simplifications
+    "DJ",   # bonnes pratiques Django
+    "PT",   # bonnes pratiques pytest
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["apps", "config"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+python_files = ["test_*.py"]
+testpaths = ["apps"]
+addopts = "--strict-markers"

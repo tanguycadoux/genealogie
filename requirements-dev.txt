@@ -1,3 +1,8 @@
 -r requirements.txt
 
-# Outils de développement (ruff, pytest…) : ajoutés avec #3.
+# Qualité du code
+ruff~=0.17.6
+
+# Tests
+pytest~=9.2.0
+pytest-django~=4.14.0
