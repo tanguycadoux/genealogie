@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Django
+db.sqlite3
+/media/
+/staticfiles/
+
+# Outils
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Claude Code
+.claude/worktrees/
+
+# Éditeurs et système
+.vscode/
+.idea/
+.DS_Store
