@@ -1,4 +1,4 @@
-"""Modèles du domaine : personnes, unions et filiations.
+"""Modèles du domaine : personnes, unions, filiations, lieux et événements.
 
 Un lien familial passe toujours par une union : un enfant est rattaché à une
 union (filiation), et une union réunit jusqu'à deux partenaires. Un parent
@@ -7,18 +7,45 @@ aucune filiation.
 
 Les requêtes de parenté (parents, fratrie, ascendants…) ne sont pas ici : elles
 appartiennent à la couche `services` (voir docs/architecture.md).
+
+Un événement (naissance, mariage…) a un sujet : une personne ou une union. Les autres
+personnes présentes (témoins, parrain, marraine…) y participent avec un rôle. Un
+événement peut avoir lieu dans un lieu, rangé dans une hiérarchie (commune dans un
+département, dans un pays…).
 """
 
+from decimal import Decimal
+
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from django.db.models import F, Q
+from django.db.models import F, Prefetch, Q
+
+from apps.genealogy.fields import GenealogicalDateField
+
+
+class PersonQuerySet(models.QuerySet):
+    def with_main_events(self):
+        """Précharge les événements principaux (naissance, baptême, décès, inhumation)
+        et leur lieu, en deux requêtes de plus pour toute la liste : les propriétés
+        :attr:`Person.birth`, :attr:`Person.death`… ne font alors plus de requête."""
+        return self.prefetch_related(
+            Prefetch(
+                "events",
+                queryset=Event.objects.filter(kind__in=Event.MAIN_PERSON_KINDS).select_related(
+                    "place"
+                ),
+                to_attr="_main_events",
+            )
+        )
 
 
 class Person(models.Model):
     """Une personne de l'arbre.
 
-    Les dates et lieux (naissance, décès…) seront portés par des événements,
-    pas par la personne elle-même.
+    Les dates et lieux (naissance, décès…) sont portés par des événements
+    (:class:`Event`), pas par la personne elle-même : voir :attr:`birth`,
+    :attr:`death` et :meth:`PersonQuerySet.with_main_events`.
     """
 
     class Sex(models.TextChoices):
@@ -44,6 +71,8 @@ class Person(models.Model):
         help_text="Identifiant de la personne dans le fichier GEDCOM importé (ex. « @I1@ »).",
     )
 
+    objects = PersonQuerySet.as_manager()
+
     class Meta:
         verbose_name = "personne"
         verbose_name_plural = "personnes"
@@ -63,6 +92,40 @@ class Person(models.Model):
     def __str__(self):
         name = " ".join(part for part in (self.given_names, self.surname.upper()) if part)
         return name or "(sans nom)"
+
+    # Événements principaux
+
+    def main_event(self, kind):
+        """Premier événement de ce type dont la personne est le sujet (le plus ancien
+        d'abord, ceux sans date en dernier), ou ``None``.
+
+        Plusieurs événements du même type peuvent coexister (sources contradictoires).
+        Sans :meth:`PersonQuerySet.with_main_events`, chaque appel fait une requête.
+        """
+        if kind not in Event.MAIN_PERSON_KINDS:
+            raise ValueError(f"{kind!r} n'est pas un événement principal d'une personne.")
+        prefetched = getattr(self, "_main_events", None)
+        if prefetched is not None:
+            return next((event for event in prefetched if event.kind == kind), None)
+        if self.pk is None:
+            return None
+        return self.events.filter(kind=kind).select_related("place").first()
+
+    @property
+    def birth(self):
+        return self.main_event(Event.Kind.BIRTH)
+
+    @property
+    def baptism(self):
+        return self.main_event(Event.Kind.BAPTISM)
+
+    @property
+    def death(self):
+        return self.main_event(Event.Kind.DEATH)
+
+    @property
+    def burial(self):
+        return self.main_event(Event.Kind.BURIAL)
 
 
 class Union(models.Model):
@@ -198,4 +261,380 @@ class Filiation(models.Model):
             raise ValidationError(
                 {"child": "Un enfant ne peut pas être partenaire de l'union dont il est issu."},
                 code="child_is_partner",
+            )
+
+
+class PlaceQuerySet(models.QuerySet):
+    def with_hierarchy(self):
+        """Charge les lieux englobants (jusqu'à trois niveaux au-dessus) dans la même
+        requête, pour afficher ``str(place)`` sans requête supplémentaire par niveau."""
+        return self.select_related("parent__parent__parent")
+
+
+class Place(models.Model):
+    """Un lieu, éventuellement rangé dans un lieu plus vaste (son ``parent``).
+
+    La hiérarchie suit le ``PLAC`` du GEDCOM, « Commune, Département, Région, Pays » :
+    chaque niveau est un lieu, et un événement désigne le niveau le plus précis connu
+    (une commune, ou seulement un département). Chaque niveau peut avoir ses propres
+    coordonnées, ce qui permet à la carte de se rabattre sur le niveau englobant.
+    """
+
+    class Kind(models.TextChoices):
+        COUNTRY = "country", "Pays"
+        REGION = "region", "Région"
+        DEPARTMENT = "department", "Département"
+        MUNICIPALITY = "municipality", "Commune"
+        LOCALITY = "locality", "Lieu-dit"
+        OTHER = "other", "Autre"
+
+    class CoordinatesSource(models.TextChoices):
+        # Une coordonnée saisie ou importée n'est jamais remplacée par le géocodage (#12).
+        MANUAL = "manual", "Saisie à la main"
+        IMPORTED = "imported", "Importée (GEDCOM)"
+        GEOCODED = "geocoded", "Géocodée"
+
+    name = models.CharField("nom", max_length=200)
+    kind = models.CharField(
+        "niveau", max_length=20, choices=Kind, blank=True, help_text="Laisser vide si inconnu."
+    )
+    # PROTECT : supprimer un département qui contient encore des communes est refusé ;
+    # il faut d'abord rattacher ces communes ailleurs.
+    parent = models.ForeignKey(
+        "self",
+        verbose_name="lieu englobant",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="children",
+        help_text="Par exemple le département d'une commune, ou le pays d'une région.",
+    )
+    # 6 décimales : environ 10 cm, bien assez pour une carte.
+    latitude = models.DecimalField(
+        "latitude",
+        max_digits=8,
+        decimal_places=6,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal(-90)), MaxValueValidator(Decimal(90))],
+    )
+    longitude = models.DecimalField(
+        "longitude",
+        max_digits=9,
+        decimal_places=6,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal(-180)), MaxValueValidator(Decimal(180))],
+    )
+    coordinates_source = models.CharField(
+        "origine des coordonnées",
+        max_length=20,
+        choices=CoordinatesSource,
+        blank=True,
+        help_text="Vide si le lieu n'a pas de coordonnées.",
+    )
+    notes = models.TextField("notes", blank=True)
+
+    objects = PlaceQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "lieu"
+        verbose_name_plural = "lieux"
+        ordering = ["name", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=~Q(parent=F("pk")),
+                name="place_parent_not_self",
+                violation_error_message="Un lieu ne peut pas se contenir lui-même.",
+            ),
+            # Un même nom peut exister dans deux départements, pas deux fois dans le même :
+            # l'import GEDCOM retrouve ainsi le lieu existant au lieu d'en créer un double.
+            models.UniqueConstraint(
+                fields=["parent", "name"],
+                name="place_unique_name_in_parent",
+                violation_error_message="Ce lieu existe déjà à cet endroit.",
+            ),
+            models.UniqueConstraint(
+                fields=["name"],
+                condition=Q(parent__isnull=True),
+                name="place_unique_name_at_top",
+                violation_error_message="Ce lieu existe déjà à cet endroit.",
+            ),
+            models.CheckConstraint(
+                condition=Q(latitude__isnull=True, longitude__isnull=True, coordinates_source="")
+                | (Q(latitude__isnull=False, longitude__isnull=False) & ~Q(coordinates_source="")),
+                name="place_coordinates_complete",
+                violation_error_message=(
+                    "Latitude, longitude et origine des coordonnées vont ensemble : "
+                    "toutes renseignées ou toutes vides."
+                ),
+            ),
+            models.CheckConstraint(
+                condition=Q(latitude__isnull=True) | Q(latitude__gte=-90, latitude__lte=90),
+                name="place_latitude_range",
+                violation_error_message="La latitude doit être comprise entre -90 et 90.",
+            ),
+            models.CheckConstraint(
+                condition=Q(longitude__isnull=True) | Q(longitude__gte=-180, longitude__lte=180),
+                name="place_longitude_range",
+                violation_error_message="La longitude doit être comprise entre -180 et 180.",
+            ),
+        ]
+
+    def __str__(self):
+        """Le lieu suivi de ses lieux englobants, comme un ``PLAC`` GEDCOM :
+        « Brest, Finistère, France ». Voir :meth:`PlaceQuerySet.with_hierarchy`."""
+        return ", ".join(place.name for place in self.hierarchy())
+
+    def hierarchy(self):
+        """Le lieu puis ses lieux englobants, du plus précis au plus vaste."""
+        places, seen, place = [], set(), self
+        while place is not None and place.pk not in seen:
+            places.append(place)
+            if place.pk is not None:
+                seen.add(place.pk)
+            place = place.parent
+        return places
+
+    @property
+    def has_coordinates(self):
+        return self.latitude is not None and self.longitude is not None
+
+    @property
+    def can_be_geocoded(self):
+        """Vrai si le géocodage (#12) peut écrire les coordonnées : jamais par-dessus une
+        saisie à la main ou une coordonnée importée."""
+        return self.coordinates_source in ("", self.CoordinatesSource.GEOCODED)
+
+    def clean(self):
+        """Refuse une hiérarchie circulaire (un lieu contenu dans l'un de ses sous-lieux)."""
+        super().clean()
+        place, seen = self.parent, set()
+        while place is not None and place.pk not in seen:
+            if self.pk is not None and place.pk == self.pk:
+                raise ValidationError(
+                    {
+                        "parent": ValidationError(
+                            "Un lieu ne peut pas être contenu dans l'un de ses sous-lieux.",
+                            code="place_cycle",
+                        )
+                    }
+                )
+            seen.add(place.pk)
+            place = place.parent
+
+
+class EventKind(models.TextChoices):
+    """Types d'événements (balise GEDCOM correspondante en commentaire)."""
+
+    BIRTH = "birth", "Naissance"  # BIRT
+    BAPTISM = "baptism", "Baptême"  # BAPM, CHR
+    DEATH = "death", "Décès"  # DEAT
+    BURIAL = "burial", "Inhumation"  # BURI
+    OCCUPATION = "occupation", "Profession"  # OCCU
+    MARRIAGE_BANNS = "marriage_banns", "Publication des bans"  # MARB
+    MARRIAGE_CONTRACT = "marriage_contract", "Contrat de mariage"  # MARC
+    MARRIAGE = "marriage", "Mariage"  # MARR
+    DIVORCE = "divorce", "Divorce"  # DIV
+    RESIDENCE = "residence", "Résidence"  # RESI
+    OTHER = "other", "Autre"  # EVEN (son TYPE va dans la description)
+
+
+# Types qui concernent forcément une personne, ou forcément une union. Les autres
+# (résidence, autre) acceptent l'une ou l'autre.
+EVENT_PERSON_KINDS = (
+    EventKind.BIRTH,
+    EventKind.BAPTISM,
+    EventKind.DEATH,
+    EventKind.BURIAL,
+    EventKind.OCCUPATION,
+)
+EVENT_UNION_KINDS = (
+    EventKind.MARRIAGE_BANNS,
+    EventKind.MARRIAGE_CONTRACT,
+    EventKind.MARRIAGE,
+    EventKind.DIVORCE,
+)
+# Événements principaux d'une personne (voir Person.birth, Person.death…).
+EVENT_MAIN_PERSON_KINDS = (EventKind.BIRTH, EventKind.BAPTISM, EventKind.DEATH, EventKind.BURIAL)
+
+
+class Event(models.Model):
+    """Un événement de la vie d'une personne ou d'une union.
+
+    Le sujet est soit une personne (naissance, décès…), soit une union (mariage,
+    divorce…), jamais les deux : c'est le « principal » de l'événement. Les autres
+    personnes présentes (témoins, parrain…) sont des :class:`EventParticipant`.
+    """
+
+    Kind = EventKind
+    PERSON_KINDS = EVENT_PERSON_KINDS
+    UNION_KINDS = EVENT_UNION_KINDS
+    MAIN_PERSON_KINDS = EVENT_MAIN_PERSON_KINDS
+
+    kind = models.CharField("type", max_length=20, choices=Kind)
+    description = models.CharField(
+        "description",
+        max_length=255,
+        blank=True,
+        help_text="Précision libre : intitulé de la profession, nature de l'événement…",
+    )
+    date = GenealogicalDateField(
+        "date",
+        blank=True,
+        min_field="date_min",
+        max_field="date_max",
+        sort_field="date_sort",
+        help_text="Par exemple « 3 mars 1901 », « vers 1850 », « entre 1820 et 1825 ».",
+    )
+    # Colonnes dérivées de la date, tenues à jour par le champ : tri et filtre par période.
+    date_min = models.DateField("date au plus tôt", null=True, editable=False)
+    date_max = models.DateField("date au plus tard", null=True, editable=False)
+    date_sort = models.IntegerField("clé de tri de la date", null=True, editable=False)
+    # SET_NULL : supprimer un lieu ne supprime pas ses événements, qui perdent leur lieu.
+    place = models.ForeignKey(
+        Place,
+        verbose_name="lieu",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="events",
+    )
+    # CASCADE : un événement n'a pas de sens sans son sujet. Supprimer une personne
+    # supprime ses événements (naissance, décès…), mais pas ceux de ses unions : le
+    # mariage reste, avec un partenaire devenu inconnu.
+    person = models.ForeignKey(
+        Person,
+        verbose_name="personne",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="events",
+    )
+    union = models.ForeignKey(
+        Union,
+        verbose_name="union",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="events",
+    )
+    notes = models.TextField("notes", blank=True)
+
+    class Meta:
+        verbose_name = "événement"
+        verbose_name_plural = "événements"
+        ordering = [F("date_sort").asc(nulls_last=True), "pk"]
+        indexes = [
+            models.Index(fields=["date_sort"], name="event_date_sort_idx"),
+            models.Index(fields=["date_min", "date_max"], name="event_date_range_idx"),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(person__isnull=False, union__isnull=True)
+                | Q(person__isnull=True, union__isnull=False),
+                name="event_subject_person_xor_union",
+                violation_error_message=(
+                    "Un événement concerne soit une personne, soit une union (une seule des deux)."
+                ),
+            ),
+            models.CheckConstraint(
+                condition=~Q(kind__in=EVENT_PERSON_KINDS) | Q(person__isnull=False),
+                name="event_person_kind_has_person",
+                violation_error_message="Ce type d'événement concerne une personne.",
+            ),
+            models.CheckConstraint(
+                condition=~Q(kind__in=EVENT_UNION_KINDS) | Q(union__isnull=False),
+                name="event_union_kind_has_union",
+                violation_error_message="Ce type d'événement concerne une union.",
+            ),
+        ]
+
+    def __str__(self):
+        """Par exemple « Naissance de Jean DUPONT, 3 mars 1901, Brest »."""
+        label = self.get_kind_display()
+        if self.description:
+            label = (
+                self.description
+                if self.kind == self.Kind.OTHER
+                else f"{label} ({self.description})"
+            )
+        subject = self.person if self.person_id else self.union
+        parts = [f"{label} de {subject}" if subject else label]
+        if self.date:
+            parts.append(str(self.date))
+        if self.place_id:
+            parts.append(self.place.name)
+        return ", ".join(parts)
+
+    @classmethod
+    def date_overlap_q(cls, start=None, end=None):
+        """Filtre « l'événement peut avoir eu lieu dans ``[start, end]`` » (voir
+        :meth:`GenealogicalDateField.overlap_q`)."""
+        return cls._meta.get_field("date").overlap_q(start, end)
+
+
+class EventParticipant(models.Model):
+    """Une personne présente à un événement, autre que son sujet : témoin, parrain…
+
+    Correspond à l'``ASSO`` / ``ROLE`` du GEDCOM.
+    """
+
+    class Role(models.TextChoices):
+        WITNESS = "witness", "Témoin"
+        GODFATHER = "godfather", "Parrain"
+        GODMOTHER = "godmother", "Marraine"
+        INFORMANT = "informant", "Déclarant"
+        OFFICIANT = "officiant", "Officiant"
+        OTHER = "other", "Autre"
+
+    # CASCADE des deux côtés : la participation n'est qu'un lien.
+    event = models.ForeignKey(
+        Event,
+        verbose_name="événement",
+        on_delete=models.CASCADE,
+        related_name="participants",
+    )
+    person = models.ForeignKey(
+        Person,
+        verbose_name="personne",
+        on_delete=models.CASCADE,
+        related_name="event_participations",
+    )
+    role = models.CharField("rôle", max_length=20, choices=Role)
+    description = models.CharField(
+        "précision",
+        max_length=255,
+        blank=True,
+        help_text="Par exemple le lien avec le sujet (« oncle de l'époux »).",
+    )
+
+    class Meta:
+        verbose_name = "participant"
+        verbose_name_plural = "participants"
+        ordering = ["event", "role", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["event", "person", "role"],
+                name="event_participant_unique",
+                violation_error_message="Cette personne a déjà ce rôle dans cet événement.",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.person}, {self.get_role_display().lower()} ({self.event})"
+
+    def clean(self):
+        """Refuse que le sujet de l'événement en soit aussi un participant."""
+        super().clean()
+        if self.event_id is None or self.person_id is None:
+            return
+        if self.person_id == self.event.person_id:
+            raise ValidationError(
+                {
+                    "person": ValidationError(
+                        "Le sujet de l'événement ne peut pas en être participant.",
+                        code="participant_is_subject",
+                    )
+                }
             )
