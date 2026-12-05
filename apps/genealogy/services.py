@@ -12,8 +12,11 @@ Nombre de requêtes SQL :
 
 - :func:`parents`, :func:`children`, :func:`partners` : une requête ;
 - :func:`siblings` : deux requêtes ;
+- :func:`unions_of` : une requête, quel que soit le nombre de personnes ;
 - :func:`ancestors` : une requête par génération parcourue ;
 - :func:`descendants` : deux requêtes par génération parcourue ;
+- :func:`centered_tree` : celles d'``ancestors`` et de ``descendants``, plus trois ;
+- :func:`load_main_events` : une requête par liste non vide ;
 - :func:`person_citations`, :func:`union_citations` : une requête.
 
 Rappel du modèle : un enfant est rattaché par une filiation (biologique,
@@ -28,9 +31,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from django.db.models import Q
+from django.db.models import Q, prefetch_related_objects
 
-from apps.genealogy.models import Citation, Filiation, Person, Union
+from apps.genealogy.models import Citation, Event, Filiation, Person, Union, main_events_prefetch
 
 # Liens simples
 
@@ -140,6 +143,34 @@ def partners(person: Person) -> list[PartnerLink]:
         "partner1", "partner2"
     )
     return [PartnerLink(partner=_other_partner(u, person.pk), union=u) for u in unions]
+
+
+def unions_of(people: Iterable[Person]) -> list[Union]:
+    """Toutes les unions où l'une de ``people`` est partenaire, partenaires chargés (une
+    requête, quel que soit le nombre de personnes). Chaque union n'apparaît qu'une fois."""
+    ids = [p.pk for p in people]
+    if not ids:
+        return []
+    return list(
+        Union.objects.filter(Q(partner1_id__in=ids) | Q(partner2_id__in=ids)).select_related(
+            "partner1", "partner2"
+        )
+    )
+
+
+def load_main_events(people: Iterable[Person] = (), unions: Iterable[Union] = ()) -> None:
+    """Précharge, sur des objets déjà en mémoire, les événements principaux des personnes
+    (naissance, baptême, décès, inhumation) et le mariage des unions, avec leur lieu.
+
+    Une requête par liste non vide : :attr:`Person.birth`, :attr:`Union.marriage`… ne font
+    ensuite plus de requête. Utile après :func:`ancestors`, :func:`descendants`…, dont les
+    personnes et les unions viennent de jointures.
+    """
+    people, unions = list(people), list(unions)
+    if people:
+        prefetch_related_objects(people, main_events_prefetch(Event.MAIN_PERSON_KINDS))
+    if unions:
+        prefetch_related_objects(unions, main_events_prefetch(Event.MAIN_UNION_KINDS))
 
 
 _KNOWN_NON_BIOLOGICAL = frozenset(
@@ -469,6 +500,71 @@ def _build_tree(
         for pk, union in unions.items()
         if pk in linked or any(p.pk in levels for p in _partners_of(union))
     }
+    return tree
+
+
+@dataclass
+class CenteredTree:
+    """Arbre centré sur une personne : ses ascendants, ses descendants et leurs unions.
+
+    - ``ancestors``, ``descendants`` : la lignée de chaque côté (voir :class:`FamilyTree`) ;
+      la personne centrale figure dans les deux, à la génération 0 ;
+    - ``people`` : toutes les personnes à afficher, par clé primaire : la lignée, puis les
+      partenaires hors lignée (voir ``partners``) ;
+    - ``partners`` : clés des personnes qui ne sont là que comme partenaire d'une personne
+      de la lignée (un conjoint, un second époux…) ;
+    - ``unions`` : toutes les unions de toutes les personnes de la lignée (remariages et
+      unions sans enfant compris), partenaires chargés ; un partenaire inconnu est vide ;
+    - ``filiations`` : les liens enfant → union de la lignée, sans doublon. Les enfants
+      d'une union qui n'est pas sur le chemin de la lignée (par exemple ceux d'un second
+      mariage d'un ascendant) n'y sont pas.
+
+    Les événements principaux des personnes et le mariage des unions sont préchargés.
+    """
+
+    root: Person
+    ancestors: FamilyTree
+    descendants: FamilyTree
+    people: dict[int, Person] = field(default_factory=dict)
+    partners: set[int] = field(default_factory=set)
+    unions: dict[int, Union] = field(default_factory=dict)
+    filiations: list[Filiation] = field(default_factory=list)
+
+
+def centered_tree(
+    person: Person, ancestors_generations: int, descendants_generations: int
+) -> CenteredTree:
+    """Ascendants et descendants de ``person``, avec les unions et partenaires de la lignée.
+
+    Requêtes : celles de :func:`ancestors` (une par génération) et de :func:`descendants`
+    (deux par génération), plus une pour les unions de la lignée et deux pour les
+    événements principaux : le nombre est borné par génération, pas par personne.
+    """
+    up = ancestors(person, ancestors_generations)
+    down = descendants(person, descendants_generations)
+    tree = CenteredTree(root=person, ancestors=up, descendants=down)
+    for side in (up, down):
+        for pk, node in side.nodes.items():
+            tree.people.setdefault(pk, node.person)
+    lineage = list(tree.people.values())
+
+    # Les unions déjà chargées par le parcours d'abord (mêmes objets), puis toutes celles
+    # de la lignée : remariages des ascendants, unions de la dernière génération descendue.
+    for union in [*up.unions.values(), *down.unions.values(), *unions_of(lineage)]:
+        tree.unions.setdefault(union.pk, union)
+    for union in tree.unions.values():
+        for partner in _partners_of(union):
+            if partner.pk not in tree.people:
+                tree.people[partner.pk] = partner
+                tree.partners.add(partner.pk)
+
+    seen: set[int] = set()
+    for f in [*up.filiations, *down.filiations]:
+        if f.pk not in seen:
+            seen.add(f.pk)
+            tree.filiations.append(f)
+
+    load_main_events(tree.people.values(), tree.unions.values())
     return tree
 
 

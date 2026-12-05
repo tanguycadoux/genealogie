@@ -35,7 +35,7 @@ Le cœur : personnes, unions, filiations, événements, lieux, sources et citati
 - **`dates`** : les dates généalogiques incertaines (#5), en **Python pur, sans Django**. On peut les tester et les faire évoluer sans toucher à la base.
 - **`fields`** : les champs de modèle propres au domaine (stockage des dates généalogiques). Ils utilisent `dates`.
 - **`models`** : les modèles Django. Ils peuvent utiliser `fields` et `dates`.
-- **`services`** : les requêtes de lecture de l'arbre. D'une part la parenté (#10) : parents, enfants, conjoints, fratrie (germaine, demi-, adoptive ou incertaine quand la nature de la filiation est inconnue), ascendants et descendants sur *n* générations. D'autre part les citations qui appuient une personne ou une union, celles de leurs événements comprises (#8). C'est **la porte d'entrée pour lire l'arbre** : les autres applications appellent ces services au lieu d'écrire leurs propres requêtes ORM sur les liens familiaux. Si la façon de stocker ces liens change, seuls les services changent. Les services ne renvoient que des données (objets du modèle, dataclasses), jamais de HTML ni de JSON, et leur nombre de requêtes SQL est borné par génération, pas par personne ni par citation (vérifié par les tests).
+- **`services`** : les requêtes de lecture de l'arbre. D'une part la parenté (#10) : parents, enfants, conjoints, fratrie (germaine, demi-, adoptive ou incertaine quand la nature de la filiation est inconnue), ascendants et descendants sur *n* générations, arbre centré sur une personne (ascendants, descendants, toutes les unions de la lignée et leurs partenaires, #13), avec préchargement des événements principaux (naissance, décès… et mariage). D'autre part les citations qui appuient une personne ou une union, celles de leurs événements comprises (#8). C'est **la porte d'entrée pour lire l'arbre** : les autres applications appellent ces services au lieu d'écrire leurs propres requêtes ORM sur les liens familiaux. Si la façon de stocker ces liens change, seuls les services changent. Les services ne renvoient que des données (objets du modèle, dataclasses), jamais de HTML ni de JSON, et leur nombre de requêtes SQL est borné par génération, pas par personne ni par citation (vérifié par les tests).
 - **`admin`** : la saisie des données par l'administration de Django (#9), en attendant de vraies vues. Elle s'appuie sur les modèles et n'est importée par personne (Django la découvre seul). Ses listes et ses autocomplétions font un nombre de requêtes fixe, quel que soit le nombre de lignes (vérifié par les tests). Les titres de l'administration sont définis dans `config/urls.py`, qui connaît déjà le site d'administration.
 
 ### Extension du domaine : `apps.documents`
@@ -47,7 +47,10 @@ Documents et fichiers rattachés aux personnes et aux événements (M8). Dépend
 Elles dépendent du domaine (et des documents), **jamais les unes des autres** :
 
 - **`apps.core`** : pages HTML (accueil, fiche personne, pages qui accueillent les affichages).
-- **`apps.api`** : le JSON lu par les affichages (M4).
+- **`apps.api`** : le JSON lu par les affichages (M4), avec [django-ninja](https://django-ninja.dev/) (#13). Elle ne dépend que du domaine, et ne lit l'arbre que par `services` ; elle ne lit directement un modèle que pour un objet seul (une personne par sa clé) ou une liste simple (recherche par le nom). Trois niveaux, du plus bas au plus haut :
+  - **`schemas`** : **le contrat JSON**, en schémas Pydantic (`ninja.Schema`), **sans le domaine** : les valeurs possibles (sexe, types d'union, de filiation, qualificatifs de date…) y sont recopiées, et un test vérifie qu'elles couvrent celles du domaine. Voir [Le contrat JSON](#le-contrat-json).
+  - **`serializers`** : la conversion des objets du domaine en schémas, sans requête (les objets arrivent chargés par les services).
+  - **`api`** : les points d'accès, montés sous `/api/v1/` par `config/urls.py`, les erreurs en JSON et en français, et **le point unique de l'accès** (`AUTH`, `DOCS_ACCESS`) : ouvert aujourd'hui (outil personnel, en local) ; pour réserver l'API aux personnes connectées, il suffira d'y mettre l'authentification par session de django-ninja (`django_auth`), dont tous les points d'accès, présents et à venir, hériteront.
 - **`apps.gedcom`** : l'import GEDCOM (#11), par la commande `python manage.py import_gedcom` (voir le README). Il crée des objets du domaine et n'est utilisé par personne. Trois niveaux, du plus bas au plus haut :
   - **`reader`**, **`convert`** et **`report`**, en **Python pur, sans Django ni domaine** : le lecteur transforme le texte en arbre d'enregistrements (encodage et BOM, fins de ligne, niveaux, `CONT`/`CONC`) sans rien savoir du sens des balises ; `convert` découpe les valeurs (noms, lieux selon le `FORM` de l'en-tête, coordonnées) ; `report` tient les nombres et les avertissements. Les messages du rapport ne décrivent que la forme du fichier (balise, ligne, xref), jamais son contenu.
   - **`importer`** : convertit l'arbre en objets du domaine, en une transaction (tout ou rien), avec un nombre de requêtes SQL fixe quel que soit le nombre de personnes (`bulk_create` par type, lieux créés niveau par niveau ; vérifié par les tests).
@@ -76,6 +79,15 @@ Les trois affichages (arbre, frise, carte) sont des modules JavaScript, un dossi
 - **Les affichages ne s'importent pas entre eux.** Un code commun (formatage des dates, couleurs…) va dans un module partagé, `static/js/shared/`, qui n'importe aucun affichage.
 - **Le contrat JSON est documenté et testé** (M4). Le changer est un acte délibéré : on adapte alors l'API et les affichages qui l'utilisent, dans la même PR.
 
+### Le contrat JSON
+
+- **Où** : les schémas sont dans `apps/api/schemas.py`, une classe par objet (`Date`, `Place`, `EventSummary`, `PersonSummary`, `TreePerson`, `Union`, `Filiation`, `Tree`…), avec la description de chaque champ. La documentation OpenAPI en est tirée : **<http://127.0.0.1:8000/api/v1/docs>** (interactive, servie localement, sans CDN) et `/api/v1/openapi.json`.
+- **Graphe normalisé** : des listes à plat de personnes, d'unions et de filiations, reliées par leurs identifiants, plutôt que des objets imbriqués. Une personne atteinte par deux chemins (implexe) n'apparaît qu'une fois.
+- **Schémas partagés** : la date (forme française, forme GEDCOM, bornes ISO, clé de tri, qualificatif, précision, indicateur « interprétée »), le résumé d'une personne (naissance ou baptême, décès ou inhumation, en indiquant lequel), l'union, la filiation. L'arbre (#16) les utilise ; la frise et la carte (#14) les réutiliseront.
+- **Générations** relatives à la personne centrale : 0 pour elle, positives vers les ascendants (+1 parents), négatives vers les descendants (−1 enfants) ; une liste, car un implexe peut placer une personne à plusieurs générations ; vide pour un partenaire hors lignée.
+- **Version** : dans l'URL, `/api/v1/`. Ajouter un champ ou une valeur possible reste en version 1 (les affichages ignorent ce qu'ils ne connaissent pas). Retirer, renommer ou changer le sens d'un champ est incompatible : soit on adapte les affichages dans la même PR, soit on ouvre `/api/v2/` à côté de la v1, le temps de les migrer.
+- **Tests** : `apps/api/tests/test_contract.py` compare la réponse complète d'un petit arbre fictif à une réponse écrite dans le test. Toute modification de forme le fait échouer : on met alors à jour la réponse attendue, la version si besoin, et les affichages.
+
 Ainsi on peut changer le stockage sans toucher aux affichages, ou refaire la frise sans risquer de casser la carte.
 
 ## Gabarits et styles
@@ -91,8 +103,8 @@ Ainsi on peut changer le stockage sans toucher aux affichages, ou refaire la fri
 - Un dossier `tests/` par application, avec pytest.
 - Le domaine se teste sans passer par les vues ; les dates (`dates`) se testent sans base de données. Dans le domaine, seule la saisie (`admin`) se teste par ses pages, pour ce qu'elle ajoute aux modèles : affichage des erreurs, dates en français, recherche, nombre de requêtes. Une règle déjà vérifiée sur le modèle n'y est pas retestée.
 - Les modules en Python pur de l'import et du géocodage (`reader`, `convert`, `report`, `http`, `providers`) se testent sans base de données ; l'import complet, sur un petit fichier fictif (`apps/gedcom/tests/data/exemple.ged`) ; le géocodage, sans réseau (voir « Ce qui sort »).
-- Le contrat JSON a ses propres tests (M4) : un changement de forme fait échouer un test.
-- Le HTML des pages principales est validé par le Nu Html Checker du W3C, **en local** (`apps/core/tests/test_html_validation.py`, validateur installé par `python manage.py install_validator` ; voir le README). Erreurs et avertissements font échouer le test ; il est ignoré si le validateur est absent, sauf en CI (`REQUIRE_HTML_VALIDATOR=1`). Chaque nouvelle page s'ajoute à la liste `PAGES` du test, dans la PR qui la crée ; la clôture d'un milestone qui touche au HTML vérifie que cette liste couvre bien ses pages. Les pages de l'administration de Django n'y sont pas : le validateur n'y relève que des défauts du balisage propre à Django (tableaux de la barre latérale, option vide des listes à autocomplétion), que le projet ne maîtrise pas. Une page de l'administration qui contient un gabarit à nous est validée à part, en écartant ces seuls messages connus (`DJANGO_ADMIN_MESSAGES`) : c'est le cas de la fiche d'un lieu et de son bouton « Géocoder » (#12).
+- Le contrat JSON a ses propres tests (`apps/api/tests/`) : un changement de forme fait échouer un test (réponse complète attendue), et le nombre de requêtes de l'arbre est vérifié sur deux tailles d'arbre.
+- Le HTML des pages principales est validé par le Nu Html Checker du W3C, **en local** (`apps/core/tests/test_html_validation.py`, validateur installé par `python manage.py install_validator` ; voir le README). Erreurs et avertissements font échouer le test ; il est ignoré si le validateur est absent, sauf en CI (`REQUIRE_HTML_VALIDATOR=1`). Chaque nouvelle page s'ajoute à la liste `PAGES` du test, dans la PR qui la crée ; la clôture d'un milestone qui touche au HTML vérifie que cette liste couvre bien ses pages. La documentation interactive de l'API (`/api/v1/docs`) n'y est pas non plus : c'est la page Swagger UI fournie par django-ninja, dont le balisage n'est pas à nous. Les pages de l'administration de Django n'y sont pas : le validateur n'y relève que des défauts du balisage propre à Django (tableaux de la barre latérale, option vide des listes à autocomplétion), que le projet ne maîtrise pas. Une page de l'administration qui contient un gabarit à nous est validée à part, en écartant ces seuls messages connus (`DJANGO_ADMIN_MESSAGES`) : c'est le cas de la fiche d'un lieu et de son bouton « Géocoder » (#12).
 
 ## Vérification
 
@@ -104,7 +116,7 @@ lint-imports
 
 La CI lance cette commande à chaque PR. Contrats actuels :
 
-1. **Couches** : `apps.genealogy` en bas, `apps.documents` au-dessus, puis `apps.core`, `apps.api`, `apps.gedcom` et `apps.geocoding`, indépendantes entre elles. Une couche encore inexistante (`apps.documents`, `apps.api`) est notée entre parenthèses dans `pyproject.toml` : la règle s'appliquera dès sa création.
+1. **Couches** : `apps.genealogy` en bas, `apps.documents` au-dessus, puis `apps.core`, `apps.api`, `apps.gedcom` et `apps.geocoding`, indépendantes entre elles. Une couche encore inexistante (`apps.documents`) est notée entre parenthèses dans `pyproject.toml` : la règle s'appliquera dès sa création.
 2. **Configuration** : aucune application n'importe `config`.
 3. **Dates en Python pur** : `apps.genealogy.dates` n'importe pas Django (#5).
 4. **Niveaux internes du domaine** : `admin` au-dessus de `services`, au-dessus de `models`, au-dessus de `fields`, au-dessus de `dates` ; un niveau n'importe jamais un niveau supérieur (#10). `admin` y figure (#9) pour garantir que rien, dans le domaine, ne dépend de l'interface de saisie.
@@ -112,6 +124,8 @@ La CI lance cette commande à chaque PR. Contrats actuels :
 6. **Niveaux internes de l'import** : `management` au-dessus d'`importer`, au-dessus de `reader`, `convert` et `report`, indépendants entre eux (#11).
 7. **Géocodage en Python pur** : `apps.geocoding.http` et `providers` n'importent ni Django ni le domaine (#12).
 8. **Niveaux internes du géocodage** : `admin` et `management` au-dessus de `geocoder`, au-dessus de `models` et `providers`, au-dessus de `http` ; deux modules d'un même niveau sont indépendants entre eux (#12).
+9. **Contrat de l'API sans le domaine** : `apps.api.schemas` n'importe pas `apps.genealogy` (#13). Le contrat ne bouge pas quand le domaine change ; seule la conversion (`serializers`) s'adapte.
+10. **Niveaux internes de l'API** : `api` au-dessus de `serializers`, au-dessus de `schemas` (#13).
 
 À ajouter quand le code correspondant arrivera (dans la PR qui le crée) :
 

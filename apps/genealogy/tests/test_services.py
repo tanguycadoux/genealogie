@@ -3,7 +3,7 @@
 import pytest
 
 from apps.genealogy import services
-from apps.genealogy.models import Filiation, Person, Union
+from apps.genealogy.models import Event, Filiation, Person, Union
 from apps.genealogy.services import SiblingKind
 
 pytestmark = pytest.mark.django_db
@@ -450,3 +450,85 @@ def test_descendants_queries_are_bounded_by_generation(django_assert_max_num_que
 
     with django_assert_max_num_queries(2 * 2):
         services.descendants(root, generations=2)
+
+
+def test_unions_of_several_people_in_one_query(django_assert_num_queries, three_generations):
+    p = three_generations
+
+    with django_assert_num_queries(1):
+        unions = services.unions_of([p["Père"], p["Gp1"]])
+        partners = {(str(u.partner1), str(u.partner2)) for u in unions}
+
+    assert partners == {("Gp1", "Gm1"), ("Père", "Mère"), ("Père", "Belle-mère")}
+    with django_assert_num_queries(0):
+        assert services.unions_of([]) == []
+
+
+def test_load_main_events_on_loaded_objects(django_assert_num_queries, three_generations):
+    pere = three_generations["Père"]
+    Event.objects.create(kind=Event.Kind.BIRTH, person=pere, date="1900")
+    tree = services.descendants(pere, 1)
+
+    with django_assert_num_queries(2):
+        services.load_main_events([n.person for n in tree.nodes.values()], tree.unions.values())
+    with django_assert_num_queries(0):
+        births = {str(n.person): n.person.birth for n in tree.nodes.values()}
+        marriages = [u.marriage for u in tree.unions.values()]
+
+    assert str(births["Père"].date) == "1900"
+    assert births["Tom"] is None
+    assert marriages == [None, None]
+    with django_assert_num_queries(0):
+        services.load_main_events()
+
+
+# Arbre centré
+
+
+def test_centered_tree_gathers_lineage_and_partners(three_generations):
+    p = three_generations
+    Union.objects.create(partner1=p["Paul"], partner2=person("Conjointe"))
+
+    tree = services.centered_tree(p["Père"], 1, 1)
+
+    assert names(tree.people.values()) == {
+        "Gp1",
+        "Gm1",
+        "Père",
+        "Mère",
+        "Belle-mère",
+        "Paul",
+        "Léa",
+        "Tom",
+        "Conjointe",
+    }
+    assert names(tree.people[pk] for pk in tree.partners) == {"Mère", "Belle-mère", "Conjointe"}
+    # Unions : celle des grands-parents, les deux du père, celle de Paul (dernière génération).
+    assert len(tree.unions) == 4
+    assert len(tree.filiations) == 4  # Père, Paul, Léa, Tom
+    assert tree.ancestors.nodes[p["Père"].pk].generations == (0,)
+
+
+@pytest.mark.parametrize("width", [1, 3])
+def test_centered_tree_queries_are_bounded_by_generation(django_assert_max_num_queries, width):
+    root = build_descendance(3, children_per_couple=width)
+    current = [root]
+    for _ in range(3):  # ascendance complète sur trois générations
+        parents = []
+        for child in current:
+            father, mother = person("Père"), person("Mère")
+            union(father, mother, child)
+            parents += [father, mother]
+        current = parents
+
+    # 3 générations d'ascendants (1 chacune), 3 de descendants (2 chacune), puis les unions
+    # de la lignée et les événements des personnes et des unions.
+    with django_assert_max_num_queries(3 + 2 * 3 + 3):
+        tree = services.centered_tree(root, 3, 3)
+    with django_assert_max_num_queries(0):
+        for p in tree.people.values():
+            _ = (p.birth, p.death, p.baptism, p.burial)
+        for u in tree.unions.values():
+            _ = u.marriage
+    assert len(tree.ancestors.nodes) == 15
+    assert len(tree.descendants.nodes) == 1 + width + width**2 + width**3

@@ -28,20 +28,47 @@ from django.db.models import F, Prefetch, Q
 from apps.genealogy.fields import GenealogicalDateField
 
 
+def main_events_prefetch(kinds):
+    """Préchargement des événements ``kinds`` d'une liste de personnes ou d'unions, avec
+    leur lieu, en une requête : à passer à ``prefetch_related`` (voir
+    :meth:`PersonQuerySet.with_main_events`) ou à ``prefetch_related_objects`` pour des
+    objets déjà chargés. Le résultat est lu par :func:`_main_event`."""
+    return Prefetch(
+        "events",
+        queryset=Event.objects.filter(kind__in=kinds).select_related("place"),
+        to_attr="_main_events",
+    )
+
+
+def _main_event(subject, kind, allowed_kinds):
+    """Premier événement ``kind`` du sujet (personne ou union) : le plus ancien d'abord,
+    ceux sans date en dernier (ordre de :class:`Event`), ou ``None``.
+
+    Lit le préchargement de :func:`main_events_prefetch` s'il existe ; sinon, une requête.
+    """
+    if kind not in allowed_kinds:
+        raise ValueError(f"{kind!r} n'est pas un événement principal de ce sujet.")
+    prefetched = getattr(subject, "_main_events", None)
+    if prefetched is not None:
+        return next((event for event in prefetched if event.kind == kind), None)
+    if subject.pk is None:
+        return None
+    return subject.events.filter(kind=kind).select_related("place").first()
+
+
 class PersonQuerySet(models.QuerySet):
     def with_main_events(self):
         """Précharge les événements principaux (naissance, baptême, décès, inhumation)
         et leur lieu, en deux requêtes de plus pour toute la liste : les propriétés
         :attr:`Person.birth`, :attr:`Person.death`… ne font alors plus de requête."""
-        return self.prefetch_related(
-            Prefetch(
-                "events",
-                queryset=Event.objects.filter(kind__in=Event.MAIN_PERSON_KINDS).select_related(
-                    "place"
-                ),
-                to_attr="_main_events",
-            )
-        )
+        return self.prefetch_related(main_events_prefetch(Event.MAIN_PERSON_KINDS))
+
+
+class UnionQuerySet(models.QuerySet):
+    def with_main_events(self):
+        """Précharge le mariage de chaque union et son lieu, en deux requêtes de plus
+        pour toute la liste : :attr:`Union.marriage` ne fait alors plus de requête."""
+        return self.prefetch_related(main_events_prefetch(Event.MAIN_UNION_KINDS))
 
 
 class Person(models.Model):
@@ -106,14 +133,7 @@ class Person(models.Model):
         Plusieurs événements du même type peuvent coexister (sources contradictoires).
         Sans :meth:`PersonQuerySet.with_main_events`, chaque appel fait une requête.
         """
-        if kind not in Event.MAIN_PERSON_KINDS:
-            raise ValueError(f"{kind!r} n'est pas un événement principal d'une personne.")
-        prefetched = getattr(self, "_main_events", None)
-        if prefetched is not None:
-            return next((event for event in prefetched if event.kind == kind), None)
-        if self.pk is None:
-            return None
-        return self.events.filter(kind=kind).select_related("place").first()
+        return _main_event(self, kind, Event.MAIN_PERSON_KINDS)
 
     @property
     def birth(self):
@@ -173,6 +193,8 @@ class Union(models.Model):
         help_text="Identifiant de la famille dans le fichier GEDCOM importé (ex. « @F1@ »).",
     )
 
+    objects = UnionQuerySet.as_manager()
+
     class Meta:
         verbose_name = "union"
         verbose_name_plural = "unions"
@@ -195,6 +217,16 @@ class Union(models.Model):
     def __str__(self):
         partners = (self.partner1, self.partner2)
         return " & ".join(str(p) if p else "?" for p in partners)
+
+    def main_event(self, kind):
+        """Premier événement de ce type dont l'union est le sujet, comme
+        :meth:`Person.main_event`. Sans :meth:`UnionQuerySet.with_main_events`, chaque
+        appel fait une requête."""
+        return _main_event(self, kind, Event.MAIN_UNION_KINDS)
+
+    @property
+    def marriage(self):
+        return self.main_event(Event.Kind.MARRIAGE)
 
     def clean(self):
         """Refuse qu'un enfant de l'union en soit aussi partenaire."""
@@ -481,6 +513,8 @@ EVENT_UNION_KINDS = (
 )
 # Événements principaux d'une personne (voir Person.birth, Person.death…).
 EVENT_MAIN_PERSON_KINDS = (EventKind.BIRTH, EventKind.BAPTISM, EventKind.DEATH, EventKind.BURIAL)
+# Événement principal d'une union (voir Union.marriage).
+EVENT_MAIN_UNION_KINDS = (EventKind.MARRIAGE,)
 
 
 class Event(models.Model):
@@ -495,6 +529,7 @@ class Event(models.Model):
     PERSON_KINDS = EVENT_PERSON_KINDS
     UNION_KINDS = EVENT_UNION_KINDS
     MAIN_PERSON_KINDS = EVENT_MAIN_PERSON_KINDS
+    MAIN_UNION_KINDS = EVENT_MAIN_UNION_KINDS
 
     kind = models.CharField("type", max_length=20, choices=Kind)
     description = models.CharField(

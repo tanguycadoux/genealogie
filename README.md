@@ -78,6 +78,16 @@ Dans l'administration, la liste des lieux propose l'action « Géocoder les lieu
 
 Données cartographiques : © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright), sous licence [ODbL](https://opendatacommons.org/licenses/odbl/). Communes : API Découpage administratif (geo.api.gouv.fr).
 
+## API
+
+Les affichages (arbre, frise, carte) lisent les données par une API JSON, versionnée dans l'URL (`/api/v1/`). Avec `runserver` lancé, sa documentation interactive est sur **<http://127.0.0.1:8000/api/v1/docs>** : chaque point d'accès, chaque champ décrit, et un bouton « Try it out » pour l'essayer. Elle est servie par le projet, sans CDN ; le schéma OpenAPI brut est sur `/api/v1/openapi.json`.
+
+- `GET /api/v1/arbre/{id}?ascendants=3&descendants=3` : l'arbre centré sur une personne (de 0 à 10 générations de chaque côté, 3 par défaut) : personnes, unions et filiations en listes à plat, reliées par leurs identifiants.
+- `GET /api/v1/personnes/{id}` : le résumé d'une personne (nom, naissance, décès).
+- `GET /api/v1/personnes?q=jean dupont&limite=20` : recherche par le nom et les prénoms.
+
+L'API est ouverte, comme le reste de l'outil, qui tourne en local. Le contrat (forme des réponses, version, façon de le faire évoluer) est décrit dans [docs/architecture.md](docs/architecture.md#le-contrat-json).
+
 ## Styles et icônes
 
 Les styles utilisent [Tailwind CSS](https://tailwindcss.com/) v4 par son CLI autonome (sans Node) ; les icônes sont les [Material Symbols](https://fonts.google.com/icons) (style Rounded), servies localement : tout fonctionne hors ligne.
@@ -105,7 +115,7 @@ scripts/tailwind.sh watch   # recompilation automatique pendant le développemen
 ## Organisation du code
 
 - `config/` : réglages et routes du projet.
-- `apps/` : les applications Django (`apps/genealogy` : le domaine et sa saisie par l'administration ; `apps/core` : pages générales ; `apps/gedcom` : import GEDCOM ; `apps/geocoding` : géocodage des lieux).
+- `apps/` : les applications Django (`apps/genealogy` : le domaine et sa saisie par l'administration ; `apps/core` : pages générales ; `apps/gedcom` : import GEDCOM ; `apps/geocoding` : géocodage des lieux ; `apps/api` : l'API JSON des affichages).
 - `templates/`, `static/` : gabarits et fichiers statiques communs.
 
 Les couches, les règles de dépendances et leur vérification sont décrites dans [docs/architecture.md](docs/architecture.md).
