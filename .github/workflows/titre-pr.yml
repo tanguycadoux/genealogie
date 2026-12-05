@@ -1,0 +1,59 @@
+name: Titre de la PR
+
+# Vérifie que le titre de la PR suit les conventions de CONTRIBUTING.md.
+# Workflow séparé de ci.yml : il doit se relancer quand on modifie le titre
+# (« edited »), sans relancer l'installation et les tests.
+# Déclencheur pull_request (et non pull_request_target) : l'action n'a besoin
+# que de lire la PR, et le dépôt ne reçoit pas de forks.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  titre:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: amannn/action-semantic-pull-request@66e72920af32222769c386d81f89656ebcb6d6d5 # v6.1.4
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          # Listes fermées : à tenir à jour avec CONTRIBUTING.md.
+          types: |
+            feat
+            fix
+            docs
+            refactor
+            perf
+            test
+            build
+            ci
+            chore
+          scopes: |
+            dates
+            personnes
+            evenements
+            lieux
+            sources
+            documents
+            gedcom
+            geocodage
+            api
+            reseau
+            arbre
+            frise
+            carte
+            fiche
+            admin
+            styles
+            architecture
+            ci
+          requireScope: false
+          # Pas de majuscule au début (accentuées comprises), pas de point final.
+          subjectPattern: ^(?![A-ZÀ-ÖØ-Þ]).*[^.]$
+          subjectPatternError: |
+            La description « {subject} » du titre « {title} » doit commencer
+            par une minuscule et ne pas finir par un point (voir CONTRIBUTING.md).
