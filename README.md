@@ -66,7 +66,7 @@ scripts/tailwind.sh watch   # recompilation automatique pendant le développemen
 - `apps/` : les applications Django (`apps/core` : pages générales).
 - `templates/`, `static/` : gabarits et fichiers statiques communs.
 
-Les règles d'architecture seront décrites dans `docs/architecture.md` (#4).
+Les couches, les règles de dépendances et leur vérification sont décrites dans [docs/architecture.md](docs/architecture.md).
 
 ## Tests et qualité
 
@@ -74,6 +74,7 @@ Les règles d'architecture seront décrites dans `docs/architecture.md` (#4).
 ruff format .        # formater le code
 ruff check .         # lint (ajouter --fix pour corriger ce qui peut l'être)
 pytest               # tests
+lint-imports         # règles de dépendances entre applications
 ```
 
-La CI (GitHub Actions) vérifie à chaque PR et sur `main` : formatage, lint, migrations à jour et tests. La configuration de ruff et de pytest est dans `pyproject.toml` ; les tests sont rangés dans un dossier `tests/` de chaque application.
+La CI (GitHub Actions) vérifie à chaque PR et sur `main` : formatage, lint, règles d'architecture, migrations à jour et tests. La configuration de ruff et de pytest est dans `pyproject.toml` ; les tests sont rangés dans un dossier `tests/` de chaque application.
