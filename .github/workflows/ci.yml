@@ -34,5 +34,20 @@ jobs:
       - name: Migrations à jour
         run: python manage.py makemigrations --check --dry-run
 
+      - name: Version épinglée du validateur HTML
+        id: vnu
+        run: echo "pin=$(python manage.py install_validator --pin)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache du validateur HTML
+        uses: actions/cache@v6
+        with:
+          path: .vnu
+          key: vnu-${{ runner.os }}-${{ steps.vnu.outputs.pin }}
+
+      - name: Installer le validateur HTML (vnu)
+        run: python manage.py install_validator
+
       - name: Tests
-        run: pytest
+        env:
+          REQUIRE_HTML_VALIDATOR: "1"
+        run: pytest -rs
