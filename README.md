@@ -38,7 +38,7 @@ L'application est sur <http://127.0.0.1:8000/>, l'administration sur <http://127
 
 Les données s'importent d'un fichier GEDCOM (voir [Import d'un fichier GEDCOM](#import-dun-fichier-gedcom)) ou se saisissent dans l'administration, avec le compte créé par `createsuperuser` : personnes, unions (partenaires et enfants), événements, lieux, sources et citations. Les dates s'écrivent en français, y compris incertaines : « 12/03/1901 », « mars 1901 », « v. 1850 », « avant 1900 », « entre 1820 et 1825 »…
 
-Après une mise à jour du dépôt (`git pull`, changement de branche), relancer `pip install -r requirements-dev.txt`, `python manage.py migrate` et `scripts/tailwind.sh build`.
+Après une mise à jour du dépôt (`git pull`, changement de branche), relancer `pip install -r requirements-dev.txt` (qui comprend `requirements.txt` ; sans les outils de développement : `pip install -r requirements.txt`), car les dépendances changent (django-ninja depuis M4), puis `python manage.py migrate` et `scripts/tailwind.sh build`.
 
 ## Import d'un fichier GEDCOM
 
@@ -83,10 +83,10 @@ Données cartographiques : © les contributeurs d'[OpenStreetMap](https://www.op
 Les affichages (arbre, frise, carte) lisent les données par une API JSON, versionnée dans l'URL (`/api/v1/`). Avec `runserver` lancé, sa documentation interactive est sur **<http://127.0.0.1:8000/api/v1/docs>** : chaque point d'accès, chaque champ décrit, et un bouton « Try it out » pour l'essayer. Elle est servie par le projet, sans CDN ; le schéma OpenAPI brut est sur `/api/v1/openapi.json`.
 
 - `GET /api/v1/arbre/{id}?ascendants=3&descendants=3` : l'arbre centré sur une personne (de 0 à 10 générations de chaque côté, 3 par défaut) : personnes, unions et filiations en listes à plat, reliées par leurs identifiants. Avec `fratrie=true`, ajoute les frères et sœurs de la personne centrale (germains, demi-, adoptifs ou incertains).
-- `GET /api/v1/frise/{id}?descendants=3` : pour la frise, un ancêtre et sa descendance (de 0 à 10 générations, 3 par défaut), chacun avec **tous** ses événements en ordre chronologique (dates complètes : bornes, précision, clé de tri ; les dates non interprétées sont gardées), les unions avec leurs événements, les filiations, et l'étendue des dates pour l'axe. Avec `conjoints=false`, les conjoints restent listés mais sans leurs événements.
-- `GET /api/v1/carte` : pour la carte, les lieux localisés et les événements qui s'y rattachent, avec leurs personnes et unions. Sans paramètre, toute la base ; avec `personne={id}`, sa lignée, filtrable par `branche=ascendants` ou `branche=descendants` et `generations=N` (3 par défaut, 10 au plus). Un lieu sans coordonnées se rabat sur le lieu englobant le plus proche qui en a (marqué `approximate`) ; les événements sans lieu localisable sont seulement comptés. Au plus `limite` événements (5 000 par défaut, 10 000 au plus), les plus anciens d'abord.
+- `GET /api/v1/frise/{id}?descendants=3&conjoints=true` : pour la frise, un ancêtre et sa descendance (de 0 à 10 générations, 3 par défaut), chacun avec **tous** ses événements en ordre chronologique (dates complètes : bornes, précision, clé de tri ; les dates non interprétées sont gardées), les unions avec leurs événements, les filiations, et l'étendue des dates pour l'axe. Avec `conjoints=false`, les conjoints restent listés mais sans leurs événements.
+- `GET /api/v1/carte` : pour la carte, les lieux localisés et les événements qui s'y rattachent, avec leurs personnes et unions. Sans paramètre, toute la base ; avec `personne={id}`, sa lignée (les deux branches), filtrable par `branche=ascendants` ou `branche=descendants` et `generations=N` (3 par défaut, 10 au plus, 0 pour la personne seule) ; `branche` et `generations` ne s'emploient qu'avec `personne`. Un lieu sans coordonnées se rabat sur le lieu englobant le plus proche qui en a (marqué `approximate`) ; les événements sans lieu localisable sont seulement comptés. Au plus `limite` événements (5 000 par défaut, 10 000 au plus), les plus anciens d'abord.
 - `GET /api/v1/personnes/{id}` : le résumé d'une personne (nom, naissance, décès).
-- `GET /api/v1/personnes?q=jean dupont&limite=20` : recherche par le nom et les prénoms.
+- `GET /api/v1/personnes?q=jean dupont&limite=20` : recherche par le nom et les prénoms, sans tenir compte de la casse, chaque mot devant être trouvé (`limite` : 20 résultats par défaut, 100 au plus).
 
 L'API est ouverte, comme le reste de l'outil, qui tourne en local. Le contrat (forme des réponses, version, façon de le faire évoluer) est décrit dans [docs/architecture.md](docs/architecture.md#le-contrat-json).
 
@@ -129,6 +129,7 @@ ruff format .        # formater le code
 ruff check .         # lint (ajouter --fix pour corriger ce qui peut l'être)
 pytest               # tests
 lint-imports         # règles de dépendances entre applications
+python manage.py makemigrations --check --dry-run   # migrations à jour
 ```
 
 La CI (GitHub Actions) vérifie à chaque PR et sur `main` : formatage, lint, règles d'architecture, migrations à jour et tests (dont la validation HTML). La configuration de ruff et de pytest est dans `pyproject.toml` ; les tests sont rangés dans un dossier `tests/` de chaque application.
@@ -159,3 +160,4 @@ Le travail est suivi en [issues regroupées en milestones](https://github.com/ta
 - **M1 · Socle** : projet Django, Tailwind et Material Symbols servis en local, ruff, pytest et CI, documentation de l'architecture et vérification des dépendances entre couches.
 - **M2 · Modèle de données** : dates incertaines (en français et en GEDCOM), personnes, unions et filiations, événements et lieux, sources et citations, requêtes de parenté, saisie par l'administration de Django, validation HTML automatique en CI.
 - **M3 · Import des données** : import GEDCOM avec rapport et simulation (`--dry-run`), code INSEE des communes conservé à l'import, géocodage des lieux à la demande (API Découpage administratif puis Nominatim, avec cache), par une commande ou depuis l'administration.
+- **M4 · API des affichages** : contrat JSON v1 avec django-ninja, arbre centré sur une personne (avec sa fratrie), frise d'une descendance avec tous ses événements, carte des événements avec repli sur le lieu englobant localisé, documentation OpenAPI interactive servie en local, conventions de nommage et vérification du titre des PR.

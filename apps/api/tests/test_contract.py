@@ -655,6 +655,21 @@ def test_full_map_response(client):
     }
 
 
+@pytest.mark.django_db
+def test_unknown_person_is_a_json_404(client):
+    """Même erreur pour chaque point d'accès qui part d'une personne."""
+    for url in (
+        "/api/v1/arbre/999999",
+        "/api/v1/frise/999999",
+        "/api/v1/carte?personne=999999",
+        "/api/v1/personnes/999999",
+    ):
+        response = client.get(url)
+
+        assert response.status_code == 404, url
+        assert response.json() == {"detail": "Aucune personne n'a l'identifiant 999999."}, url
+
+
 @pytest.mark.parametrize(
     ("contract", "domain"),
     [

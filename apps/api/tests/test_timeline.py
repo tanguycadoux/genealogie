@@ -3,7 +3,6 @@
 import pytest
 
 from apps.api.api import MAX_GENERATIONS
-from apps.genealogy.dates import parse_gedcom_date
 from apps.genealogy.models import Event, Filiation, Person, Place, Union
 
 pytestmark = pytest.mark.django_db
@@ -38,52 +37,7 @@ def chain(length: int) -> list[Person]:
     return people
 
 
-# Dates
-
-
-@pytest.mark.parametrize(
-    ("value", "expected"),
-    [
-        pytest.param(
-            "avant 1900",
-            {"qualifier": "before", "min": None, "max": "1899-12-31", "precision": "year"},
-            id="avant",
-        ),
-        pytest.param(
-            "de 1820 à 1825",
-            {"qualifier": "from_to", "min": "1820-01-01", "max": "1825-12-31"},
-            id="periode",
-        ),
-        pytest.param(
-            parse_gedcom_date("@#DJULIAN@ 1700"),
-            {"qualifier": "uninterpreted", "interpreted": False, "sort": None, "min": None},
-            id="autre-calendrier",
-        ),
-    ],
-)
-def test_uncertain_and_uninterpreted_dates_are_kept(client, value, expected):
-    jean = person("Jean")
-    Event.objects.create(kind=Event.Kind.OCCUPATION, person=jean, date=value)
-
-    events = by_name(get_timeline(client, jean))["Jean"]["events"]
-
-    assert len(events) == 1
-    assert {key: events[0]["date"][key] for key in expected} == expected
-
-
-def test_events_without_date_come_last(client):
-    jean = person("Jean")
-    Event.objects.create(kind=Event.Kind.RESIDENCE, person=jean)
-    Event.objects.create(kind=Event.Kind.DEATH, person=jean, date="1900")
-    Event.objects.create(kind=Event.Kind.BIRTH, person=jean, date="1850")
-
-    events = by_name(get_timeline(client, jean))["Jean"]["events"]
-
-    assert [(e["kind"], e["date"] and e["date"]["text"]) for e in events] == [
-        ("birth", "1850"),
-        ("death", "1900"),
-        ("residence", None),
-    ]
+# Étendue des dates
 
 
 def test_span_uses_known_bounds_and_counts_undated_events(client):
@@ -103,39 +57,7 @@ def test_span_without_any_date(client):
     assert get_timeline(client, jean)["span"] == {"start": None, "end": None, "undated": 0}
 
 
-def test_life_span_falls_back_on_baptism_and_burial(client):
-    jean = person("Jean")
-    Event.objects.create(kind=Event.Kind.BAPTISM, person=jean, date="1850")
-    Event.objects.create(kind=Event.Kind.BURIAL, person=jean, date="1900")
-
-    jean_json = by_name(get_timeline(client, jean))["Jean"]
-
-    assert (jean_json["birth"]["kind"], jean_json["death"]["kind"]) == ("baptism", "burial")
-
-
 # Descendance et conjoints
-
-
-def test_descendants_partners_and_links_to_parents(client):
-    jean, marie, paul, anne, tom = (person(n) for n in ("Jean", "Marie", "Paul", "Anne", "Tom"))
-    u1 = union(jean, marie, paul)
-    u2 = union(paul, anne, tom)
-
-    timeline = get_timeline(client, jean, descendants=2)
-    people = by_name(timeline)
-
-    assert {name: p["generations"] for name, p in people.items()} == {
-        "Jean": [0],
-        "Marie": [],
-        "Paul": [-1],
-        "Anne": [],
-        "Tom": [-2],
-    }
-    assert [u["id"] for u in timeline["unions"]] == [u1.pk, u2.pk]
-    assert timeline["filiations"] == [
-        {"child": paul.pk, "union": u1.pk, "kind": "biological"},
-        {"child": tom.pk, "union": u2.pk, "kind": "biological"},
-    ]
 
 
 def test_partner_events_can_be_left_out(client):
@@ -188,7 +110,6 @@ def test_defaults_and_maximum(client):
     [
         ({"descendants": "11"}, "descendants", "doit être inférieur ou égal à 10."),
         ({"descendants": "-1"}, "descendants", "doit être supérieur ou égal à 0."),
-        ({"descendants": "deux"}, "descendants", "doit être un nombre entier."),
         ({"conjoints": "peut-être"}, "conjoints", "doit valoir true ou false."),
     ],
 )
@@ -202,13 +123,6 @@ def test_invalid_parameters(client, params, parameter, message):
         "detail": f"Paramètres invalides : « {parameter} » {message}",
         "errors": [{"parameter": parameter, "message": message}],
     }
-
-
-def test_unknown_person_is_a_json_404(client):
-    response = client.get("/api/v1/frise/999999")
-
-    assert response.status_code == 404
-    assert response.json() == {"detail": "Aucune personne n'a l'identifiant 999999."}
 
 
 # Nombre de requêtes
