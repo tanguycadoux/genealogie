@@ -59,3 +59,14 @@ name = "Les dates généalogiques sont en Python pur (sans Django)"
 type = "forbidden"
 source_modules = ["apps.genealogy.dates"]
 forbidden_modules = ["django"]
+
+[[tool.importlinter.contracts]]
+name = "Niveaux internes du domaine : services, puis modèles, puis champs, puis dates"
+type = "layers"
+containers = ["apps.genealogy"]
+layers = [
+    "services",
+    "models",
+    "fields",
+    "dates",
+]

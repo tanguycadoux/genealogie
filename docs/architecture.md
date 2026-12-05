@@ -21,7 +21,7 @@ Objectif : qu'une modification à un endroit n'entraîne pas de changements en c
                           │
                           ▼
                     apps.genealogy                             domaine
-          services (requêtes de parenté) → modèles → dates
+     services (requêtes de parenté) → modèles → champs → dates
 ```
 
 Une flèche signifie « peut importer ». Rien ne remonte : le domaine ignore qui l'utilise.
@@ -30,11 +30,12 @@ Une flèche signifie « peut importer ». Rien ne remonte : le domaine ignore qu
 
 ### Domaine : `apps.genealogy`
 
-Le cœur : personnes, unions, filiations, événements, lieux, sources (M2). Il ne dépend d'aucune autre application du projet. À l'intérieur, trois niveaux, du plus bas au plus haut :
+Le cœur : personnes, unions, filiations, événements, lieux, sources (M2). Il ne dépend d'aucune autre application du projet. À l'intérieur, quatre niveaux, du plus bas au plus haut :
 
 - **`dates`** : les dates généalogiques incertaines (#5), en **Python pur, sans Django**. On peut les tester et les faire évoluer sans toucher à la base.
-- **`models`** : les modèles Django. Ils peuvent utiliser `dates`.
-- **`services`** : les requêtes de parenté (#10) : parents, enfants, fratrie, ascendants, descendants. C'est **la porte d'entrée pour lire l'arbre** : les autres applications appellent ces services au lieu d'écrire leurs propres requêtes ORM sur les liens familiaux. Si la façon de stocker ces liens change, seuls les services changent.
+- **`fields`** : les champs de modèle propres au domaine (stockage des dates généalogiques). Ils utilisent `dates`.
+- **`models`** : les modèles Django. Ils peuvent utiliser `fields` et `dates`.
+- **`services`** : les requêtes de parenté (#10) : parents, enfants, conjoints, fratrie (germaine, demi-, adoptive), ascendants et descendants sur *n* générations. C'est **la porte d'entrée pour lire l'arbre** : les autres applications appellent ces services au lieu d'écrire leurs propres requêtes ORM sur les liens familiaux. Si la façon de stocker ces liens change, seuls les services changent. Les services ne renvoient que des données (objets du modèle, dataclasses), jamais de HTML ni de JSON, et leur nombre de requêtes SQL est borné par génération, pas par personne (vérifié par les tests).
 
 ### Extension du domaine : `apps.documents`
 
@@ -93,10 +94,10 @@ La CI lance cette commande à chaque PR. Contrats actuels :
 1. **Couches** : `apps.genealogy` en bas, `apps.documents` au-dessus, puis `apps.core`, `apps.api`, `apps.gedcom` et `apps.geocoding`, indépendantes entre elles. Une couche encore inexistante est notée entre parenthèses : la règle s'appliquera dès sa création.
 2. **Configuration** : aucune application n'importe `config`.
 3. **Dates en Python pur** : `apps.genealogy.dates` n'importe pas Django (#5).
+4. **Niveaux internes du domaine** : `services` au-dessus de `models`, au-dessus de `fields`, au-dessus de `dates` ; un niveau n'importe jamais un niveau supérieur (#10).
 
 À ajouter quand le code correspondant arrivera (dans la PR qui le crée) :
 
-- avec #10 : les niveaux internes du domaine (`services` → `models` → `dates`) ;
 - avec les affichages (M5 à M7) : une vérification que les modules de `static/js/` ne s'importent pas entre eux.
 
 ## Ajouter une application
