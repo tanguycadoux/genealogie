@@ -28,6 +28,9 @@ jobs:
       - name: Lint (ruff check)
         run: ruff check .
 
+      - name: Règles d'architecture (import-linter)
+        run: lint-imports
+
       - name: Migrations à jour
         run: python manage.py makemigrations --check --dry-run
 

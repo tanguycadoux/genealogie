@@ -30,3 +30,24 @@ DJANGO_SETTINGS_MODULE = "config.settings"
 python_files = ["test_*.py"]
 testpaths = ["apps"]
 addopts = "--strict-markers"
+
+# Règles de dépendances entre applications, vérifiées par `lint-imports`
+# (voir docs/architecture.md). Une couche entre parenthèses est facultative :
+# la règle s'appliquera dès que l'application existera.
+[tool.importlinter]
+root_packages = ["apps", "config"]
+
+[[tool.importlinter.contracts]]
+name = "Couches : domaine en bas, applications utilisatrices indépendantes entre elles"
+type = "layers"
+layers = [
+    "apps.core | (apps.api) | (apps.gedcom) | (apps.geocoding)",
+    "(apps.documents)",
+    "(apps.genealogy)",
+]
+
+[[tool.importlinter.contracts]]
+name = "Les applications ne dépendent pas de la configuration du projet"
+type = "forbidden"
+source_modules = ["apps"]
+forbidden_modules = ["config"]
