@@ -60,7 +60,7 @@ L'import crée personnes, unions, filiations, événements, lieux (avec leurs co
 
 ## Géocodage
 
-Les lieux sans coordonnées peuvent être placés sur la carte par géocodage, **à la demande** :
+Une fois l'arbre importé (l'import remplit les codes INSEE des communes), les lieux sans coordonnées peuvent être placés sur la carte par géocodage, **à la demande** :
 
 ```bash
 python manage.py geocode_places --dry-run --limit 10   # essai : rien n'est enregistré
@@ -132,7 +132,7 @@ pytest apps/core/tests/test_html_validation.py   # ou simplement pytest
 
 Sans validateur, ces tests sont ignorés (`pytest -rs` affiche pourquoi) ; avec `REQUIRE_HTML_VALIDATOR=1`, comme en CI, ils échouent. Erreurs et avertissements font échouer le test, avec la ligne et le message du validateur. Sur une autre plateforme, indiquer un exécutable `vnu` installé autrement dans `VNU_PATH`.
 
-Les pages validées sont listées dans `PAGES`, en tête de `apps/core/tests/test_html_validation.py` : une ligne par page, ajoutée dans la PR qui crée la page ; la clôture d'un milestone qui touche au HTML vérifie que cette liste couvre ses pages. La version du validateur est épinglée dans `apps/core/html_validation.py`.
+Les pages validées sont listées dans `PAGES`, en tête de `apps/core/tests/test_html_validation.py` : une ligne par page, ajoutée dans la PR qui crée la page ; la clôture d'un milestone qui touche au HTML vérifie que cette liste couvre ses pages. Les pages de l'administration n'y sont pas, car le balisage propre à Django produit des messages que le projet ne maîtrise pas ; celles qui contiennent un gabarit à nous (la fiche d'un lieu, avec le bouton « Géocoder ») sont validées à part, en écartant ces seuls messages connus. La version du validateur est épinglée dans `apps/core/html_validation.py`.
 
 ## Avancement
 
@@ -142,3 +142,4 @@ Le travail est suivi en [issues regroupées en milestones](https://github.com/ta
 
 - **M1 · Socle** : projet Django, Tailwind et Material Symbols servis en local, ruff, pytest et CI, documentation de l'architecture et vérification des dépendances entre couches.
 - **M2 · Modèle de données** : dates incertaines (en français et en GEDCOM), personnes, unions et filiations, événements et lieux, sources et citations, requêtes de parenté, saisie par l'administration de Django, validation HTML automatique en CI.
+- **M3 · Import des données** : import GEDCOM avec rapport et simulation (`--dry-run`), code INSEE des communes conservé à l'import, géocodage des lieux à la demande (API Découpage administratif puis Nominatim, avec cache), par une commande ou depuis l'administration.

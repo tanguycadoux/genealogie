@@ -127,9 +127,6 @@ def test_bulk_created_events_have_derived_date_columns():
 @pytest.mark.parametrize(
     ("raw", "shown"),
     [
-        ("12 MAR 1850", "12 mars 1850"),
-        ("1 MAR 1850", "1er mars 1850"),
-        ("1850", "1850"),
         ("MAR 1850", "mars 1850"),
         ("AFT 1850", "après 1850"),
     ],

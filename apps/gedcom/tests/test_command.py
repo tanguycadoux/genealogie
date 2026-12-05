@@ -21,11 +21,9 @@ def import_example(*options):
     return out.getvalue()
 
 
-def test_example_file_starts_with_a_bom():
-    assert EXAMPLE.read_bytes().startswith(b"\xef\xbb\xbf")
-
-
 def test_import_example():
+    # Le fichier commence par un BOM UTF-8, comme un export Ancestris.
+    assert EXAMPLE.read_bytes().startswith(b"\xef\xbb\xbf")
     output = import_example()
 
     assert Person.objects.count() == 5
@@ -89,15 +87,11 @@ def test_dry_run():
     assert not Place.objects.exists()
 
 
-def test_refuses_a_non_empty_database():
+def test_refuses_a_non_empty_database_unless_forced():
     Person.objects.create(given_names="Déjà", surname="Là")
     with pytest.raises(CommandError, match="--force"):
         import_example()
     assert Person.objects.count() == 1
-
-
-def test_force():
-    Person.objects.create(given_names="Déjà", surname="Là")
     import_example("--force")
     assert Person.objects.count() == 6
 
@@ -110,5 +104,5 @@ def test_missing_file(tmp_path):
 def test_non_utf8_file(tmp_path):
     path = tmp_path / "latin1.ged"
     path.write_bytes("0 HEAD\n1 NOTE été\n".encode("latin-1"))
-    with pytest.raises(CommandError, match="UTF-8"):
+    with pytest.raises(CommandError, match="pas en UTF-8"):
         call_command("import_gedcom", str(path))
