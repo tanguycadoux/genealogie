@@ -144,6 +144,10 @@ Sans validateur, ces tests sont ignorés (`pytest -rs` affiche pourquoi) ; avec 
 
 Les pages validées sont listées dans `PAGES`, en tête de `apps/core/tests/test_html_validation.py` : une ligne par page, ajoutée dans la PR qui crée la page ; la clôture d'un milestone qui touche au HTML vérifie que cette liste couvre ses pages. Les pages de l'administration n'y sont pas, car le balisage propre à Django produit des messages que le projet ne maîtrise pas ; celles qui contiennent un gabarit à nous (la fiche d'un lieu, avec le bouton « Géocoder ») sont validées à part, en écartant ces seuls messages connus. La version du validateur est épinglée dans `apps/core/html_validation.py`.
 
+## Contribuer
+
+Les conventions (commits et titres de PR, branches, issues, langue) sont dans [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Avancement
 
 Le travail est suivi en [issues regroupées en milestones](https://github.com/tanguycadoux/genealogie/milestones).
