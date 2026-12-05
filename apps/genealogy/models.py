@@ -493,7 +493,12 @@ class Event(models.Model):
         min_field="date_min",
         max_field="date_max",
         sort_field="date_sort",
-        help_text="Par exemple « 3 mars 1901 », « vers 1850 », « entre 1820 et 1825 ».",
+        help_text=(
+            "En français, par exemple « 3 mars 1901 », « 12/03/1901 », « mars 1901 », "
+            "« vers 1850 » (ou « v. 1850 »), « avant 1900 », « après 1820 », "
+            "« entre 1820 et 1825 », « de 1820 à 1825 ». "
+            "Tout autre texte s'écrit entre parenthèses."
+        ),
     )
     # Colonnes dérivées de la date, tenues à jour par le champ : tri et filtre par période.
     date_min = models.DateField("date au plus tôt", null=True, editable=False)
