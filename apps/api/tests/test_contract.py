@@ -10,6 +10,7 @@ from typing import get_args
 import pytest
 
 from apps.api import schemas
+from apps.genealogy import services
 from apps.genealogy.dates import Precision, Qualifier
 from apps.genealogy.models import Event, Filiation, Person, Place, Union
 
@@ -57,6 +58,7 @@ def test_full_tree_response(client):
         "root": paul.pk,
         "ancestors": 2,
         "descendants": 1,
+        "siblings": False,
         "persons": [
             {
                 "id": pierre.pk,
@@ -80,6 +82,7 @@ def test_full_tree_response(client):
                 },
                 "death": None,
                 "generations": [2],
+                "sibling": None,
                 "implex": False,
             },
             {
@@ -117,6 +120,7 @@ def test_full_tree_response(client):
                     "place": None,
                 },
                 "generations": [1],
+                "sibling": None,
                 "implex": False,
             },
             {
@@ -154,6 +158,7 @@ def test_full_tree_response(client):
                     "place": None,
                 },
                 "generations": [1],
+                "sibling": None,
                 "implex": False,
             },
             {
@@ -165,6 +170,7 @@ def test_full_tree_response(client):
                 "birth": None,
                 "death": {"kind": "death", "date": None, "place": brest_json},
                 "generations": [0],
+                "sibling": None,
                 "implex": False,
             },
             {
@@ -176,6 +182,7 @@ def test_full_tree_response(client):
                 "birth": None,
                 "death": None,
                 "generations": [],
+                "sibling": None,
                 "implex": False,
             },
             {
@@ -187,6 +194,7 @@ def test_full_tree_response(client):
                 "birth": None,
                 "death": None,
                 "generations": [-1],
+                "sibling": None,
                 "implex": False,
             },
         ],
@@ -255,6 +263,9 @@ def test_person_summary_response(client):
         pytest.param(schemas.Sex, Person.Sex.values, id="sexe"),
         pytest.param(schemas.UnionKind, Union.Kind.values, id="type-union"),
         pytest.param(schemas.FiliationKind, Filiation.Kind.values, id="type-filiation"),
+        pytest.param(
+            schemas.SiblingKind, [k.value for k in services.SiblingKind], id="type-fratrie"
+        ),
         pytest.param(schemas.Qualifier, [q.value for q in Qualifier], id="qualificatif"),
         pytest.param(schemas.Precision, [p.value for p in Precision], id="precision"),
         pytest.param(

@@ -82,7 +82,7 @@ Données cartographiques : © les contributeurs d'[OpenStreetMap](https://www.op
 
 Les affichages (arbre, frise, carte) lisent les données par une API JSON, versionnée dans l'URL (`/api/v1/`). Avec `runserver` lancé, sa documentation interactive est sur **<http://127.0.0.1:8000/api/v1/docs>** : chaque point d'accès, chaque champ décrit, et un bouton « Try it out » pour l'essayer. Elle est servie par le projet, sans CDN ; le schéma OpenAPI brut est sur `/api/v1/openapi.json`.
 
-- `GET /api/v1/arbre/{id}?ascendants=3&descendants=3` : l'arbre centré sur une personne (de 0 à 10 générations de chaque côté, 3 par défaut) : personnes, unions et filiations en listes à plat, reliées par leurs identifiants.
+- `GET /api/v1/arbre/{id}?ascendants=3&descendants=3` : l'arbre centré sur une personne (de 0 à 10 générations de chaque côté, 3 par défaut) : personnes, unions et filiations en listes à plat, reliées par leurs identifiants. Avec `fratrie=true`, ajoute les frères et sœurs de la personne centrale (germains, demi-, adoptifs ou incertains).
 - `GET /api/v1/personnes/{id}` : le résumé d'une personne (nom, naissance, décès).
 - `GET /api/v1/personnes?q=jean dupont&limite=20` : recherche par le nom et les prénoms.
 

@@ -332,6 +332,72 @@ def build_tree(width: int, depth: int) -> Person:
     return root
 
 
+# Fratrie
+
+
+@pytest.fixture
+def family():
+    """Jean et Marie ont Paul (personne centrale) et Léa ; Jean et Claire ont Tom (demi-frère
+    de Paul) ; Jean et Marie ont adopté Zoé ; Marie a eu Hugo d'une union au père inconnu."""
+    names = ("Jean", "Marie", "Claire", "Paul", "Léa", "Tom", "Zoé", "Hugo", "Anne")
+    p = {name: person(name) for name in names}
+    parents = union(p["Jean"], p["Marie"], p["Paul"], p["Léa"])
+    Filiation.objects.create(child=p["Zoé"], union=parents, kind=ADOPTED)
+    union(p["Jean"], p["Claire"], p["Tom"])
+    union(p["Marie"], None, p["Hugo"])
+    union(p["Léa"], p["Anne"])  # conjointe d'une sœur : pas dans l'arbre
+    return p
+
+
+def test_siblings_are_absent_by_default(client, family):
+    tree = get_tree(client, family["Paul"], ascendants=1, descendants=0)
+    assert tree["siblings"] is False
+    assert {"Léa", "Tom", "Zoé", "Hugo"}.isdisjoint(by_name(tree))
+    assert all(p["sibling"] is None for p in tree["persons"])
+
+
+def test_siblings_with_their_kind_and_filiations(client, family):
+    tree = get_tree(client, family["Paul"], ascendants=1, descendants=0, fratrie="true")
+    people = by_name(tree)
+    assert tree["siblings"] is True
+    assert {name: people[name]["sibling"] for name in ("Léa", "Tom", "Zoé", "Hugo")} == {
+        "Léa": "full",
+        "Tom": "half",
+        "Zoé": "adoptive",
+        "Hugo": "half",
+    }
+    assert people["Paul"]["sibling"] is None
+    assert people["Tom"]["generations"] == [0]
+    assert "Anne" not in people
+    # Chaque frère ou sœur est relié à son union, présente avec ses partenaires.
+    ids = {p["id"]: name for name, p in people.items()}
+    unions = {u["id"]: u for u in tree["unions"]}
+    parents_of = {}
+    for f in tree["filiations"]:
+        partners = {ids.get(pk) for pk in unions[f["union"]]["partners"]}
+        parents_of[ids[f["child"]]] = partners
+    assert parents_of["Tom"] == {"Jean", "Claire"}
+    assert parents_of["Hugo"] == {"Marie", None}
+    assert parents_of["Léa"] == parents_of["Paul"] == {"Jean", "Marie"}
+
+
+def test_siblings_without_ancestors_keep_the_link_through_the_parents(client, family):
+    tree = get_tree(client, family["Paul"], ascendants=0, descendants=0, fratrie="true")
+    people = by_name(tree)
+    ids = {p["id"]: name for name, p in people.items()}
+    children = {ids[f["child"]] for f in tree["filiations"]}
+    assert children == {"Paul", "Léa", "Tom", "Zoé", "Hugo"}
+    # Les parents sont là, comme partenaires des unions, sans génération.
+    assert people["Jean"]["generations"] == []
+    assert people["Claire"]["generations"] == []
+
+
+def test_person_without_siblings(client):
+    paul = person("Paul")
+    tree = get_tree(client, paul, fratrie="true")
+    assert [p["given_names"] for p in tree["persons"]] == ["Paul"]
+
+
 @pytest.mark.parametrize("width", [1, 3])
 def test_queries_bounded_by_generation_not_by_person(client, django_assert_max_num_queries, width):
     depth = 3
@@ -341,6 +407,9 @@ def test_queries_bounded_by_generation_not_by_person(client, django_assert_max_n
     # génération), unions de la lignée (1), événements des personnes et des unions (2).
     with django_assert_max_num_queries(1 + depth + 2 * depth + 3):
         tree = get_tree(client, root, ascendants=depth, descendants=depth)
+    # La fratrie ajoute trois requêtes, quel que soit son nombre.
+    with django_assert_max_num_queries(1 + depth + 2 * depth + 3 + 3):
+        get_tree(client, root, ascendants=depth, descendants=depth, fratrie="true")
 
     lineage = [p for p in tree["persons"] if p["generations"]]
     assert len(lineage) == 1 + (2 + 4 + 8) + (width + width**2 + width**3)

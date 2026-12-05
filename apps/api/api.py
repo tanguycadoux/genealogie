@@ -126,6 +126,11 @@ def tree(
         le=MAX_GENERATIONS,
         description="Générations de descendants (0 : aucun).",
     ),
+    fratrie: bool = Query(
+        False,
+        description="Inclure les frères et sœurs de la personne centrale (germains, demi-, "
+        "adoptifs ou incertains), avec leurs filiations : trois requêtes de plus.",
+    ),
 ):
     """La personne, ses ascendants sur ``ascendants`` générations et ses descendants sur
     ``descendants`` générations, avec leurs unions et filiations.
@@ -133,13 +138,14 @@ def tree(
     Partenaires inclus : toutes les unions de chaque personne de la lignée (ascendants,
     personne centrale, descendants), avec l'autre partenaire, même hors lignée (conjoint
     d'un descendant, second conjoint d'un ascendant). Les enfants d'une union hors du
-    chemin de la lignée (demi-frères et sœurs d'un ascendant) ne sont pas inclus.
+    chemin de la lignée (demi-frères et sœurs d'un ascendant) ne sont pas inclus ; ceux
+    de la personne centrale le sont avec ``fratrie=true``.
 
     Nombre de requêtes SQL borné par génération, pas par personne.
     """
     person = _get_person(person_id)
-    centered = services.centered_tree(person, ascendants, descendants)
-    return serializers.tree(centered, ascendants, descendants)
+    centered = services.centered_tree(person, ascendants, descendants, with_siblings=fratrie)
+    return serializers.tree(centered, ascendants, descendants, fratrie)
 
 
 @api.get(

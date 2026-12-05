@@ -41,6 +41,7 @@ Precision = Literal["year", "month", "day"]
 UnionKind = Literal["marriage", "civil_partnership", "cohabitation", "other", "unknown"]
 FiliationKind = Literal["biological", "adopted", "foster", "other", "unknown"]
 EventKind = Literal["birth", "baptism", "death", "burial", "marriage"]
+SiblingKind = Literal["full", "half", "adoptive", "uncertain"]
 
 
 class Date(Schema):
@@ -128,7 +129,13 @@ class TreePerson(PersonSummary):
         "positives pour les ascendants (+1 parents, +2 grands-parents…), négatives pour les "
         "descendants (−1 enfants, −2 petits-enfants…). Plusieurs valeurs si la personne est "
         "atteinte par plusieurs chemins à des distances différentes. Vide pour un partenaire "
-        "hors lignée (conjoint d'un descendant, autre conjoint d'un ascendant)."
+        "hors lignée (conjoint d'un descendant, autre conjoint d'un ascendant). [0] pour "
+        "un frère ou une sœur de la personne centrale (voir ``sibling``)."
+    )
+    sibling: SiblingKind | None = Field(
+        description="Pour un frère ou une sœur de la personne centrale (fratrie demandée) : "
+        "germain (full), demi- (half), adoptif (adoptive) ou incertain, quand le lien ne "
+        "passe que par des filiations de nature inconnue (uncertain). null sinon."
     )
     implex: bool = Field(
         description="Vrai si la personne est atteinte par plusieurs chemins (implexe) : "
@@ -164,6 +171,7 @@ class Tree(Schema):
     root: int = Field(description="Identifiant de la personne centrale.")
     ancestors: int = Field(description="Nombre de générations d'ascendants demandé.")
     descendants: int = Field(description="Nombre de générations de descendants demandé.")
+    siblings: bool = Field(description="Vrai si la fratrie de la personne centrale est incluse.")
     persons: list[TreePerson] = Field(
         description="Toutes les personnes de l'arbre, chacune une seule fois, par id croissant."
     )

@@ -66,7 +66,9 @@ def filiation(value: Filiation) -> schemas.Filiation:
     return schemas.Filiation(child=value.child_id, union=value.union_id, kind=value.kind)
 
 
-def tree(value: CenteredTree, ancestors: int, descendants: int) -> schemas.Tree:
+def tree(
+    value: CenteredTree, ancestors: int, descendants: int, siblings: bool = False
+) -> schemas.Tree:
     """L'arbre centré, avec la convention des générations du contrat : positives vers les
     ascendants, négatives vers les descendants (voir :class:`schemas.TreePerson`)."""
     generations: dict[int, set[int]] = {}
@@ -76,11 +78,14 @@ def tree(value: CenteredTree, ancestors: int, descendants: int) -> schemas.Tree:
             generations.setdefault(pk, set()).update(sign * g for g in node.generations)
             if node.is_implex:
                 implex.add(pk)
+    for pk in value.siblings:
+        generations.setdefault(pk, set()).add(0)
 
     persons = [
         schemas.TreePerson(
             **person_fields(p),
             generations=sorted(generations.get(pk, ())),
+            sibling=value.siblings.get(pk),
             implex=pk in implex,
         )
         for pk, p in sorted(value.people.items())
@@ -89,6 +94,7 @@ def tree(value: CenteredTree, ancestors: int, descendants: int) -> schemas.Tree:
         root=value.root.pk,
         ancestors=ancestors,
         descendants=descendants,
+        siblings=siblings,
         persons=persons,
         unions=[union(u) for _, u in sorted(value.unions.items())],
         filiations=[

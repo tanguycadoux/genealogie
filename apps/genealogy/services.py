@@ -517,7 +517,12 @@ class CenteredTree:
       unions sans enfant compris), partenaires chargés ; un partenaire inconnu est vide ;
     - ``filiations`` : les liens enfant → union de la lignée, sans doublon. Les enfants
       d'une union qui n'est pas sur le chemin de la lignée (par exemple ceux d'un second
-      mariage d'un ascendant) n'y sont pas.
+      mariage d'un ascendant) n'y sont pas, sauf la fratrie demandée ;
+    - ``siblings`` : si demandée, la fratrie de la personne centrale (frères et sœurs
+      germains, demi-, adoptifs ou incertains, voir :func:`siblings`), par clé primaire,
+      avec la nature du lien. Leurs filiations vers les unions qu'ils partagent avec elle
+      ou avec l'un de ses parents sont dans ``filiations``, ces unions dans ``unions`` et
+      leurs partenaires dans ``people`` (``partners`` s'ils sont hors lignée).
 
     Les événements principaux des personnes et le mariage des unions sont préchargés.
     """
@@ -529,16 +534,24 @@ class CenteredTree:
     partners: set[int] = field(default_factory=set)
     unions: dict[int, Union] = field(default_factory=dict)
     filiations: list[Filiation] = field(default_factory=list)
+    siblings: dict[int, SiblingKind] = field(default_factory=dict)
 
 
 def centered_tree(
-    person: Person, ancestors_generations: int, descendants_generations: int
+    person: Person,
+    ancestors_generations: int,
+    descendants_generations: int,
+    *,
+    with_siblings: bool = False,
 ) -> CenteredTree:
     """Ascendants et descendants de ``person``, avec les unions et partenaires de la lignée.
 
+    Avec ``with_siblings``, ajoute sa fratrie (voir :class:`CenteredTree`).
+
     Requêtes : celles de :func:`ancestors` (une par génération) et de :func:`descendants`
     (deux par génération), plus une pour les unions de la lignée et deux pour les
-    événements principaux : le nombre est borné par génération, pas par personne.
+    événements principaux ; trois de plus pour la fratrie. Le nombre est borné par
+    génération, pas par personne.
     """
     up = ancestors(person, ancestors_generations)
     down = descendants(person, descendants_generations)
@@ -564,8 +577,46 @@ def centered_tree(
             seen.add(f.pk)
             tree.filiations.append(f)
 
+    if with_siblings:
+        _add_siblings(tree, seen)
+
     load_main_events(tree.people.values(), tree.unions.values())
     return tree
+
+
+def _add_siblings(tree: CenteredTree, seen_filiations: set[int]) -> None:
+    """Ajoute la fratrie de la personne centrale, ses filiations et unions (trois requêtes).
+
+    Une filiation d'un frère ou d'une sœur (ou de la personne centrale) est gardée si son
+    union est l'une de celles dont ils sont tous deux issus, ou si l'un de ses partenaires
+    est un parent qu'ils ont en commun : c'est le lien qui fait d'eux des frères et sœurs.
+    """
+    links = siblings(tree.root)
+    if not links:
+        return
+    shared_parent_ids = {p.pk for link in links for p in link.shared_parents}
+    shared_union_ids = {u.pk for link in links for u in link.shared_unions}
+    for link in links:
+        tree.siblings[link.sibling.pk] = link.kind
+        tree.people.setdefault(link.sibling.pk, link.sibling)
+        tree.partners.discard(link.sibling.pk)
+    # La personne centrale aussi : sans ascendants demandés, ses propres filiations vers
+    # ces unions ne sont pas encore dans l'arbre.
+    candidates = Filiation.objects.filter(
+        child_id__in=[*tree.siblings, tree.root.pk]
+    ).select_related("union__partner1", "union__partner2")
+    for f in candidates:
+        partner_ids = {p.pk for p in _partners_of(f.union)}
+        if f.union_id not in shared_union_ids and not partner_ids & shared_parent_ids:
+            continue
+        if f.pk not in seen_filiations:
+            seen_filiations.add(f.pk)
+            tree.filiations.append(f)
+        union = tree.unions.setdefault(f.union_id, f.union)
+        for partner in _partners_of(union):
+            if partner.pk not in tree.people:
+                tree.people[partner.pk] = partner
+                tree.partners.add(partner.pk)
 
 
 # Sources
