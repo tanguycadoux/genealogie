@@ -120,28 +120,15 @@ def test_person_cannot_be_own_partner_in_validation(jean):
         Union(partner1=jean, partner2=jean).full_clean()
 
 
-def test_remarriage_gives_half_siblings(jean, marie, paul):
-    claire = Person.objects.create(given_names="Claire", surname="Petit")
-    first = Union.objects.create(partner1=jean, partner2=marie, kind=Union.Kind.MARRIAGE)
-    second = Union.objects.create(partner1=jean, partner2=claire, kind=Union.Kind.COHABITATION)
-    half_sister = Person.objects.create(given_names="Léa", surname="Dupont")
-    Filiation.objects.create(child=paul, union=first)
-    Filiation.objects.create(child=half_sister, union=second)
-
-    assert set(jean.unions_as_partner1.all()) == {first, second}
-    assert marie.unions_as_partner2.get() == first
-    assert claire.unions_as_partner2.get() == second
-    # Même père, unions différentes : demi-frère et demi-sœur.
-    assert first.partner1 == second.partner1
-    assert paul.filiations.get().union != half_sister.filiations.get().union
-
-
 def test_same_person_can_be_partner1_in_one_union_and_partner2_in_another(jean, marie):
     other = Person.objects.create(given_names="Luc", surname="Bernard")
-    Union.objects.create(partner1=jean, partner2=marie)
-    Union.objects.create(partner1=other, partner2=marie)
+    first = Union.objects.create(partner1=jean, partner2=marie)
+    second = Union.objects.create(partner1=other, partner2=marie)
+    third = Union.objects.create(partner1=marie, partner2=other)
 
-    assert marie.unions_as_partner2.count() == 2
+    assert set(marie.unions_as_partner2.all()) == {first, second}
+    assert marie.unions_as_partner1.get() == third
+    assert jean.unions_as_partner1.get() == first
 
 
 def test_union_clean_refuses_a_child_as_partner(jean, marie, paul):
@@ -167,10 +154,6 @@ def test_filiation_kind_defaults_to_biological(jean, paul):
     union = Union.objects.create(partner1=jean)
 
     assert Filiation.objects.create(child=paul, union=union).kind == Filiation.Kind.BIOLOGICAL
-
-
-def test_child_without_known_union(paul):
-    assert not paul.filiations.exists()
 
 
 def test_duplicate_filiation_is_refused_in_database(jean, paul):

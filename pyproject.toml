@@ -45,7 +45,7 @@ type = "layers"
 layers = [
     "apps.core | (apps.api) | (apps.gedcom) | (apps.geocoding)",
     "(apps.documents)",
-    "(apps.genealogy)",
+    "apps.genealogy",
 ]
 
 [[tool.importlinter.contracts]]

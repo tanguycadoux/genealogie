@@ -28,6 +28,8 @@ python manage.py createsuperuser
 
 ## Lancement
 
+Compiler d'abord la feuille de styles (voir [Styles et icônes](#styles-et-icônes)), puis :
+
 ```bash
 python manage.py runserver
 ```
@@ -65,7 +67,7 @@ scripts/tailwind.sh watch   # recompilation automatique pendant le développemen
 ## Organisation du code
 
 - `config/` : réglages et routes du projet.
-- `apps/` : les applications Django (`apps/core` : pages générales).
+- `apps/` : les applications Django (`apps/genealogy` : le domaine et sa saisie par l'administration ; `apps/core` : pages générales).
 - `templates/`, `static/` : gabarits et fichiers statiques communs.
 
 Les couches, les règles de dépendances et leur vérification sont décrites dans [docs/architecture.md](docs/architecture.md).
@@ -101,3 +103,4 @@ Le travail est suivi en [issues regroupées en milestones](https://github.com/ta
 ### Milestones terminés
 
 - **M1 · Socle** : projet Django, Tailwind et Material Symbols servis en local, ruff, pytest et CI, documentation de l'architecture et vérification des dépendances entre couches.
+- **M2 · Modèle de données** : dates incertaines (en français et en GEDCOM), personnes, unions et filiations, événements et lieux, sources et citations, requêtes de parenté, saisie par l'administration de Django, validation HTML automatique en CI.

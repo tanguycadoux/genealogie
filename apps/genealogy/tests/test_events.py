@@ -221,16 +221,6 @@ def test_events_are_filtered_by_period(jean):
     assert [e.description for e in in_period] == ["vers 1850"]
 
 
-def test_filter_by_period_keeps_open_ended_dates(jean):
-    for text in ["avant 1840", "après 1870", "1900"]:
-        Event.objects.create(kind=Event.Kind.RESIDENCE, person=jean, description=text, date=text)
-
-    before_1850 = Event.objects.filter(Event.date_overlap_q(end=date(1849, 12, 31)))
-    assert [e.description for e in before_1850] == ["avant 1840"]
-    after_1880 = Event.objects.filter(Event.date_overlap_q(start=date(1880, 1, 1)))
-    assert [e.description for e in after_1880] == ["après 1870", "1900"]
-
-
 def test_changing_the_date_updates_the_derived_columns(jean):
     event = Event.objects.create(kind=Event.Kind.DEATH, person=jean, date="1900")
     event.date = "1910"

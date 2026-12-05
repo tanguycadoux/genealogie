@@ -78,7 +78,7 @@ Ainsi on peut changer le stockage sans toucher aux affichages, ou refaire la fri
 ## Tests
 
 - Un dossier `tests/` par application, avec pytest.
-- Le domaine se teste sans passer par les vues ; les dates (`dates`) se testent sans base de données.
+- Le domaine se teste sans passer par les vues ; les dates (`dates`) se testent sans base de données. Seule la saisie (`admin`) se teste par ses pages, pour ce qu'elle ajoute aux modèles : affichage des erreurs, dates en français, recherche, nombre de requêtes. Une règle déjà vérifiée sur le modèle n'y est pas retestée.
 - Le contrat JSON a ses propres tests (M4) : un changement de forme fait échouer un test.
 - Le HTML des pages principales est validé par le Nu Html Checker du W3C, **en local** (`apps/core/tests/test_html_validation.py`, validateur installé par `python manage.py install_validator` ; voir le README). Erreurs et avertissements font échouer le test ; il est ignoré si le validateur est absent, sauf en CI (`REQUIRE_HTML_VALIDATOR=1`). Chaque nouvelle page s'ajoute à la liste `PAGES` du test, dans la PR qui la crée ; la clôture d'un milestone qui touche au HTML vérifie que cette liste couvre bien ses pages. Les pages de l'administration de Django n'y sont pas : le validateur n'y relève que des défauts du balisage propre à Django (tableaux de la barre latérale, option vide des listes à autocomplétion), que le projet ne maîtrise pas.
 
@@ -92,7 +92,7 @@ lint-imports
 
 La CI lance cette commande à chaque PR. Contrats actuels :
 
-1. **Couches** : `apps.genealogy` en bas, `apps.documents` au-dessus, puis `apps.core`, `apps.api`, `apps.gedcom` et `apps.geocoding`, indépendantes entre elles. Une couche encore inexistante est notée entre parenthèses : la règle s'appliquera dès sa création.
+1. **Couches** : `apps.genealogy` en bas, `apps.documents` au-dessus, puis `apps.core`, `apps.api`, `apps.gedcom` et `apps.geocoding`, indépendantes entre elles. Une couche encore inexistante (`apps.documents`, `apps.api`, `apps.gedcom`, `apps.geocoding`) est notée entre parenthèses dans `pyproject.toml` : la règle s'appliquera dès sa création.
 2. **Configuration** : aucune application n'importe `config`.
 3. **Dates en Python pur** : `apps.genealogy.dates` n'importe pas Django (#5).
 4. **Niveaux internes du domaine** : `admin` au-dessus de `services`, au-dessus de `models`, au-dessus de `fields`, au-dessus de `dates` ; un niveau n'importe jamais un niveau supérieur (#10). `admin` y figure (#9) pour garantir que rien, dans le domaine, ne dépend de l'interface de saisie.
