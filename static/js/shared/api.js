@@ -51,3 +51,40 @@ export async function getJSON(url, params = {}, { signal } = {}) {
 export function urlFor(template, id) {
   return template.replace("{id}", encodeURIComponent(id));
 }
+
+/**
+ * Envoie une écriture à l'API (PUT, DELETE…) : `body` en JSON s'il est donné, jeton
+ * CSRF de la page dans l'en-tête X-CSRFToken. `keepalive` : la requête survit à la
+ * fermeture de la page (corps de 64 Kio au plus). Renvoie la réponse JSON (null si elle
+ * est vide) ; lève une ApiError en français comme getJSON.
+ */
+export async function sendJSON(url, { method, body, csrfToken, keepalive = false }) {
+  const headers = { Accept: "application/json" };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (csrfToken) headers["X-CSRFToken"] = csrfToken;
+
+  let response;
+  try {
+    response = await fetch(url, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      credentials: "same-origin",
+      keepalive,
+    });
+  } catch {
+    throw new ApiError("Le serveur ne répond pas. Vérifiez qu'il est lancé, puis réessayez.");
+  }
+
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    // Réponse vide ou qui n'est pas du JSON.
+  }
+  if (!response.ok) {
+    const detail = data && typeof data.detail === "string" ? data.detail : null;
+    throw new ApiError(detail || `Erreur du serveur (${response.status}).`, response.status);
+  }
+  return data;
+}

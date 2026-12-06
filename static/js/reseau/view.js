@@ -1,6 +1,6 @@
 // Dessin du graphe en réseau avec D3 : graphe de forces libre (les axes n'ont pas de
-// sens : on réorganise les personnes en les glissant), zoom, déplacement, info-bulle,
-// sélection et mise en évidence du réseau proche.
+// sens : on réorganise les personnes en les glissant, et elles restent où on les pose),
+// zoom, déplacement, info-bulle, sélection et mise en évidence du réseau proche.
 //
 // Les couleurs viennent du thème (bloc @theme de static/src/app.css) par les classes
 // Tailwind qui en découlent (fill-male-container, stroke-outline…) : aucune couleur en
@@ -50,11 +50,17 @@ function remInPixels() {
  * `tooltip`). Rappels :
  * - `onSelect(person)` : clic sur une personne, ou Entrée, Espace au clavier ;
  * - `onCenter(person)` : double-clic sur une personne ;
- * - `onBackground()` : clic sur le fond du dessin.
+ * - `onBackground()` : clic sur le fond du dessin ;
+ * - `onPin(node)` : une personne vient d'être posée à la main (épinglée) ;
+ * - `onSettle(nodes)` : la simulation est au repos (positions à enregistrer).
  * `panelId` : identifiant du panneau que la sélection ouvre (aria-controls).
- * Renvoie { render, fit, positions, select, highlight, focusNode }.
+ * Renvoie { render, fit, positions, select, highlight, focusNode, release, isPinned,
+ * isDragging }.
  */
-export function createView(container, { tooltip, panelId, onSelect, onCenter, onBackground }) {
+export function createView(
+  container,
+  { tooltip, panelId, onSelect, onCenter, onBackground, onPin = () => {}, onSettle = () => {} },
+) {
   const svg = d3
     .select(container)
     .insert("svg", ":first-child")
@@ -69,6 +75,8 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
   let nodes = [];
   let selected = null;
   let highlighted = null;
+  // Nombre de glisser en cours (plusieurs doigts) : on n'enregistre rien pendant.
+  let dragging = 0;
 
   // Pas de viewBox : une unité du dessin vaut un pixel, l'origine est le coin haut gauche
   // de la zone, et le zoom (transform de la scène) fait tout le reste. Quand la zone
@@ -140,19 +148,26 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
   }
 
   // Glisser un nœud : il suit le pointeur et la simulation se réchauffe (ses voisins
-  // suivent) ; relâché, il est libéré, sauf la personne centrale, qui reste où on la
-  // pose. Avec moins d'animations, seul ce nœud bouge.
+  // suivent) ; relâché, il reste où on le pose (épinglé). Un simple clic ne l'épingle
+  // pas. Avec moins d'animations, seul ce nœud bouge.
   function dragBehavior() {
     return d3
       .drag()
       .on("start", (event, node) => {
         hideTooltip();
         touched = true;
-        if (!event.active && !prefersReducedMotion()) simulation.alphaTarget(0.3).restart();
+        dragging += 1;
+        node.moved = false;
         node.fx = node.x;
         node.fy = node.y;
       })
       .on("drag", (event, node) => {
+        // Premier mouvement : la simulation se réchauffe (pas dès l'appui : un simple
+        // clic ne fait rien bouger).
+        if (!node.moved) {
+          node.moved = true;
+          if (!prefersReducedMotion()) simulation.alphaTarget(0.3).restart();
+        }
         node.fx = event.x;
         node.fy = event.y;
         if (prefersReducedMotion()) {
@@ -162,11 +177,18 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
         }
       })
       .on("end", (event, node) => {
+        dragging = Math.max(0, dragging - 1);
         if (!event.active) simulation.alphaTarget(0);
-        if (!node.root) {
+        if (node.moved) {
+          node.pinned = true;
+          node.x = node.fx;
+          node.y = node.fy;
+          onPin(node);
+        } else if (!node.pinned) {
           node.fx = null;
           node.fy = null;
         }
+        node.moved = false;
       });
   }
 
@@ -338,6 +360,20 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
     highlighted = null;
     const reduced = prefersReducedMotion();
 
+    const persons = nodes.filter((node) => node.type === "person");
+    // Toutes les personnes ont déjà une place (disposition enregistrée, ou recentrage
+    // sans nouveau venu) : le graphe s'affiche tel quel, sans que les forces le
+    // défassent ; seules les unions se placent entre leurs membres.
+    const settled = persons.length > 0 && persons.every((node) => node.known);
+    // Part des personnes sans place : la simulation part d'autant plus fort.
+    const fresh = persons.length ? persons.filter((node) => !node.known).length / persons.length : 1;
+    // Une légère attraction vers le milieu de ce qui est déjà placé (le plan est commun
+    // à tous les réseaux : pas vers l'origine) garde ensemble les groupes sans lien
+    // entre eux (réseau entier, personne isolée).
+    const placed = nodes.filter((node) => node.x !== undefined);
+    const middle = (key) =>
+      placed.length ? placed.reduce((sum, node) => sum + node[key], 0) / placed.length : 0;
+
     simulation = d3
       .forceSimulation(nodes)
       .force(
@@ -356,18 +392,31 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
           .distanceMax(500),
       )
       .force("collide", d3.forceCollide((node) => (node.type === "union" ? 6 : 30)))
-      // Une légère attraction vers le centre garde ensemble les groupes sans lien entre
-      // eux (réseau entier, personne isolée).
-      .force("x", d3.forceX(0).strength(0.04))
-      .force("y", d3.forceY(0).strength(0.04))
+      .force("x", d3.forceX(middle("x")).strength(0.04))
+      .force("y", d3.forceY(middle("y")).strength(0.04))
+      .alpha(Math.max(0.1, fresh))
       .stop();
 
-    // Positions calculées d'avance, sans dessin : on peut ajuster le zoom tout de suite,
-    // la suite de l'animation ne fait plus qu'affiner. Avec moins d'animations, la
-    // simulation va jusqu'au bout et le graphe reste immobile. Un grand réseau est moins
-    // calculé d'avance, pour ne pas bloquer la page.
-    const ticks = reduced || nodes.length <= 500 ? 300 : nodes.length <= 2000 ? 120 : 40;
-    simulation.tick(ticks);
+    if (settled) {
+      // Les personnes sont tenues le temps de placer les unions, puis rendues libres.
+      const held = persons.filter((node) => !node.pinned);
+      for (const node of held) {
+        node.fx = node.x;
+        node.fy = node.y;
+      }
+      simulation.alpha(1).tick(60).alpha(0);
+      for (const node of held) {
+        node.fx = null;
+        node.fy = null;
+      }
+    } else {
+      // Positions calculées d'avance, sans dessin : on peut ajuster le zoom tout de
+      // suite, la suite de l'animation ne fait plus qu'affiner. Avec moins d'animations,
+      // la simulation va jusqu'au bout et le graphe reste immobile. Un grand réseau est
+      // moins calculé d'avance, pour ne pas bloquer la page.
+      const ticks = reduced || nodes.length <= 500 ? 300 : nodes.length <= 2000 ? 120 : 40;
+      simulation.tick(ticks);
+    }
 
     drawLinks(graph.links);
     drawNodes(nodes.filter((node) => node.type === "person").length <= LABEL_LIMIT);
@@ -379,7 +428,32 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
     fit();
 
     simulation.on("tick", draw);
+    // Au repos : les positions peuvent être enregistrées (rien n'a bougé si le graphe
+    // s'affiche tel qu'enregistré).
+    simulation.on("end", () => onSettle(nodes));
+    if (settled) return;
     if (!reduced) simulation.restart();
+    else queueMicrotask(() => onSettle(nodes));
+  }
+
+  function nodeOf(personId) {
+    return nodes.find((node) => node.id === `p${personId}`) ?? null;
+  }
+
+  /** Libère une personne épinglée : les forces la replacent parmi ses proches. */
+  function release(personId) {
+    const node = nodeOf(personId);
+    if (!node) return;
+    node.pinned = false;
+    node.fx = null;
+    node.fy = null;
+    if (prefersReducedMotion()) {
+      simulation.alpha(0.3).tick(100);
+      draw();
+      onSettle(nodes);
+    } else {
+      simulation.alpha(0.3).restart();
+    }
   }
 
   /** Marque la personne sélectionnée (identifiant de personne, ou null). */
@@ -416,8 +490,18 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
 
   /** Positions actuelles des nœuds, par identifiant (pour le graphe suivant). */
   function positions() {
-    return new Map(nodes.map((node) => [node.id, { x: node.x, y: node.y }]));
+    return new Map(nodes.map((node) => [node.id, { x: node.x, y: node.y, pinned: node.pinned }]));
   }
 
-  return { render, fit: () => fit(), positions, select, highlight, focusNode };
+  return {
+    render,
+    fit: () => fit(),
+    positions,
+    select,
+    highlight,
+    focusNode,
+    release,
+    isPinned: (personId) => Boolean(nodeOf(personId)?.pinned),
+    isDragging: () => dragging > 0,
+  };
 }

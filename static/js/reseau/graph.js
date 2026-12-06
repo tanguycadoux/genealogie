@@ -7,42 +7,57 @@
 // union → enfant. Aucune dépendance : fonctions pures, faciles à relire.
 
 /**
- * Construit le graphe d'un réseau. `previous` (facultatif) : les positions du graphe
- * précédent, par identifiant de nœud, pour que les personnes déjà affichées partent de
- * leur place lors d'un recentrage ; elles sont décalées pour que la nouvelle personne
- * centrale arrive au centre (0, 0), où elle est fixée.
+ * Construit le graphe d'un réseau. Tous les réseaux partagent un même plan, dont les axes
+ * n'ont pas de sens particulier. Chaque nœud part, dans l'ordre :
+ * - de sa place dans le graphe précédent (`previous`, facultatif : positions par
+ *   identifiant de nœud, { x, y, pinned }), lors d'un recentrage ;
+ * - sinon de la position enregistrée de la personne (`position` du contrat) ;
+ * - sinon près de ses voisins déjà placés (voir `seed`) ; sinon D3 le place.
+ * Un nœud épinglé (placé à la main) est fixé (`fx`, `fy`) ; les autres sont libres.
  *
  * Renvoie { nodes, links } au format de d3-force : chaque nœud a un `id` unique
  * (« p12 » pour la personne 12, « u3 » pour l'union 3), chaque arête un `source` et un
- * `target` qui sont des identifiants de nœuds.
+ * `target` qui sont des identifiants de nœuds. `saved` : la position enregistrée d'une
+ * personne ({ x, y } ou null), pour n'enregistrer que ce qui a bougé.
  */
 export function buildGraph(network, previous = new Map()) {
   const nodes = [];
   const links = [];
   const ids = new Set();
 
-  const rootId = network.root === null ? null : `p${network.root}`;
-  const origin = (rootId && previous.get(rootId)) || { x: 0, y: 0 };
-
-  function addNode(node) {
-    const known = previous.get(node.id);
-    if (known) {
-      node.x = known.x - origin.x;
-      node.y = known.y - origin.y;
+  function addNode(node, saved = null) {
+    const start = previous.get(node.id) ?? saved;
+    // `known` : le nœud a une place (enregistrée ou affichée), pas seulement calculée ici.
+    node.known = Boolean(start);
+    if (start) {
+      node.x = start.x;
+      node.y = start.y;
+      node.pinned = Boolean(start.pinned);
+      if (node.pinned) {
+        node.fx = start.x;
+        node.fy = start.y;
+      }
+    } else {
+      node.pinned = false;
     }
     nodes.push(node);
     ids.add(node.id);
   }
 
   for (const person of network.persons) {
-    addNode({
-      id: `p${person.id}`,
-      type: "person",
-      person,
-      root: person.id === network.root,
-      expandable: person.expandable,
-      degree: person.degree,
-    });
+    const saved = person.position ?? null;
+    addNode(
+      {
+        id: `p${person.id}`,
+        type: "person",
+        person,
+        root: person.id === network.root,
+        expandable: person.expandable,
+        degree: person.degree,
+        saved: saved && { x: saved.x, y: saved.y },
+      },
+      saved,
+    );
   }
 
   for (const union of network.unions) {
@@ -71,14 +86,53 @@ export function buildGraph(network, previous = new Map()) {
     }
   }
 
-  // La personne centrale est fixée au centre : le reste s'organise autour d'elle.
-  const root = nodes.find((node) => node.root);
-  if (root) {
-    root.fx = 0;
-    root.fy = 0;
-  }
-
+  seed(nodes, links);
   return { nodes, links };
+}
+
+/**
+ * Place les nœuds sans position près de leurs voisins déjà placés (une union entre ses
+ * partenaires, un nouveau venu à côté de ses proches), de proche en proche : ils
+ * n'arrivent pas de l'autre bout du plan. Un petit décalage, différent pour chacun,
+ * évite deux nœuds au même point. Ceux qu'aucun voisin placé ne rattache restent sans
+ * position : D3 les placera.
+ */
+function seed(nodes, links) {
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const neighbours = new Map(nodes.map((node) => [node.id, []]));
+  for (const link of links) {
+    const source = typeof link.source === "object" ? link.source.id : link.source;
+    const target = typeof link.target === "object" ? link.target.id : link.target;
+    neighbours.get(source)?.push(target);
+    neighbours.get(target)?.push(source);
+  }
+  const placed = (node) => node.x !== undefined && node.y !== undefined;
+  let waiting = nodes.filter((node) => !placed(node));
+  let index = 0;
+  while (waiting.length) {
+    const now = [];
+    for (const node of waiting) {
+      const around = neighbours
+        .get(node.id)
+        .map((id) => byId.get(id))
+        .filter(placed);
+      if (!around.length) continue;
+      // Angle d'or : des décalages bien répartis, sans hasard (même dessin à chaque fois).
+      const angle = index++ * 2.399963;
+      const spread = node.type === "union" ? 8 : 40;
+      now.push([
+        node,
+        around.reduce((sum, n) => sum + n.x, 0) / around.length + spread * Math.cos(angle),
+        around.reduce((sum, n) => sum + n.y, 0) / around.length + spread * Math.sin(angle),
+      ]);
+    }
+    if (!now.length) break;
+    for (const [node, x, y] of now) {
+      node.x = x;
+      node.y = y;
+    }
+    waiting = waiting.filter((node) => !placed(node));
+  }
 }
 
 /**

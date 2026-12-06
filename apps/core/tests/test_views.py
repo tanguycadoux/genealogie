@@ -217,7 +217,10 @@ def test_network_page_centered_on_a_person(client, django_assert_num_queries):
     # son lien vers une fiche ne mène nulle part de mort (l'accueil, en attendant).
     assert re.search(r'<aside id="reseau-panneau"[^>]*data-role="panel" hidden', html)
     assert 'data-role="scope"' in html
-    assert mount_attributes(html) == {
+    assert 'data-role="panel-release" hidden' in html
+    assert 'data-role="reset"' in html
+    attributes = mount_attributes(html)
+    assert attributes == {
         "api": "/api/v1/reseau",
         "search": "/api/v1/personnes",
         "person": str(paul.pk),
@@ -227,7 +230,13 @@ def test_network_page_centered_on_a_person(client, django_assert_num_queries):
         "person-url": "/personnes/{id}/",
         "page-url": "/reseau/{id}/",
         "whole-url": "/reseau/",
+        "positions": "/api/v1/reseau/positions",
+        "position-url": "/api/v1/reseau/positions/{id}",
+        "csrf": attributes["csrf"],
     }
+    # Jeton CSRF des écritures (positions) : dans la page, et le cookie est posé.
+    assert len(attributes["csrf"]) == 64
+    assert "csrftoken" in response.cookies
 
 
 def test_whole_network_page(client, django_assert_num_queries):

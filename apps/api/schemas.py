@@ -405,6 +405,29 @@ class Map(Schema):
 
 # Graphe en réseau
 
+#: Positions au plus par écriture (même valeur que apps.layouts.services.MAX_BATCH,
+#: vérifié par les tests).
+MAX_POSITIONS = 5000
+#: Coordonnée la plus grande, en valeur absolue (même valeur que
+#: apps.layouts.models.MAX_COORDINATE, vérifié par les tests).
+MAX_COORDINATE = 1_000_000
+
+
+class NetworkPosition(Schema):
+    """La place enregistrée d'une personne dans le graphe en réseau.
+
+    Un seul plan pour tout le réseau, quelle que soit la personne centrale ; les axes
+    n'ont pas de sens particulier. Unités du dessin (un pixel au zoom 1).
+    """
+
+    x: float = Field(description="Abscisse.")
+    y: float = Field(description="Ordonnée, vers le bas.")
+    pinned: bool = Field(
+        description="Vrai si la personne a été placée à la main : elle reste où on l'a "
+        "posée. Faux pour une position calculée par les forces, gardée pour repartir de la "
+        "même disposition."
+    )
+
 
 class NetworkPerson(PersonSummary):
     """Une personne du graphe en réseau : son résumé et sa distance à la personne centrale."""
@@ -419,6 +442,11 @@ class NetworkPerson(PersonSummary):
         description="Vrai si la personne a un parent, un enfant ou un conjoint hors du "
         "réseau (au-delà des degrés demandés, ou écarté par la limite) : la recentrer sur "
         "elle, ou augmenter les degrés, en montrerait davantage."
+    )
+    position: NetworkPosition | None = Field(
+        None,
+        description="Sa place enregistrée dans le graphe (voir ``PUT /reseau/positions``) ; "
+        "null si elle n'en a pas.",
     )
 
 
@@ -454,6 +482,50 @@ class Network(Schema):
         description="Liens enfant → union dont l'enfant et l'union sont dans le réseau, "
         "toutes natures confondues, triés par union puis enfant."
     )
+
+
+class PositionInput(Schema):
+    """Une position à enregistrer."""
+
+    person: int = Field(ge=1, description="Identifiant de la personne.")
+    x: float = Field(
+        ge=-MAX_COORDINATE, le=MAX_COORDINATE, allow_inf_nan=False, description="Abscisse."
+    )
+    y: float = Field(
+        ge=-MAX_COORDINATE, le=MAX_COORDINATE, allow_inf_nan=False, description="Ordonnée."
+    )
+    pinned: bool = Field(
+        False,
+        description="Vrai : placée à la main. Faux : position calculée, qui n'écrase pas "
+        "une position épinglée.",
+    )
+
+
+class PositionsUpdate(Schema):
+    """Un lot de positions à enregistrer."""
+
+    positions: list[PositionInput] = Field(
+        max_length=MAX_POSITIONS,
+        description=f"Au plus {MAX_POSITIONS} positions ; pour une personne présente "
+        f"plusieurs fois, la dernière l'emporte.",
+    )
+
+
+class PositionsSaved(Schema):
+    """Résultat d'une écriture de positions."""
+
+    saved: int = Field(description="Nombre de positions écrites (créées ou remplacées).")
+    kept: list[int] = Field(
+        description="Personnes dont la position épinglée a été gardée : une position "
+        "calculée (``pinned=false``) ne l'écrase pas."
+    )
+    unknown: list[int] = Field(description="Identifiants inconnus, ignorés.")
+
+
+class PositionsDeleted(Schema):
+    """Résultat d'un effacement de positions."""
+
+    deleted: int = Field(description="Nombre de positions effacées.")
 
 
 class PersonSearch(Schema):

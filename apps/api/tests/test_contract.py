@@ -297,15 +297,16 @@ def test_full_network_response(client):
         "limit": 5000,
         "truncated": False,
         "persons": [
-            {**summary(jean, "Jean MARTIN"), "degree": 1, "expandable": True},
-            {**summary(marie, "Marie DUPONT"), "degree": 1, "expandable": False},
+            {**summary(jean, "Jean MARTIN"), "degree": 1, "expandable": True, "position": None},
+            {**summary(marie, "Marie DUPONT"), "degree": 1, "expandable": False, "position": None},
             {
                 **summary(paul, "Paul MARTIN"),
                 "birth": {"kind": "birth", "date": year(1880), "place": None},
                 "degree": 0,
                 "expandable": False,
+                "position": None,
             },
-            {**summary(lea, "Léa MARTIN"), "degree": 1, "expandable": False},
+            {**summary(lea, "Léa MARTIN"), "degree": 1, "expandable": False, "position": None},
         ],
         "unions": [
             {
@@ -788,6 +789,8 @@ def test_openapi_documents_the_contract(client):
         "/api/v1/frise/{person_id}",
         "/api/v1/carte",
         "/api/v1/reseau",
+        "/api/v1/reseau/positions",
+        "/api/v1/reseau/positions/{person_id}",
         "/api/v1/personnes/{person_id}",
         "/api/v1/personnes",
     }
@@ -796,7 +799,8 @@ def test_openapi_documents_the_contract(client):
         *("Tree", "TreePerson", "PersonSummary", "Union", "Filiation", "Date"),
         *("Timeline", "TimelinePerson", "TimelineUnion", "TimeSpan", "Event"),
         *("Map", "MapPlace", "MapEvent", "MapFilter", "MapSummary", "Participant"),
-        *("Network", "NetworkPerson"),
+        *("Network", "NetworkPerson", "NetworkPosition"),
+        *("PositionInput", "PositionsUpdate", "PositionsSaved", "PositionsDeleted"),
     ):
         assert components[name]["description"], name
         # Chaque champ est décrit, sauf les identifiants, explicites.
@@ -804,10 +808,11 @@ def test_openapi_documents_the_contract(client):
             assert field == "id" or spec.get("description"), f"{name}.{field}"
     # Chaque paramètre des points d'accès est décrit, sauf l'identifiant du chemin.
     for path, operations in schema["paths"].items():
-        for parameter in operations["get"].get("parameters", []):
-            assert parameter["in"] == "path" or parameter.get("description"), (
-                f"{path} {parameter['name']}"
-            )
+        for operation in operations.values():
+            for parameter in operation.get("parameters", []):
+                assert parameter["in"] == "path" or parameter.get("description"), (
+                    f"{path} {parameter['name']}"
+                )
 
 
 def test_interactive_docs_are_served_locally(client):

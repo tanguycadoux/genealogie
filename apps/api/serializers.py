@@ -8,6 +8,8 @@ from apps.api import schemas
 from apps.genealogy.dates import GenealogicalDate
 from apps.genealogy.models import Event, Filiation, Person, Place, Union
 from apps.genealogy.services import CenteredTree, EventMap, Network, Timeline
+from apps.layouts.models import NetworkPosition
+from apps.layouts.services import SaveResult
 
 
 def date(value: GenealogicalDate | None) -> schemas.Date | None:
@@ -220,8 +222,21 @@ def event_map(value: EventMap, applied: schemas.MapFilter | None, limit: int) ->
     )
 
 
-def network(value: Network, degrees: int | None, limit: int) -> schemas.Network:
-    """Le graphe en réseau ; ``degrees`` : ``None`` pour toute la base."""
+def network_position(value: NetworkPosition | None) -> schemas.NetworkPosition | None:
+    if value is None:
+        return None
+    return schemas.NetworkPosition(x=value.x, y=value.y, pinned=value.pinned)
+
+
+def network(
+    value: Network,
+    degrees: int | None,
+    limit: int,
+    positions: dict[int, NetworkPosition] | None = None,
+) -> schemas.Network:
+    """Le graphe en réseau ; ``degrees`` : ``None`` pour toute la base ; ``positions`` :
+    les places enregistrées, par identifiant de personne."""
+    positions = positions or {}
     return schemas.Network(
         root=value.root.pk if value.root else None,
         degrees=degrees,
@@ -232,6 +247,7 @@ def network(value: Network, degrees: int | None, limit: int) -> schemas.Network:
                 **person_fields(p),
                 degree=value.degrees.get(pk),
                 expandable=pk in value.expandable,
+                position=network_position(positions.get(pk)),
             )
             for pk, p in sorted(value.people.items())
         ],
@@ -240,3 +256,7 @@ def network(value: Network, degrees: int | None, limit: int) -> schemas.Network:
             filiation(f) for f in sorted(value.filiations, key=lambda f: (f.union_id, f.child_id))
         ],
     )
+
+
+def positions_saved(value: SaveResult) -> schemas.PositionsSaved:
+    return schemas.PositionsSaved(saved=value.saved, kept=value.kept, unknown=value.unknown)
