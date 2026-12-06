@@ -48,6 +48,13 @@ DEFAULT_MAP_GENERATIONS = 3
 DEFAULT_MAP_LIMIT = 5000
 MAX_MAP_LIMIT = 10000
 
+#: Degrés par défaut et au plus du graphe en réseau centré sur une personne.
+DEFAULT_NETWORK_DEGREES = 2
+MAX_NETWORK_DEGREES = 10
+#: Personnes par défaut et au plus du graphe en réseau.
+DEFAULT_NETWORK_LIMIT = 5000
+MAX_NETWORK_LIMIT = 10000
+
 #: Résultats par défaut et au plus d'une recherche de personnes.
 DEFAULT_SEARCH_LIMIT = 20
 MAX_SEARCH_LIMIT = 100
@@ -63,7 +70,7 @@ api = NinjaAPI(
     title="Généalogie",
     version="1",
     description=(
-        "Le contrat JSON lu par les affichages (arbre, frise, carte). Graphe normalisé : "
+        "Le contrat JSON lu par les affichages (réseau, arbre, frise, carte). Graphe normalisé : "
         "personnes, unions et filiations en listes à plat, reliées par leurs identifiants."
     ),
     urls_namespace="api-v1",
@@ -127,6 +134,64 @@ def _get_person(person_id: int, people=Person.objects) -> Person:
 
 
 # Points d'accès
+
+
+@api.get(
+    "/reseau",
+    response={200: schemas.Network, **ERRORS},
+    summary="Graphe en réseau : voisinage d'une personne ou toute la base",
+    tags=["reseau"],
+)
+def network(
+    request: HttpRequest,
+    personne: int | None = Query(
+        None,
+        description="Identifiant de la personne centrale. Sans elle, toute la base (dans la "
+        "limite de ``limite`` personnes).",
+    ),
+    degres: int | None = Query(
+        None,
+        ge=0,
+        le=MAX_NETWORK_DEGREES,
+        description=f"Avec ``personne`` : nombre de degrés autour d'elle, un degré étant un "
+        f"saut vers un parent, un enfant ou un conjoint ({DEFAULT_NETWORK_DEGREES} par "
+        f"défaut ; 0 : la personne seule).",
+    ),
+    limite: int = Query(
+        DEFAULT_NETWORK_LIMIT,
+        ge=1,
+        le=MAX_NETWORK_LIMIT,
+        description="Nombre de personnes au plus, les plus proches d'abord (pour toute la "
+        "base : par id) ; au-delà, ``truncated`` est vrai.",
+    ),
+):
+    """Les personnes à ``degres`` degrés au plus de la personne centrale, ou toute la
+    base, avec les unions et les filiations qui les relient (listes à plat).
+
+    Degré : un saut d'une personne à son parent (partenaire connu d'une union dont elle est
+    issue, quelle que soit la nature de la filiation), à son enfant ou à son conjoint
+    (autre partenaire d'une de ses unions). ``degree`` donne pour chacun le plus petit
+    nombre de sauts : 1 pour les parents, enfants et conjoints ; 2 pour les grands-parents,
+    petits-enfants, frères et sœurs, beaux-parents… Une personne atteinte par plusieurs
+    chemins (implexe) n'apparaît qu'une fois.
+
+    Un lien n'est donné que si ses deux bouts sont dans le réseau : une union, si tous ses
+    partenaires connus y sont. ``expandable`` signale les personnes qui ont d'autres
+    proches, hors du réseau.
+
+    Nombre de requêtes SQL fixe sans ``personne``, borné par degré avec elle ; jamais
+    proportionnel au nombre de personnes.
+    """
+    if personne is None:
+        if degres is not None:
+            raise ValidationError([{"loc": ("query", "degres"), "type": "requires_person"}])
+        return serializers.network(services.network(limit=limite), None, limite)
+
+    person = _get_person(personne)
+    if degres is None:
+        degres = DEFAULT_NETWORK_DEGREES
+    value = services.network(person, degres, limit=limite)
+    return serializers.network(value, degres, limite)
 
 
 @api.get(
