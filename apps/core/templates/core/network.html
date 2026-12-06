@@ -41,7 +41,7 @@
         <h1 class="text-2xl font-normal" data-role="title">{% if subject %}Réseau · {{ subject }}{% else %}Réseau entier{% endif %}</h1>
         <p class="text-sm text-on-surface-variant" data-role="dates">{% if subject %}{{ subject|lifespan }}{% endif %}</p>
       </div>
-      {# Fiche de la personne centrale : le module met le lien à jour à chaque recentrage. #}
+      {# Fiche de la personne centrale, sans JavaScript ; avec lui, le module cache ce lien : le panneau de la personne sélectionnée a le sien. #}
       <div data-role="person-link" class="self-start sm:self-auto"{% if not subject %} hidden{% endif %}>
         {% if subject %}{% url "core:person" subject.pk as person_url %}{% else %}{% url "core:home" as person_url %}{% endif %}
         {% include "components/button.html" with label="Ouvrir la fiche" icon="person" href=person_url variant="tonal" only %}
@@ -89,6 +89,8 @@
 
     <p class="text-sm text-on-surface-variant" data-role="status" role="status" aria-live="polite"></p>
 
+    {# Le graphe, et à sa droite (grand écran) ou en bas par-dessus (petit écran) le panneau de la personne sélectionnée. #}
+    <div class="flex flex-1 flex-col gap-3 lg:flex-row">
     <div class="relative min-h-[28rem] flex-1 overflow-hidden rounded-xl border border-outline-variant bg-surface-container-low" data-role="graph" hidden>
       {# Le module y place le dessin (svg) ; l'info-bulle suit la personne survolée ou ayant le focus. #}
       <div class="pointer-events-none absolute z-10 hidden max-w-xs rounded-lg bg-on-surface px-3 py-2 text-sm text-surface shadow-md"
@@ -109,9 +111,53 @@
       </div>
     </div>
 
+    {% comment %}
+    Panneau de la personne sélectionnée, rempli par le module. Sur grand écran, contain-size :
+    sa hauteur suit celle du graphe (il défile au besoin) au lieu de l'agrandir.
+    Le lien « Ouvrir la fiche »
+    reçoit l'adresse de la fiche à chaque sélection (au départ, l'accueil : jamais de lien mort).
+    {% endcomment %}
+    <aside id="reseau-panneau" aria-labelledby="reseau-panneau-titre" data-role="panel" hidden
+           class="fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-4 overflow-y-auto rounded-t-2xl border-t border-outline-variant bg-surface-container-low p-4 shadow-lg lg:static lg:z-auto lg:max-h-none lg:w-80 lg:shrink-0 lg:rounded-xl lg:border lg:shadow-none lg:contain-size">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex flex-col gap-0.5">
+          <h2 id="reseau-panneau-titre" tabindex="-1" data-role="panel-name" class="text-xl font-medium outline-none">Personne sélectionnée</h2>
+          <p class="text-sm text-on-surface-variant" data-role="panel-sex"></p>
+        </div>
+        <span data-role="panel-close">{% include "components/button.html" with label="Fermer" icon="close" variant="text" only %}</span>
+      </div>
+
+      <div class="flex flex-col gap-0.5 text-sm" data-role="panel-events"></div>
+
+      <div class="flex flex-wrap gap-2">
+        <span data-role="panel-center">{% include "components/button.html" with label="Centrer le réseau ici" icon="center_focus_strong" only %}</span>
+        {% url "core:home" as placeholder_url %}
+        <span data-role="panel-link">{% include "components/button.html" with label="Ouvrir la fiche" icon="person" href=placeholder_url variant="tonal" only %}</span>
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <p class="text-sm font-medium text-on-surface-variant">
+          <label for="reseau-portee">Proches mis en évidence</label> :
+          <output for="reseau-portee" data-role="scope-value">1</output>
+        </p>
+        <input type="range" id="reseau-portee" min="1" max="4" step="1" value="1" data-role="scope"
+               aria-describedby="reseau-portee-aide" class="h-10 w-full accent-primary">
+        <p id="reseau-portee-aide" class="text-xs text-on-surface-variant">
+          1 : parents, frères et sœurs, conjoints et enfants ; chaque cran ajoute les mêmes proches de chacun d'eux.
+        </p>
+      </div>
+
+      <div class="flex flex-col gap-3" data-role="panel-relatives"></div>
+      <p class="text-sm text-on-surface-variant" data-role="panel-more" hidden>
+        D'autres proches sont hors du graphe : centrez le réseau ici pour les voir.
+      </p>
+    </aside>
+    </div>
+
     <p class="text-sm text-on-surface-variant" data-role="help" hidden>
-      Cliquez sur une personne (ou Entrée au clavier) pour centrer le graphe sur elle ;
-      « Ouvrir la fiche » mène à la fiche de la personne centrale. Survolez une personne
+      Cliquez sur une personne (ou Entrée au clavier) pour afficher son résumé et mettre en
+      évidence ses proches ; double-cliquez (ou « Centrer le réseau ici ») pour centrer le
+      réseau sur elle. Échap ou un clic sur le fond ferme le résumé. Survolez une personne
       pour voir ses dates. Molette ou pincement pour zoomer, glisser le fond pour se
       déplacer, glisser une personne pour la déplacer.
     </p>

@@ -20,6 +20,13 @@ const UNION_LABELS = {
   cohabitation: "Union libre",
 };
 
+const SEX_LABELS = {
+  M: "Homme",
+  F: "Femme",
+  X: "Autre",
+  U: "Sexe inconnu",
+};
+
 const FILIATION_LABELS = {
   biological: "biologique",
   adopted: "adoptive",
@@ -65,4 +72,9 @@ export function unionLines(union) {
 /** Nature d'une filiation, en minuscules : « adoptive », « d'accueil »… */
 export function filiationLabel(kind) {
   return FILIATION_LABELS[kind] ?? FILIATION_LABELS.unknown;
+}
+
+/** Sexe, en toutes lettres : « Homme », « Femme », « Autre », « Sexe inconnu ». */
+export function sexLabel(sex) {
+  return SEX_LABELS[sex] ?? SEX_LABELS.U;
 }

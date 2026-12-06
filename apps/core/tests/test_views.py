@@ -213,6 +213,10 @@ def test_network_page_centered_on_a_person(client, django_assert_num_queries):
     assert f'href="/personnes/{paul.pk}/"' in html
     assert '<script type="module" src="/static/js/reseau/main.js"></script>' in html
     assert "<noscript>" in html
+    # Le panneau de la personne sélectionnée, rempli par le module : caché au départ, et
+    # son lien vers une fiche ne mène nulle part de mort (l'accueil, en attendant).
+    assert re.search(r'<aside id="reseau-panneau"[^>]*data-role="panel" hidden', html)
+    assert 'data-role="scope"' in html
     assert mount_attributes(html) == {
         "api": "/api/v1/reseau",
         "search": "/api/v1/personnes",
