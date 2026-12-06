@@ -10,7 +10,7 @@
  * Construit le graphe d'un réseau. `previous` (facultatif) : les positions du graphe
  * précédent, par identifiant de nœud, pour que les personnes déjà affichées partent de
  * leur place lors d'un recentrage ; elles sont décalées pour que la nouvelle personne
- * centrale parte du centre (0, 0), où la disposition (layout.js) la place.
+ * centrale arrive au centre (0, 0), où elle est fixée.
  *
  * Renvoie { nodes, links } au format de d3-force : chaque nœud a un `id` unique
  * (« p12 » pour la personne 12, « u3 » pour l'union 3), chaque arête un `source` et un
@@ -69,6 +69,13 @@ export function buildGraph(network, previous = new Map()) {
         kind: filiation.kind,
       });
     }
+  }
+
+  // La personne centrale est fixée au centre : le reste s'organise autour d'elle.
+  const root = nodes.find((node) => node.root);
+  if (root) {
+    root.fx = 0;
+    root.fy = 0;
   }
 
   return { nodes, links };

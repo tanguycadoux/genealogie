@@ -18,7 +18,6 @@
 import { ApiError, getJSON, urlFor } from "../shared/api.js";
 import { lifeDates } from "../shared/people.js";
 import { buildGraph, familyIndex, neighborhood, relatives } from "./graph.js";
-import { layout } from "./layout.js";
 import { createPanel } from "./panel.js";
 import { createView } from "./view.js";
 
@@ -211,7 +210,7 @@ function start(mount) {
       family = familyIndex(network);
       if (current.person !== null) lastPerson = current.person;
       showHeader();
-      view.render(layout(buildGraph(network, view.positions())));
+      view.render(buildGraph(network, view.positions()));
       // Une sélection hors du nouveau réseau est oubliée.
       if (state.selection !== null && !family.persons.has(state.selection)) {
         state = { ...state, selection: null };

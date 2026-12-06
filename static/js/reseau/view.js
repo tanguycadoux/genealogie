@@ -1,5 +1,6 @@
-// Dessin du graphe en réseau avec D3 : nœuds à leur place calculée (layout.js), forces
-// douces qui les y ramènent, zoom, déplacement, info-bulle, sélection et mise en évidence.
+// Dessin du graphe en réseau avec D3 : graphe de forces libre (les axes n'ont pas de
+// sens : on réorganise les personnes en les glissant), zoom, déplacement, info-bulle,
+// sélection et mise en évidence du réseau proche.
 //
 // Les couleurs viennent du thème (bloc @theme de static/src/app.css) par les classes
 // Tailwind qui en découlent (fill-male-container, stroke-outline…) : aucune couleur en
@@ -76,7 +77,7 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
   // panneau entre les deux clics d'un double-clic, par exemple).
   let touched = false;
   new ResizeObserver(() => {
-    if (!touched) fit(["tx", "ty"], false);
+    if (!touched) fit(false);
   }).observe(container);
 
   // Zoom (molette, pincement) et déplacement (glisser le fond). Pas de zoom au
@@ -138,8 +139,9 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
     showTooltip(linesOf(node), own.right - box.left, own.bottom - box.top);
   }
 
-  // Glisser un nœud : il suit le pointeur, puis reste où on le pose (sa cible devient
-  // ce point). Avec moins d'animations, seul ce nœud bouge.
+  // Glisser un nœud : il suit le pointeur et la simulation se réchauffe (ses voisins
+  // suivent) ; relâché, il est libéré, sauf la personne centrale, qui reste où on la
+  // pose. Avec moins d'animations, seul ce nœud bouge.
   function dragBehavior() {
     return d3
       .drag()
@@ -161,10 +163,10 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
       })
       .on("end", (event, node) => {
         if (!event.active) simulation.alphaTarget(0);
-        node.tx = node.fx;
-        node.ty = node.fy;
-        node.fx = null;
-        node.fy = null;
+        if (!node.root) {
+          node.fx = null;
+          node.fy = null;
+        }
       });
   }
 
@@ -303,16 +305,13 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
       );
   }
 
-  /**
-   * Ajuste le zoom pour que tout le graphe soit visible, d'après les positions actuelles
-   * (x, y) ou les cibles (tx, ty) ; `animate` : en douceur, sauf avec moins d'animations.
-   */
-  function fit(keys = ["x", "y"], animate = true) {
+  /** Ajuste le zoom pour que tout le graphe soit visible ; `animate` : en douceur, sauf
+   * avec moins d'animations. */
+  function fit(animate = true) {
     if (!nodes.length) return;
-    const [kx, ky] = keys;
     const { width, height } = container.getBoundingClientRect();
-    const xs = nodes.map((node) => node[kx]);
-    const ys = nodes.map((node) => node[ky]);
+    const xs = nodes.map((node) => node.x);
+    const ys = nodes.map((node) => node.y);
     const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     // Marge pour les symboles et les noms.
     const margin = 50;
@@ -329,10 +328,7 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
     target.call(zoom.transform, transform);
   }
 
-  /**
-   * Dessine un graphe ({ nodes, links } de buildGraph, positions cibles tx, ty calculées
-   * par layout), puis ajuste le zoom sur ces cibles.
-   */
+  /** Dessine un graphe ({ nodes, links } de buildGraph), puis ajuste le zoom. */
   function render(graph) {
     hideTooltip();
     simulation?.stop();
@@ -342,44 +338,48 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
     highlighted = null;
     const reduced = prefersReducedMotion();
 
-    // Un nœud nouveau part directement de sa place ; un nœud déjà affiché part de son
-    // ancienne place et y glisse (sauf avec moins d'animations).
-    for (const node of nodes) {
-      if (reduced || node.x === undefined) {
-        node.x = node.tx;
-        node.y = node.ty;
-      }
-    }
-
-    // Forces douces, toutes au repos quand chaque nœud est à sa cible : la disposition
-    // (et son absence de croisements) n'est pas défaite, mais le graphe reste souple.
     simulation = d3
       .forceSimulation(nodes)
-      .force("x", d3.forceX((node) => node.tx).strength(0.3))
-      .force("y", d3.forceY((node) => node.ty).strength(0.5))
       .force(
         "link",
         d3
           .forceLink(graph.links)
           .id((node) => node.id)
-          .distance((link) => Math.hypot(link.source.tx - link.target.tx, link.source.ty - link.target.ty))
-          .strength(0.05),
+          .distance((link) => (link.type === "partner" ? 30 : 60))
+          .strength(0.8),
       )
-      .force("collide", d3.forceCollide((node) => (node.type === "union" ? 4 : 16)))
+      .force(
+        "charge",
+        d3
+          .forceManyBody()
+          .strength((node) => (node.type === "union" ? -40 : -300))
+          .distanceMax(500),
+      )
+      .force("collide", d3.forceCollide((node) => (node.type === "union" ? 6 : 30)))
+      // Une légère attraction vers le centre garde ensemble les groupes sans lien entre
+      // eux (réseau entier, personne isolée).
+      .force("x", d3.forceX(0).strength(0.04))
+      .force("y", d3.forceY(0).strength(0.04))
       .stop();
+
+    // Positions calculées d'avance, sans dessin : on peut ajuster le zoom tout de suite,
+    // la suite de l'animation ne fait plus qu'affiner. Avec moins d'animations, la
+    // simulation va jusqu'au bout et le graphe reste immobile. Un grand réseau est moins
+    // calculé d'avance, pour ne pas bloquer la page.
+    const ticks = reduced || nodes.length <= 500 ? 300 : nodes.length <= 2000 ? 120 : 40;
+    simulation.tick(ticks);
 
     drawLinks(graph.links);
     drawNodes(nodes.filter((node) => node.type === "person").length <= LABEL_LIMIT);
-    // Les liens désignent maintenant leurs nœuds (forceLink a remplacé les identifiants).
     draw();
     svg.attr(
       "aria-label",
       `Graphe en réseau : ${nodes.filter((node) => node.type === "person").length} personne(s)`,
     );
-    fit(["tx", "ty"]);
+    fit();
 
     simulation.on("tick", draw);
-    if (!reduced) simulation.alpha(0.6).restart();
+    if (!reduced) simulation.restart();
   }
 
   /** Marque la personne sélectionnée (identifiant de personne, ou null). */
