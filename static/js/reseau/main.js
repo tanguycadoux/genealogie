@@ -1,7 +1,7 @@
 // Graphe en réseau des personnes (#42) : point d'entrée du module.
 //
-// Le module ne lit que l'API (GET /api/v1/reseau, et /api/v1/personnes pour la
-// recherche). La page lui fournit un point de montage, l'élément [data-reseau], dont les
+// Le module ne parle qu'à l'API (GET /api/v1/reseau, /api/v1/personnes pour la
+// recherche, PUT et DELETE /api/v1/reseau/positions pour la disposition). La page lui fournit un point de montage, l'élément [data-reseau], dont les
 // attributs data-* donnent les URL et la personne de départ (voir
 // apps/core/templates/core/network.html et docs/architecture.md). Les éléments
 // [data-role] qu'il contient (titre, commandes, zone du graphe, panneau…) sont
@@ -14,11 +14,17 @@
 // ferment le panneau. L'adresse de la page suit (history) : la personne centrale et les
 // degrés (une entrée d'historique par recentrage), la sélection (?selection=, sans
 // nouvelle entrée).
+//
+// Disposition (#53) : un seul plan pour tous les réseaux, enregistré en base. Une
+// personne glissée reste où on la pose (épinglée) ; « Libérer la position » (panneau) la
+// rend aux forces ; « Réinitialiser la disposition » efface tout. Les positions calculées
+// sont aussi enregistrées quand le graphe est au repos, pour le retrouver identique.
 
 import { ApiError, getJSON, urlFor } from "../shared/api.js";
 import { lifeDates } from "../shared/people.js";
 import { buildGraph, familyIndex, neighborhood, relatives } from "./graph.js";
 import { createPanel } from "./panel.js";
+import { createSaver } from "./positions.js";
 import { createView } from "./view.js";
 
 /** Nombre de résultats montrés par la recherche. */
@@ -41,6 +47,9 @@ function start(mount) {
     personUrl: mount.dataset.personUrl,
     pageUrl: mount.dataset.pageUrl,
     wholeUrl: mount.dataset.wholeUrl,
+    positions: mount.dataset.positions,
+    positionUrl: mount.dataset.positionUrl,
+    csrf: mount.dataset.csrf,
   };
   const role = (name) => mount.querySelector(`[data-role="${name}"]`);
   const ui = {
@@ -57,6 +66,8 @@ function start(mount) {
     degreesValue: role("degrees-value"),
     whole: role("whole")?.querySelector("button"),
     fit: role("fit")?.querySelector("button"),
+    reset: role("reset")?.querySelector("button"),
+    saveStatus: role("save-status"),
     searchForm: role("search-form"),
     searchInput: role("search-input"),
     searchResults: role("search-results"),
@@ -93,20 +104,44 @@ function start(mount) {
     navigate({ person: person.id, degrees: state.degrees, selection: state.selection });
   };
 
+  // Enregistrement de la disposition : sans URL (page d'un autre gabarit), rien.
+  const saver = config.positions && config.positionUrl
+    ? createSaver(config, {
+        isBusy: () => view.isDragging(),
+        onError: (message) => setSaveStatus(message),
+        onSaved: () => setSaveStatus(""),
+      })
+    : null;
+
   const view = createView(ui.graph, {
     tooltip: ui.tooltip,
     panelId: ui.panel?.id,
     onSelect: (person) => select(person.id, { focus: true }),
     onCenter: center,
     onBackground: () => select(null),
+    onPin: (node) => {
+      saver?.pin(node);
+      // Le bouton « Libérer la position » apparaît si elle est sélectionnée.
+      if (node.person.id === state.selection) showSelection(false);
+    },
+    onSettle: (nodes) => saver?.settle(nodes),
   });
 
   const panel = createPanel(role, config, {
     onSelect: (person) => select(person.id, { focus: true }),
     onCenter: center,
     onScope: () => showSelection(false),
+    onRelease: (person) => {
+      view.release(person.id);
+      showSelection(false);
+      saver?.release(person.id).catch(() => {});
+    },
     onClose: () => select(null, { focus: true }),
   });
+
+  function setSaveStatus(text) {
+    if (ui.saveStatus) ui.saveStatus.textContent = text;
+  }
 
   function pageUrl({ person, degrees, selection }) {
     const url = person === null ? config.wholeUrl : urlFor(config.pageUrl, person);
@@ -150,6 +185,7 @@ function start(mount) {
     panel?.show(person, relatives(family, person.id), {
       expandable: person.expandable,
       central: person.id === network.root,
+      pinned: Boolean(saver) && view.isPinned(person.id),
       focus,
     });
   }
@@ -193,8 +229,11 @@ function start(mount) {
     return `${people} à ${degrees} au plus.`;
   }
 
-  /** Charge et dessine le réseau de l'état courant ; annule un chargement en cours. */
-  async function load() {
+  /**
+   * Charge et dessine le réseau de l'état courant ; annule un chargement en cours.
+   * `fresh` : ne pas repartir des positions affichées (après une réinitialisation).
+   */
+  async function load({ fresh = false } = {}) {
     request?.abort();
     request = new AbortController();
     const { signal } = request;
@@ -210,7 +249,7 @@ function start(mount) {
       family = familyIndex(network);
       if (current.person !== null) lastPerson = current.person;
       showHeader();
-      view.render(buildGraph(network, view.positions()));
+      view.render(buildGraph(network, fresh ? new Map() : view.positions()));
       // Une sélection hors du nouveau réseau est oubliée.
       if (state.selection !== null && !family.persons.has(state.selection)) {
         state = { ...state, selection: null };
@@ -258,6 +297,29 @@ function start(mount) {
   });
 
   ui.fit?.addEventListener("click", () => view.fit());
+
+  if (saver) {
+    ui.reset?.addEventListener("click", async () => {
+      const ok = window.confirm(
+        "Réinitialiser la disposition ? Toutes les positions enregistrées, y compris celles " +
+          "placées à la main, seront effacées pour tous les réseaux.",
+      );
+      if (!ok) return;
+      try {
+        await saver.reset();
+        load({ fresh: true });
+      } catch {
+        // Message déjà affiché (onError) ; le graphe reste tel quel.
+      }
+    });
+    // La page se ferme ou passe en arrière-plan : ce qui attend part tout de suite.
+    window.addEventListener("pagehide", () => saver.flush({ keepalive: true }));
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") saver.flush({ keepalive: true });
+    });
+  } else {
+    role("reset")?.setAttribute("hidden", "");
+  }
 
   setUpSearch(config, ui, (person) =>
     navigate({ person: person.id, degrees: state.degrees, selection: null }),

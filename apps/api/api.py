@@ -16,6 +16,11 @@ personnes connectées (famille), il suffira de les changer, par exemple :
     DOCS_ACCESS = staff_member_required
 
 Tous les points d'accès, présents et à venir, en héritent, documentation comprise.
+
+Les écritures (positions du graphe en réseau) passent en plus par :data:`WRITE_AUTH` :
+la protection CSRF de Django (jeton du cookie ``csrftoken`` renvoyé dans l'en-tête
+``X-CSRFToken``), puis :data:`AUTH`. Ouverte ou non, l'API ne se laisse donc pas modifier
+par une autre page ouverte dans le navigateur.
 """
 
 from typing import Literal
@@ -24,14 +29,39 @@ from django.http import HttpRequest
 from ninja import NinjaAPI, Query
 from ninja.errors import HttpError, ValidationError
 from ninja.renderers import JSONRenderer
+from ninja.utils import check_csrf
 
 from apps.api import schemas, serializers
 from apps.genealogy import services
 from apps.genealogy.models import Person
+from apps.layouts import services as layouts
 
 # Accès (voir la docstring du module) : None = ouvert à tous.
 AUTH = None
 DOCS_ACCESS = None
+
+
+class CsrfProtected:
+    """Accès des écritures : jeton CSRF exigé (403 en JSON sinon), puis ``auth``.
+
+    django-ninja ne vérifie le jeton qu'avec une authentification par cookie ; l'API
+    étant ouverte, on le vérifie ici, comme le ferait un formulaire Django.
+    """
+
+    def __init__(self, auth=None):
+        self.auth = auth
+
+    def __call__(self, request: HttpRequest):
+        if check_csrf(request) is not None:
+            raise HttpError(
+                403,
+                "Jeton CSRF absent ou invalide : rechargez la page, puis réessayez.",
+            )
+        return self.auth(request) if self.auth is not None else True
+
+
+#: Accès des écritures : CSRF, puis le même accès que le reste de l'API.
+WRITE_AUTH = CsrfProtected(AUTH)
 
 #: Générations par défaut et au plus, de chaque côté de l'arbre.
 DEFAULT_ANCESTORS = 3
@@ -81,6 +111,7 @@ api = NinjaAPI(
 # Erreurs : toujours du JSON, en français.
 
 ERRORS = {404: schemas.Error, 422: schemas.ValidationErrors}
+WRITE_ERRORS = {403: schemas.Error, 422: schemas.ValidationErrors}
 
 _MESSAGES = {
     "missing": "est obligatoire.",
@@ -93,6 +124,16 @@ _MESSAGES = {
     "bool_parsing": "doit valoir true ou false.",
     "literal_error": "doit valoir {expected}.",
     "requires_person": "n'est possible qu'avec « personne ».",
+    "float_parsing": "doit être un nombre.",
+    "finite_number": "doit être un nombre fini.",
+    "bool_type": "doit valoir true ou false.",
+    "int_type": "doit être un nombre entier.",
+    "float_type": "doit être un nombre.",
+    "list_type": "doit être une liste.",
+    "model_attributes_type": "doit être un objet.",
+    "dict_type": "doit être un objet.",
+    "too_long": "doit contenir au plus {max_length} élément(s).",
+    "json_invalid": "n'est pas du JSON valide.",
 }
 
 
@@ -104,9 +145,22 @@ def _expected(ctx: dict) -> dict:
     return ctx
 
 
+def _location(loc: tuple) -> str:
+    """Nom du paramètre en erreur : « degres » dans la requête ; dans le corps, le chemin
+    du champ, « positions[3].x »."""
+    if not loc:
+        return ""
+    if loc[0] != "body":
+        return str(loc[-1])
+    name = ""
+    # Sans le nom du paramètre de la fonction (loc[1]).
+    for part in loc[2:]:
+        name += f"[{part}]" if isinstance(part, int) else f".{part}" if name else str(part)
+    return name or "corps"
+
+
 def _parameter_error(error: dict) -> dict:
-    loc = error.get("loc") or ()
-    name = str(loc[-1]) if loc else ""
+    name = _location(tuple(error.get("loc") or ()))
     template = _MESSAGES.get(error.get("type", ""))
     message = (
         template.format(**_expected(error.get("ctx", {}))) if template else error.get("msg", "")
@@ -184,13 +238,66 @@ def network(
     if personne is None:
         if degres is not None:
             raise ValidationError([{"loc": ("query", "degres"), "type": "requires_person"}])
-        return serializers.network(services.network(limit=limite), None, limite)
+        value = services.network(limit=limite)
+        return serializers.network(value, None, limite, layouts.network_positions(value.people))
 
     person = _get_person(personne)
     if degres is None:
         degres = DEFAULT_NETWORK_DEGREES
     value = services.network(person, degres, limit=limite)
-    return serializers.network(value, degres, limite)
+    return serializers.network(value, degres, limite, layouts.network_positions(value.people))
+
+
+@api.put(
+    "/reseau/positions",
+    response={200: schemas.PositionsSaved, **WRITE_ERRORS},
+    auth=WRITE_AUTH,
+    summary="Graphe en réseau : enregistrer des positions",
+    tags=["reseau"],
+)
+def save_network_positions(request: HttpRequest, payload: schemas.PositionsUpdate):
+    """Enregistre la place de personnes dans le graphe en réseau (un seul plan pour tout
+    le réseau), créée ou remplacée.
+
+    Une position calculée (``pinned=false``) n'écrase pas une position épinglée
+    (``kept``) : pour libérer une personne, ``DELETE /reseau/positions/{person_id}``. Les
+    identifiants inconnus sont ignorés (``unknown``).
+
+    Jeton CSRF exigé (en-tête ``X-CSRFToken``). Trois requêtes SQL au plus, quel que soit
+    le nombre de positions.
+    """
+    placements = [
+        layouts.Placement(person_id=p.person, x=p.x, y=p.y, pinned=p.pinned)
+        for p in payload.positions
+    ]
+    return serializers.positions_saved(layouts.save_network_positions(placements))
+
+
+@api.delete(
+    "/reseau/positions/{person_id}",
+    response={200: schemas.PositionsDeleted, 404: schemas.Error, **WRITE_ERRORS},
+    auth=WRITE_AUTH,
+    summary="Graphe en réseau : libérer une personne",
+    tags=["reseau"],
+)
+def release_network_position(request: HttpRequest, person_id: int):
+    """Oublie la place d'une personne : les forces la placeront parmi ses proches.
+    ``deleted`` vaut 0 si elle n'en avait pas. Jeton CSRF exigé."""
+    _get_person(person_id, Person.objects.only("pk"))
+    return {"deleted": int(layouts.release_network_position(person_id))}
+
+
+@api.delete(
+    "/reseau/positions",
+    response={200: schemas.PositionsDeleted, **WRITE_ERRORS},
+    auth=WRITE_AUTH,
+    summary="Graphe en réseau : réinitialiser la disposition",
+    tags=["reseau"],
+)
+def reset_network_positions(request: HttpRequest):
+    """Oublie toutes les positions enregistrées : le graphe repart des forces seules.
+    Jeton CSRF exigé."""
+    return {"deleted": layouts.reset_network_positions()}
 
 
 @api.get(

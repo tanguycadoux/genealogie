@@ -21,6 +21,11 @@
     data-person-url     gabarit de l'URL d'une fiche (/personnes/{id}/)
     data-page-url       gabarit de l'URL de cette page centrée sur une personne (/reseau/{id}/)
     data-whole-url      URL du réseau entier (/reseau/)
+    data-positions      URL des positions enregistrées (/api/v1/reseau/positions) : PUT
+                        pour en enregistrer, DELETE pour toutes les effacer
+    data-position-url   gabarit de l'URL de la position d'une personne, DELETE pour la
+                        libérer (/api/v1/reseau/positions/{id})
+    data-csrf           jeton CSRF des écritures, renvoyé dans l'en-tête X-CSRFToken
   Les éléments marqués data-role (titre, commandes, graphe…) sont facultatifs : le module
   les remplit ou les branche s'ils sont présents. Ceux qui n'ont de sens qu'avec
   JavaScript sont cachés (hidden) ; le module les montre.
@@ -35,7 +40,10 @@
            data-max-degrees="{{ mount.max_degrees }}"
            data-person-url="{{ mount.person_url }}"
            data-page-url="{{ mount.page_url }}"
-           data-whole-url="{{ mount.whole_url }}">
+           data-whole-url="{{ mount.whole_url }}"
+           data-positions="{{ mount.positions }}"
+           data-position-url="{{ mount.position_url }}"
+           data-csrf="{{ csrf_token }}">
     <header class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <div class="flex flex-col gap-0.5">
         <h1 class="text-2xl font-normal" data-role="title">{% if subject %}Réseau · {{ subject }}{% else %}Réseau entier{% endif %}</h1>
@@ -84,10 +92,15 @@
         </div>
         <span data-role="whole">{% include "components/button.html" with label="Réseau entier" icon="hub" variant="outlined" class="aria-pressed:bg-secondary-container aria-pressed:text-on-secondary-container" only %}</span>
         <span data-role="fit">{% include "components/button.html" with label="Tout voir" icon="fit_screen" variant="text" only %}</span>
+        <span data-role="reset">{% include "components/button.html" with label="Réinitialiser la disposition" icon="restart_alt" variant="text" only %}</span>
       </div>
     </div>
 
-    <p class="text-sm text-on-surface-variant" data-role="status" role="status" aria-live="polite"></p>
+    <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <p class="text-sm text-on-surface-variant" data-role="status" role="status" aria-live="polite"></p>
+      {# Échec d'enregistrement de la disposition : un message discret, le graphe reste utilisable. #}
+      <p class="text-sm text-error" data-role="save-status" role="status" aria-live="polite"></p>
+    </div>
 
     {# Le graphe, et à sa droite (grand écran) ou en bas par-dessus (petit écran) le panneau de la personne sélectionnée. #}
     <div class="flex flex-1 flex-col gap-3 lg:flex-row">
@@ -133,6 +146,8 @@
         <span data-role="panel-center">{% include "components/button.html" with label="Centrer le réseau ici" icon="center_focus_strong" only %}</span>
         {% url "core:home" as placeholder_url %}
         <span data-role="panel-link">{% include "components/button.html" with label="Ouvrir la fiche" icon="person" href=placeholder_url variant="tonal" only %}</span>
+        {# Pour une personne placée à la main (épinglée) seulement. #}
+        <span data-role="panel-release" hidden>{% include "components/button.html" with label="Libérer la position" icon="keep_off" variant="outlined" only %}</span>
       </div>
 
       <div class="flex flex-col gap-1">
@@ -159,7 +174,9 @@
       évidence ses proches ; double-cliquez (ou « Centrer le réseau ici ») pour centrer le
       réseau sur elle. Échap ou un clic sur le fond ferme le résumé. Survolez une personne
       pour voir ses dates. Molette ou pincement pour zoomer, glisser le fond pour se
-      déplacer, glisser une personne pour réorganiser le graphe.
+      déplacer. Glissez une personne pour réorganiser le graphe : elle reste où vous la
+      posez (« Libérer la position » la rend aux forces). La disposition est enregistrée et
+      partagée par tous les réseaux.
     </p>
   </section>
 {% endblock %}

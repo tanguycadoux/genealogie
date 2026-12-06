@@ -132,11 +132,12 @@ def test_queries_constant_or_bounded_by_degree(client, django_assert_max_num_que
     root = build_family(width, 4)
     depth = 3
 
-    # Personnes, unions, filiations, événements principaux (2).
-    with django_assert_max_num_queries(5):
+    # Personnes, unions, filiations, événements principaux (2), positions.
+    with django_assert_max_num_queries(6):
         everything = get_network(client)
-    # La personne (1), trois par degré, trois pour les liens du dernier, événements (2).
-    with django_assert_max_num_queries(1 + 3 * depth + 3 + 2):
+    # La personne (1), trois par degré, trois pour les liens du dernier, événements (2),
+    # positions (1).
+    with django_assert_max_num_queries(1 + 3 * depth + 3 + 2 + 1):
         around = get_network(client, personne=root.pk, degres=depth)
 
     assert len(everything["persons"]) == Person.objects.count()

@@ -44,7 +44,7 @@ name = "Couches : domaine en bas, applications utilisatrices indépendantes entr
 type = "layers"
 layers = [
     "apps.core | apps.api | apps.gedcom | apps.geocoding",
-    "(apps.documents)",
+    "(apps.documents) | apps.layouts",
     "apps.genealogy",
 ]
 
@@ -107,10 +107,19 @@ layers = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "Le contrat JSON de l'API ne dépend pas du domaine"
+name = "Le contrat JSON de l'API ne dépend pas du domaine (ni des dispositions)"
 type = "forbidden"
 source_modules = ["apps.api.schemas"]
-forbidden_modules = ["apps.genealogy"]
+forbidden_modules = ["apps.genealogy", "apps.layouts"]
+
+[[tool.importlinter.contracts]]
+name = "Niveaux internes des dispositions : services, puis modèles"
+type = "layers"
+containers = ["apps.layouts"]
+layers = [
+    "services",
+    "models",
+]
 
 [[tool.importlinter.contracts]]
 name = "Niveaux internes de l'API : points d'accès, puis conversion, puis schémas du contrat"
