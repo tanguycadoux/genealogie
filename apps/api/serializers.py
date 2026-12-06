@@ -7,7 +7,7 @@ préchargés). Les fonctions sont pures, ce qui permet de les tester sans vue.
 from apps.api import schemas
 from apps.genealogy.dates import GenealogicalDate
 from apps.genealogy.models import Event, Filiation, Person, Place, Union
-from apps.genealogy.services import CenteredTree, EventMap, Timeline
+from apps.genealogy.services import CenteredTree, EventMap, Network, Timeline
 
 
 def date(value: GenealogicalDate | None) -> schemas.Date | None:
@@ -217,4 +217,26 @@ def event_map(value: EventMap, applied: schemas.MapFilter | None, limit: int) ->
             limit=limit,
             truncated=value.truncated,
         ),
+    )
+
+
+def network(value: Network, degrees: int | None, limit: int) -> schemas.Network:
+    """Le graphe en réseau ; ``degrees`` : ``None`` pour toute la base."""
+    return schemas.Network(
+        root=value.root.pk if value.root else None,
+        degrees=degrees,
+        limit=limit,
+        truncated=value.truncated,
+        persons=[
+            schemas.NetworkPerson(
+                **person_fields(p),
+                degree=value.degrees.get(pk),
+                expandable=pk in value.expandable,
+            )
+            for pk, p in sorted(value.people.items())
+        ],
+        unions=[union(u) for _, u in sorted(value.unions.items())],
+        filiations=[
+            filiation(f) for f in sorted(value.filiations, key=lambda f: (f.union_id, f.child_id))
+        ],
     )

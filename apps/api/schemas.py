@@ -403,6 +403,59 @@ class Map(Schema):
     summary: MapSummary = Field(description="Décompte des événements.")
 
 
+# Graphe en réseau
+
+
+class NetworkPerson(PersonSummary):
+    """Une personne du graphe en réseau : son résumé et sa distance à la personne centrale."""
+
+    degree: int | None = Field(
+        description="Distance à la personne centrale, en degrés : nombre de sauts familiaux "
+        "(vers un parent, un enfant ou un conjoint) par le plus court chemin. 0 pour elle, "
+        "1 pour ses parents, enfants et conjoints, 2 pour ses grands-parents, frères et "
+        "sœurs, beaux-parents… null pour toute la base (sans personne centrale)."
+    )
+    expandable: bool = Field(
+        description="Vrai si la personne a un parent, un enfant ou un conjoint hors du "
+        "réseau (au-delà des degrés demandés, ou écarté par la limite) : la recentrer sur "
+        "elle, ou augmenter les degrés, en montrerait davantage."
+    )
+
+
+class Network(Schema):
+    """Graphe en réseau : le voisinage d'une personne sur quelques degrés, ou toute la base.
+
+    Même graphe normalisé que l'arbre : les unions relient leurs partenaires, les
+    filiations relient un enfant à l'union dont il est issu. Un lien n'est donné que si
+    ses deux bouts sont dans le réseau.
+    """
+
+    root: int | None = Field(
+        description="Identifiant de la personne centrale ; null pour toute la base."
+    )
+    degrees: int | None = Field(
+        description="Nombre de degrés demandé autour de la personne centrale ; null pour "
+        "toute la base."
+    )
+    limit: int = Field(description="Nombre de personnes au plus.")
+    truncated: bool = Field(
+        description="Vrai si la limite est atteinte : les personnes les plus éloignées "
+        "(pour toute la base : les dernières saisies, par id) manquent."
+    )
+    persons: list[NetworkPerson] = Field(
+        description="Les personnes du réseau, chacune une seule fois, par id croissant."
+    )
+    unions: list[Union] = Field(
+        description="Les unions dont tous les partenaires connus sont dans le réseau (au "
+        "moins un enfant du réseau si aucun partenaire n'est connu), par id croissant, sans "
+        "enfant comprises."
+    )
+    filiations: list[Filiation] = Field(
+        description="Liens enfant → union dont l'enfant et l'union sont dans le réseau, "
+        "toutes natures confondues, triés par union puis enfant."
+    )
+
+
 class PersonSearch(Schema):
     """Résultat d'une recherche de personnes par le nom."""
 
