@@ -29,6 +29,18 @@
               <span class="sr-only sm:not-sr-only">Accueil</span>
             </a>
           </li>
+          {% url 'core:network' as network_url %}
+          {# Mis en avant sur toutes les pages du réseau (entier ou centré) ; « page courante » sur le réseau entier. #}
+          <li>
+            {% with view=request.resolver_match.url_name %}
+            <a href="{{ network_url }}"
+               class="inline-flex h-10 items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium {% if view == 'network' or view == 'network_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
+               {% if request.path == network_url %}aria-current="page"{% endif %}>
+              {% include "components/icon.html" with name="hub" class="text-lg/none" %}
+              <span class="sr-only sm:not-sr-only">Réseau</span>
+            </a>
+            {% endwith %}
+          </li>
           <li>
             <a href="{% url 'admin:index' %}"
                class="inline-flex h-10 items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium text-on-surface-variant hover:bg-surface-container-high">
@@ -41,7 +53,8 @@
     </div>
   </header>
 
-  <main class="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+  {# Bloc main_class : une page peut élargir la zone principale (le graphe en réseau occupe toute la largeur). #}
+  <main class="{% block main_class %}mx-auto w-full max-w-5xl flex-1 px-4 py-8{% endblock %}">
     {% block content %}{% endblock %}
   </main>
 </body>

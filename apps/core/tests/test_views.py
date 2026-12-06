@@ -1,5 +1,7 @@
 """Tests des pages : ce qu'elles ajoutent aux services (recherche, fiche, erreurs)."""
 
+import re
+
 import pytest
 from django.urls import reverse
 
@@ -150,13 +152,13 @@ def test_person_page_without_relatives(client):
     assert "Frères et sœurs" not in html
 
 
-def test_person_page_has_no_display_zone_while_no_display_exists(client):
-    """Aucun affichage n'existe encore : pas de zone « Affichages », donc pas de lien mort."""
+def test_person_page_links_to_the_network_centered_on_the_person(client):
     alone = Person.objects.create(given_names="Seul")
 
     html = client.get(reverse("core:person", args=[alone.pk])).content.decode()
 
-    assert "Affichages" not in html
+    assert "Affichages" in html
+    assert f'href="/reseau/{alone.pk}/"' in html
 
 
 def test_unknown_person_is_a_404(client):
@@ -184,3 +186,78 @@ def test_person_page_query_count_is_fixed(client, family, django_assert_num_quer
         response = client.get(reverse("core:person", args=[paul.pk]))
 
     assert response.status_code == 200
+
+
+# Graphe en réseau : la page ne fournit que le cadre et le point de montage du module JS.
+
+
+def mount_attributes(html: str) -> dict[str, str]:
+    """Attributs data-* du point de montage [data-reseau]."""
+    start = html.index("data-reseau")
+    tag = html[start : html.index(">", start)]
+    return dict(re.findall(r'data-([a-z-]+)="([^"]*)"', tag))
+
+
+def test_network_page_centered_on_a_person(client, django_assert_num_queries):
+    paul = Person.objects.create(given_names="Paul", surname="Kerivel")
+    Event.objects.create(person=paul, kind=Event.Kind.BIRTH, date="1850")
+
+    # La personne, puis ses événements principaux (avec leur lieu).
+    with django_assert_num_queries(2):
+        response = client.get(reverse("core:network_person", args=[paul.pk]))
+
+    html = response.content.decode()
+    assert response.status_code == 200
+    assert "<title>Réseau · Paul KERIVEL · Généalogie</title>" in html
+    assert 'data-role="dates">1850 –</p>' in html
+    assert f'href="/personnes/{paul.pk}/"' in html
+    assert '<script type="module" src="/static/js/reseau/main.js"></script>' in html
+    assert "<noscript>" in html
+    # Le panneau de la personne sélectionnée, rempli par le module : caché au départ, et
+    # son lien vers une fiche ne mène nulle part de mort (l'accueil, en attendant).
+    assert re.search(r'<aside id="reseau-panneau"[^>]*data-role="panel" hidden', html)
+    assert 'data-role="scope"' in html
+    assert mount_attributes(html) == {
+        "api": "/api/v1/reseau",
+        "search": "/api/v1/personnes",
+        "person": str(paul.pk),
+        "degrees": "",
+        "min-degrees": "1",
+        "max-degrees": "10",
+        "person-url": "/personnes/{id}/",
+        "page-url": "/reseau/{id}/",
+        "whole-url": "/reseau/",
+    }
+
+
+def test_whole_network_page(client, django_assert_num_queries):
+    with django_assert_num_queries(0):
+        response = client.get(reverse("core:network"))
+
+    html = response.content.decode()
+    assert response.status_code == 200
+    assert "<title>Réseau entier · Généalogie</title>" in html
+    assert mount_attributes(html)["person"] == ""
+    # Lien de navigation de l'en-tête vers le réseau entier : c'est la page courante.
+    assert html.count('aria-current="page"') == 1
+    assert re.search(r'<a href="/reseau/"[^>]*aria-current="page"', html)
+
+
+@pytest.mark.parametrize(
+    ("degres", "expected"),
+    [("3", "3"), ("1", "1"), ("10", "10"), ("0", ""), ("11", ""), ("abc", ""), ("", "")],
+)
+def test_network_page_passes_valid_degrees_to_the_module(client, degres, expected):
+    paul = Person.objects.create(given_names="Paul")
+
+    response = client.get(reverse("core:network_person", args=[paul.pk]), {"degres": degres})
+
+    assert response.status_code == 200
+    assert mount_attributes(response.content.decode())["degrees"] == expected
+
+
+def test_network_page_of_an_unknown_person_is_a_404(client):
+    response = client.get(reverse("core:network_person", args=[999]))
+
+    assert response.status_code == 404
+    assert "Page introuvable" in response.content.decode()

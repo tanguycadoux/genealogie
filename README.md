@@ -1,6 +1,6 @@
 # Généalogie
 
-Outil personnel pour représenter un arbre généalogique : arbre classique, frise verticale descendante et carte.
+Outil personnel pour représenter un arbre généalogique : graphe en réseau, arbre classique, frise verticale descendante et carte.
 
 ## Installation
 
@@ -37,6 +37,18 @@ python manage.py runserver
 L'application est sur <http://127.0.0.1:8000/>, l'administration sur <http://127.0.0.1:8000/admin/>.
 
 L'accueil cherche une personne par son nom ou ses prénoms, sans tenir compte des accents ni des majuscules (« eloise le goel » trouve Éloïse LE GOËL) ; chaque mot doit être trouvé. Chaque résultat mène à la **fiche** de la personne (`/personnes/<id>/`) : identité, événements dans l'ordre chronologique avec leurs dates et lieux, parents, unions avec leurs enfants, frères et sœurs, sources ; chaque personne citée mène à sa propre fiche, et le bouton « Modifier » ouvre sa saisie dans l'administration.
+
+### Graphe en réseau
+
+Le bouton « Réseau » de la fiche (ou le lien « Réseau » de l'en-tête, pour le réseau entier) montre la famille sous forme de graphe de forces, où la position n'a pas de sens particulier (l'arbre vertical viendra à part) : chaque personne est un nœud (carré pour un homme, rond pour une femme, losange pour un sexe inconnu), chaque couple un petit point relié aux deux partenaires et à leurs enfants (en pointillés : filiation adoptive, d'accueil ou de nature inconnue). La personne centrale est entourée d'un halo ; un anneau en pointillés signale une personne qui a d'autres proches hors du graphe.
+
+- `/reseau/<id>/` : le graphe centré sur une personne, à 2 degrés par défaut (un degré : un saut vers un parent, un enfant ou un conjoint) ; le curseur « Degrés » va de 1 à 10 (`?degres=N` dans l'adresse). `/reseau/` : le réseau entier.
+- **Cliquer sur une personne** (ou Entrée au clavier) ouvre son **panneau** (à droite, ou en bas sur un téléphone) : sexe, naissance et décès, parents, conjoints, enfants, frères et sœurs présents dans le graphe (chacun cliquable), et deux boutons, « Centrer le réseau ici » et « Ouvrir la fiche ». Son **réseau proche** est mis en évidence, le reste atténué ; le curseur « Proches mis en évidence » règle la portée : 1 pour ses parents, frères et sœurs, conjoints et enfants, chaque cran ajoutant les mêmes proches de chacun d'eux (jusqu'à 4). Échap, « Fermer » ou un clic sur le fond ferment le panneau.
+- **Double-cliquer** sur une personne (ou « Centrer le réseau ici ») recentre le graphe sur elle. La recherche « Centrer sur une personne » (accents ignorés) en choisit une autre. L'adresse suit (`?selection=` pour la personne sélectionnée) : les boutons précédent et suivant du navigateur fonctionnent, et le lien se partage.
+- Survoler une personne (ou lui donner le focus au clavier) montre son nom, ses dates et lieux de naissance et de décès. Molette ou pincement pour zoomer, glisser le fond pour se déplacer, glisser une personne pour réorganiser le graphe (ses proches suivent ; relâchée, elle reprend sa place parmi eux, sauf la personne centrale, qui reste où on la pose) ; « Tout voir » ajuste le zoom.
+- Avec le réglage système « réduire les animations », le graphe s'affiche directement à sa place, sans animation.
+
+Le graphe est dessiné en JavaScript (sans JavaScript, la page renvoie à la recherche et aux fiches) avec [D3.js](https://d3js.org/), servi localement (voir [D3.js](#d3js)).
 
 Les données s'importent d'un fichier GEDCOM (voir [Import d'un fichier GEDCOM](#import-dun-fichier-gedcom)) ou se saisissent dans l'administration, avec le compte créé par `createsuperuser` : personnes, unions (partenaires et enfants), événements, lieux, sources et citations. Les dates s'écrivent en français, y compris incertaines : « 12/03/1901 », « mars 1901 », « v. 1850 », « avant 1900 », « entre 1820 et 1825 »…
 
@@ -89,7 +101,7 @@ Les affichages (réseau, arbre, frise, carte) lisent les données par une API JS
 - `GET /api/v1/frise/{id}?descendants=3&conjoints=true` : pour la frise, un ancêtre et sa descendance (de 0 à 10 générations, 3 par défaut), chacun avec **tous** ses événements en ordre chronologique (dates complètes : bornes, précision, clé de tri ; les dates non interprétées sont gardées), les unions avec leurs événements, les filiations, et l'étendue des dates pour l'axe. Avec `conjoints=false`, les conjoints restent listés mais sans leurs événements.
 - `GET /api/v1/carte` : pour la carte, les lieux localisés et les événements qui s'y rattachent, avec leurs personnes et unions. Sans paramètre, toute la base ; avec `personne={id}`, sa lignée (les deux branches), filtrable par `branche=ascendants` ou `branche=descendants` et `generations=N` (3 par défaut, 10 au plus, 0 pour la personne seule) ; `branche` et `generations` ne s'emploient qu'avec `personne`. Un lieu sans coordonnées se rabat sur le lieu englobant le plus proche qui en a (marqué `approximate`) ; les événements sans lieu localisable sont seulement comptés. Au plus `limite` événements (5 000 par défaut, 10 000 au plus), les plus anciens d'abord.
 - `GET /api/v1/personnes/{id}` : le résumé d'une personne (nom, naissance, décès).
-- `GET /api/v1/personnes?q=jean dupont&limite=20` : recherche par le nom et les prénoms, sans tenir compte de la casse, chaque mot devant être trouvé (`limite` : 20 résultats par défaut, 100 au plus).
+- `GET /api/v1/personnes?q=jean dupont&limite=20` : recherche par le nom et les prénoms, sans tenir compte des accents ni de la casse (« eloise » trouve Éloïse), chaque mot devant être trouvé (`limite` : 20 résultats par défaut, 100 au plus).
 
 L'API est ouverte, comme le reste de l'outil, qui tourne en local. Le contrat (forme des réponses, version, façon de le faire évoluer) est décrit dans [docs/architecture.md](docs/architecture.md#le-contrat-json).
 
@@ -116,12 +128,25 @@ scripts/tailwind.sh watch   # recompilation automatique pendant le développemen
 - Gabarit de base : `templates/base.html` (blocs `title`, `head` et `content`).
 - Composants réutilisables dans `templates/components/` : `icon.html`, `button.html`, `card.html` ; leurs paramètres sont décrits en tête de chaque fichier. Exemple : `{% include "components/icon.html" with name="home" %}`.
 - Police et CSS des icônes : `static/fonts/` (licence Apache 2.0).
+- Tailwind lit aussi les modules des affichages (`static/js/**/*.js`), qui emploient des classes du thème.
+
+### D3.js
+
+Le graphe en réseau utilise [D3.js](https://d3js.org/) **7.9.0** (licence ISC), copié dans le dépôt (`static/vendor/d3/d3.min.js`, avec `LICENSE`) : aucun CDN, tout fonctionne hors ligne, et rien n'est à installer. C'est la seule bibliothèque JavaScript tierce ; les modules des affichages (`static/js/`) sont des modules ES natifs, sans Node ni outil de construction.
+
+Provenance : le fichier `dist/d3.min.js` de l'archive du paquet npm `d3`, téléchargée du registre npm, dont l'empreinte SHA-512 a été vérifiée contre celle que publie le registre (`dist.integrity`). Pour changer de version :
+
+```bash
+scripts/update-d3.sh 7.9.0   # numéro de la version voulue
+```
+
+Le script télécharge l'archive, vérifie son empreinte (et s'arrête si elle ne correspond pas), copie `d3.min.js` et la licence, et note la version (`VERSION`) et l'empreinte SHA-256 du fichier copié (`SHA256SUMS`, vérifiée par les tests). Mettre ensuite à jour la version citée ici, et vérifier le graphe à l'écran (D3 v7 ; une version majeure peut changer l'API).
 
 ## Organisation du code
 
 - `config/` : réglages et routes du projet.
 - `apps/` : les applications Django (`apps/genealogy` : le domaine et sa saisie par l'administration ; `apps/core` : pages générales ; `apps/gedcom` : import GEDCOM ; `apps/geocoding` : géocodage des lieux ; `apps/api` : l'API JSON des affichages).
-- `templates/`, `static/` : gabarits et fichiers statiques communs.
+- `templates/`, `static/` : gabarits et fichiers statiques communs ; `static/js/` : les modules JavaScript des affichages (`reseau/`) et leur code commun (`shared/`) ; `static/vendor/` : D3.js.
 
 Les couches, les règles de dépendances et leur vérification sont décrites dans [docs/architecture.md](docs/architecture.md).
 
@@ -130,7 +155,7 @@ Les couches, les règles de dépendances et leur vérification sont décrites da
 ```bash
 ruff format .        # formater le code
 ruff check .         # lint (ajouter --fix pour corriger ce qui peut l'être)
-pytest               # tests
+pytest               # tests (dont les règles d'import des modules JavaScript)
 lint-imports         # règles de dépendances entre applications
 python manage.py makemigrations --check --dry-run   # migrations à jour
 ```
