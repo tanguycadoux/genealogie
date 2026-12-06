@@ -1,25 +1,47 @@
 {% extends "base.html" %}
+{% load fiche %}
 
-{% block title %}Accueil · Généalogie{% endblock %}
+{% block title %}{% if query %}« {{ query }} » · Recherche · {% endif %}Généalogie{% endblock %}
 
 {% block content %}
-  {% url "admin:index" as admin_url %}
   <section class="flex flex-col gap-6">
     <h1 class="text-3xl font-normal">Bienvenue</h1>
     <p class="max-w-prose text-on-surface-variant">
-      Outil personnel pour représenter un arbre généalogique : arbre classique,
-      frise verticale descendante et carte. Les données se saisissent pour l'instant
-      depuis l'administration.
+      Outil personnel pour représenter un arbre généalogique. Cherchez une personne par
+      son nom ou ses prénoms pour ouvrir sa fiche. Accents et majuscules sont ignorés.
     </p>
 
-    <div class="grid gap-4 sm:grid-cols-2">
-      {% include "components/card.html" with title="Administration" text="Saisir et corriger les données de l’arbre." icon="admin_panel_settings" href=admin_url link_label="Ouvrir l'administration" %}
-      {% include "components/card.html" with title="Représentations" text="L'arbre, la frise et la carte arriveront dans les prochaines étapes." icon="map" %}
-    </div>
+    <form method="get" action="{% url 'core:home' %}" role="search" class="flex flex-col gap-2 sm:flex-row sm:items-end">
+      <div class="flex flex-1 flex-col gap-1">
+        <label for="q" class="text-sm font-medium text-on-surface-variant">Nom ou prénoms</label>
+        <input type="search" id="q" name="q" value="{{ query }}" maxlength="200"
+               placeholder="Par exemple : jean dupont" autocomplete="off"
+               class="h-10 w-full rounded-full border border-outline bg-surface px-4 text-on-surface placeholder:text-on-surface-variant focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+      </div>
+      {% include "components/button.html" with label="Rechercher" icon="search" type="submit" %}
+    </form>
 
-    <div class="flex flex-wrap gap-3">
-      {% include "components/button.html" with label="Administration" icon="admin_panel_settings" href=admin_url %}
-      {% include "components/button.html" with label="Documentation" icon="menu_book" href="https://github.com/tanguycadoux/genealogie#readme" variant="outlined" %}
-    </div>
+    {% if query %}
+      <section aria-labelledby="resultats" class="flex flex-col gap-3">
+        <h2 id="resultats" class="text-xl font-medium">Résultats</h2>
+        {% if results %}
+          <p class="text-sm text-on-surface-variant">
+            {% if more %}Les {{ search_limit }} premières personnes trouvées : précisez la recherche pour voir les autres.{% else %}{{ results|length }} personne{{ results|length|pluralize }} trouvée{{ results|length|pluralize }}.{% endif %}
+          </p>
+          <ul class="flex flex-col divide-y divide-outline-variant rounded-xl border border-outline-variant bg-surface-container-low">
+            {% for person in results %}
+              <li class="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                <span>{% include "core/includes/person_link.html" with person=person only %}</span>
+                {% with birth=person.birth|default:person.baptism %}
+                  {% if birth.place %}<span class="text-sm text-on-surface-variant">{{ birth.place.name }}</span>{% endif %}
+                {% endwith %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-on-surface-variant">Aucune personne ne correspond à « {{ query }} ».</p>
+        {% endif %}
+      </section>
+    {% endif %}
   </section>
 {% endblock %}

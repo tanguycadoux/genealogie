@@ -17,6 +17,7 @@
         Généalogie
       </a>
       {# Liens de navigation : mêmes dimensions que components/button.html (hauteur 2,5rem, icône 1,125rem, marges 0,6875rem). #}
+      {# Sur petit écran, l'icône seule : le texte reste lu par les lecteurs d'écran. #}
       <nav aria-label="Navigation principale">
         <ul class="flex items-center gap-1">
           {% url 'core:home' as home_url %}
@@ -25,14 +26,14 @@
                class="inline-flex h-10 items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium {% if request.path == home_url %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
                {% if request.path == home_url %}aria-current="page"{% endif %}>
               {% include "components/icon.html" with name="home" class="text-lg/none" %}
-              Accueil
+              <span class="sr-only sm:not-sr-only">Accueil</span>
             </a>
           </li>
           <li>
             <a href="{% url 'admin:index' %}"
                class="inline-flex h-10 items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium text-on-surface-variant hover:bg-surface-container-high">
               {% include "components/icon.html" with name="admin_panel_settings" class="text-lg/none" %}
-              Administration
+              <span class="sr-only sm:not-sr-only">Administration</span>
             </a>
           </li>
         </ul>

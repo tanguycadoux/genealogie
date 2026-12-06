@@ -1,0 +1,7 @@
+{% comment %}
+Lien vers la fiche d'une personne, suivi de ses années de vie.
+
+Paramètres :
+  person (obligatoire) la personne (événements principaux préchargés), ou None : « Inconnu ».
+  unknown (facultatif) texte pour une personne inconnue (par défaut « Inconnu »).
+{% endcomment %}{% load fiche %}{% if person %}<a href="{% url 'core:person' person.pk %}" class="font-medium text-primary underline-offset-2 hover:underline">{{ person }}</a>{% with years=person|lifespan %}{% if years %} <span class="text-sm text-on-surface-variant">({{ years }})</span>{% endif %}{% endwith %}{% else %}<span class="text-on-surface-variant">{{ unknown|default:"Inconnu" }}</span>{% endif %}

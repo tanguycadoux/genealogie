@@ -18,6 +18,7 @@ personne ou d'une union : la citation précise où, dans la source, se trouve
 l'information.
 """
 
+import unicodedata
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
@@ -56,7 +57,55 @@ def _main_event(subject, kind, allowed_kinds):
     return subject.events.filter(kind=kind).select_related("place").first()
 
 
+# Recherche par le nom
+
+# Lettres liées que la décomposition Unicode ne sépare pas.
+_LIGATURES = str.maketrans({"œ": "oe", "Œ": "oe", "æ": "ae", "Æ": "ae"})
+
+
+def normalize_search_text(text: str) -> str:
+    """Forme de recherche d'un texte : sans accents ni casse, espaces réduits.
+
+    « Éloïse  LE GOËL » → « eloise le goel », « Œuvray » → « oeuvray ». Sert à la fois
+    pour la colonne :attr:`Person.search_name` et pour les mots cherchés.
+    """
+    decomposed = unicodedata.normalize("NFKD", text.translate(_LIGATURES))
+    stripped = "".join(c for c in decomposed if not unicodedata.combining(c))
+    return " ".join(stripped.casefold().split())
+
+
 class PersonQuerySet(models.QuerySet):
+    def bulk_create(self, objs, *args, **kwargs):
+        """Comme ``QuerySet.bulk_create``, en tenant à jour :attr:`Person.search_name`
+        (``save()`` n'est pas appelé ; l'import GEDCOM passe par ici)."""
+        objs = list(objs)
+        for person in objs:
+            person.update_search_name()
+        return super().bulk_create(objs, *args, **kwargs)
+
+    def bulk_update(self, objs, fields, *args, **kwargs):
+        """Comme ``QuerySet.bulk_update`` ; si les noms changent, :attr:`Person.search_name`
+        suit."""
+        objs, fields = list(objs), list(fields)
+        if {"surname", "given_names"} & set(fields):
+            for person in objs:
+                person.update_search_name()
+            if "search_name" not in fields:
+                fields.append("search_name")
+        return super().bulk_update(objs, fields, *args, **kwargs)
+
+    def search(self, query: str):
+        """Personnes dont les prénoms et le nom contiennent chacun des mots de ``query``,
+        sans tenir compte des accents ni de la casse (« eloise » trouve Éloïse). Aucune
+        si ``query`` n'a aucun mot."""
+        words = normalize_search_text(query).split()
+        if not words:
+            return self.none()
+        people = self
+        for word in words:
+            people = people.filter(search_name__contains=word)
+        return people
+
     def with_main_events(self):
         """Précharge les événements principaux (naissance, baptême, décès, inhumation)
         et leur lieu, en deux requêtes de plus pour toute la liste : les propriétés
@@ -101,6 +150,9 @@ class Person(models.Model):
         blank=True,
         help_text="Identifiant de la personne dans le fichier GEDCOM importé (ex. « @I1@ »).",
     )
+    # Prénoms et nom sans accents ni casse (voir normalize_search_text), pour la recherche.
+    # Tenu à jour par save(), bulk_create() et bulk_update() ; pas par QuerySet.update().
+    search_name = models.TextField("nom de recherche", blank=True, editable=False)
 
     objects = PersonQuerySet.as_manager()
 
@@ -123,6 +175,17 @@ class Person(models.Model):
     def __str__(self):
         name = " ".join(part for part in (self.given_names, self.surname.upper()) if part)
         return name or "(sans nom)"
+
+    def save(self, *args, **kwargs):
+        self.update_search_name()
+        update_fields = kwargs.get("update_fields")
+        if update_fields is not None and {"surname", "given_names"} & set(update_fields):
+            kwargs["update_fields"] = {*update_fields, "search_name"}
+        super().save(*args, **kwargs)
+
+    def update_search_name(self):
+        """Recalcule :attr:`search_name` à partir des prénoms et du nom."""
+        self.search_name = normalize_search_text(f"{self.given_names} {self.surname}")
 
     # Événements principaux
 
