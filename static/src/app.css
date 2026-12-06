@@ -39,4 +39,22 @@
   body {
     @apply bg-surface text-on-surface antialiased;
   }
+
+  /*
+   * Curseur selon que l'élément est cliquable : la main pour les boutons et contrôles
+   * actifs (Tailwind v4 leur laisse la flèche ; les liens l'ont déjà), le curseur
+   * « interdit » pour ceux qui sont désactivés.
+   */
+  button,
+  [role="button"],
+  input:is([type="submit"], [type="reset"], [type="button"], [type="checkbox"], [type="radio"]),
+  select,
+  summary {
+    cursor: pointer;
+  }
+
+  :disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
 }
