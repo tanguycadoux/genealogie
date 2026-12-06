@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% load static fiche %}
+
+{% block title %}{% if subject %}Réseau · {{ subject }}{% else %}Réseau entier{% endif %} · Généalogie{% endblock %}
+
+{% block head %}
+  <script type="module" src="{% static 'js/reseau/main.js' %}"></script>
+{% endblock %}
+
+{% block main_class %}flex w-full flex-1 flex-col gap-3 px-4 py-4{% endblock %}
+
+{% block content %}
+  {% comment %}
+  Point de montage du graphe en réseau (module static/js/reseau/, voir docs/architecture.md).
+  Le module ne lit que l'API ; la page lui donne, en attributs data-* :
+    data-api            URL de l'API du réseau (/api/v1/reseau)
+    data-search         URL de la recherche de personnes (/api/v1/personnes)
+    data-person         identifiant de la personne centrale ; vide : réseau entier
+    data-degrees        degrés demandés (?degres=) ; vide : défaut de l'API
+    data-min-degrees, data-max-degrees  bornes du réglage des degrés
+    data-person-url     gabarit de l'URL d'une fiche (/personnes/{id}/)
+    data-page-url       gabarit de l'URL de cette page centrée sur une personne (/reseau/{id}/)
+    data-whole-url      URL du réseau entier (/reseau/)
+  Les éléments marqués data-role (titre, commandes, graphe…) sont facultatifs : le module
+  les remplit ou les branche s'ils sont présents. Ceux qui n'ont de sens qu'avec
+  JavaScript sont cachés (hidden) ; le module les montre.
+  {% endcomment %}
+  <section class="flex flex-1 flex-col gap-3"
+           data-reseau
+           data-api="{{ mount.api }}"
+           data-search="{{ mount.search }}"
+           data-person="{{ mount.person }}"
+           data-degrees="{{ mount.degrees }}"
+           data-min-degrees="{{ mount.min_degrees }}"
+           data-max-degrees="{{ mount.max_degrees }}"
+           data-person-url="{{ mount.person_url }}"
+           data-page-url="{{ mount.page_url }}"
+           data-whole-url="{{ mount.whole_url }}">
+    <header class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex flex-col gap-0.5">
+        <h1 class="text-2xl font-normal" data-role="title">{% if subject %}Réseau · {{ subject }}{% else %}Réseau entier{% endif %}</h1>
+        <p class="text-sm text-on-surface-variant" data-role="dates">{% if subject %}{{ subject|lifespan }}{% endif %}</p>
+      </div>
+      {# Fiche de la personne centrale : le module met le lien à jour à chaque recentrage. #}
+      <div data-role="person-link" class="self-start sm:self-auto"{% if not subject %} hidden{% endif %}>
+        {% if subject %}{% url "core:person" subject.pk as person_url %}{% else %}{% url "core:home" as person_url %}{% endif %}
+        {% include "components/button.html" with label="Ouvrir la fiche" icon="person" href=person_url variant="tonal" only %}
+      </div>
+    </header>
+
+    <noscript>
+      <div class="flex flex-col gap-3 rounded-xl border border-outline-variant bg-surface-container-low p-5">
+        <p>Le graphe en réseau a besoin de JavaScript, qui est désactivé dans ce navigateur.
+          Vous pouvez chercher une personne et parcourir sa famille de fiche en fiche.</p>
+        <div>
+          {% url "core:home" as home_url %}
+          {% include "components/button.html" with label="Rechercher une personne" icon="search" href=home_url only %}
+        </div>
+      </div>
+    </noscript>
+
+    <div class="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-end" data-role="controls" hidden>
+      <form class="relative flex flex-1 items-end gap-2" role="search" data-role="search-form">
+        <div class="flex flex-1 flex-col gap-1">
+          <label for="reseau-recherche" class="text-sm font-medium text-on-surface-variant">Centrer sur une personne</label>
+          <input type="search" id="reseau-recherche" name="q" maxlength="200" autocomplete="off"
+                 placeholder="Nom ou prénoms" data-role="search-input"
+                 class="h-10 w-full rounded-full border border-outline bg-surface px-4 text-on-surface placeholder:text-on-surface-variant focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        </div>
+        {% include "components/button.html" with label="Chercher" icon="search" type="submit" variant="outlined" only %}
+        <ul class="absolute left-0 right-0 top-full z-20 mt-1 flex max-h-72 flex-col overflow-y-auto rounded-xl border border-outline-variant bg-surface-container-low py-1 shadow-md"
+            data-role="search-results" aria-label="Personnes trouvées" hidden></ul>
+      </form>
+
+      <div class="flex flex-wrap items-end gap-3">
+        <div class="flex flex-col gap-1">
+          <p class="text-sm font-medium text-on-surface-variant">
+            <label for="reseau-degres">Degrés</label> :
+            <output for="reseau-degres" data-role="degrees-value">{{ mount.degrees|default:"–" }}</output>
+          </p>
+          <input type="range" id="reseau-degres" min="{{ mount.min_degrees }}" max="{{ mount.max_degrees }}" step="1"
+                 value="{{ mount.degrees|default:mount.min_degrees }}" data-role="degrees"
+                 class="h-10 w-40 accent-primary">
+        </div>
+        <span data-role="whole">{% include "components/button.html" with label="Réseau entier" icon="hub" variant="outlined" class="aria-pressed:bg-secondary-container aria-pressed:text-on-secondary-container" only %}</span>
+        <span data-role="fit">{% include "components/button.html" with label="Tout voir" icon="fit_screen" variant="text" only %}</span>
+      </div>
+    </div>
+
+    <p class="text-sm text-on-surface-variant" data-role="status" role="status" aria-live="polite"></p>
+
+    <div class="relative min-h-[28rem] flex-1 overflow-hidden rounded-xl border border-outline-variant bg-surface-container-low" data-role="graph" hidden>
+      {# Le module y place le dessin (svg) ; l'info-bulle suit la personne survolée ou ayant le focus. #}
+      <div class="pointer-events-none absolute z-10 hidden max-w-xs rounded-lg bg-on-surface px-3 py-2 text-sm text-surface shadow-md"
+           data-role="tooltip" role="tooltip" id="reseau-info-bulle"></div>
+
+      <div class="pointer-events-none absolute bottom-2 left-2 z-10 flex flex-col gap-1 rounded-lg bg-surface/90 px-3 py-2 text-xs text-on-surface-variant">
+        <p class="flex items-center gap-2">
+          <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><rect x="-5" y="-5" width="10" height="10" class="fill-male-container stroke-male" stroke-width="1.5"/></svg>Homme
+          <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><circle r="5" class="fill-female-container stroke-female" stroke-width="1.5"/></svg>Femme
+          <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><path d="M0 -5.5 5.5 0 0 5.5 -5.5 0Z" class="fill-surface-container-high stroke-outline" stroke-width="1.5"/></svg>Inconnu
+        </p>
+        <p class="flex items-center gap-2">
+          <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><circle r="4" class="fill-none stroke-outline" stroke-width="1.5" stroke-dasharray="2 1.5"/></svg>D'autres proches hors du réseau
+        </p>
+        <p class="flex items-center gap-2">
+          <svg class="h-3 w-6" viewBox="0 0 24 12" aria-hidden="true"><line x1="0" y1="6" x2="24" y2="6" class="stroke-outline" stroke-width="1.5" stroke-dasharray="4 3"/></svg>Filiation non biologique
+        </p>
+      </div>
+    </div>
+
+    <p class="text-sm text-on-surface-variant" data-role="help" hidden>
+      Cliquez sur une personne (ou Entrée au clavier) pour centrer le graphe sur elle ;
+      « Ouvrir la fiche » mène à la fiche de la personne centrale. Survolez une personne
+      pour voir ses dates. Molette ou pincement pour zoomer, glisser le fond pour se
+      déplacer, glisser une personne pour la déplacer.
+    </p>
+  </section>
+{% endblock %}

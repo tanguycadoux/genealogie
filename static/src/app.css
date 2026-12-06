@@ -9,6 +9,8 @@
 
 @source "../../templates/**/*.html";
 @source "../../apps/**/templates/**/*.html";
+/* Les modules des affichages (pas static/vendor/ : code tiers). */
+@source "../js/**/*.js";
 
 /*
  * Palette inspirée de Material 3 (schéma clair, teinte bleu-vert).
@@ -33,6 +35,12 @@
   --color-outline-variant: #bec9c8;
   --color-error: #ba1a1a;
   --color-on-error: #ffffff;
+
+  /* Personnes selon le sexe (graphe en réseau, puis arbre…) : trait et remplissage. */
+  --color-male: #3a5ba9;
+  --color-male-container: #dae2ff;
+  --color-female: #9a4065;
+  --color-female-container: #ffd9e4;
 }
 
 @layer base {

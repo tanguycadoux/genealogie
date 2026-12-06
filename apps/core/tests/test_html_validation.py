@@ -39,6 +39,8 @@ PAGES = [
     pytest.param("core:home", {}, {"q": "kerivel"}, id="accueil-resultats"),
     pytest.param("core:home", {}, {"q": "personne"}, id="accueil-sans-resultat"),
     pytest.param("core:person", {"person_id": PAUL}, {}, id="fiche"),
+    pytest.param("core:network", {}, {}, id="reseau-entier"),
+    pytest.param("core:network_person", {"person_id": PAUL}, {"degres": "3"}, id="reseau"),
 ]
 
 # Débuts des messages connus du balisage de l'administration de Django, écartés pour ses

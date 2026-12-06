@@ -20,7 +20,6 @@ Tous les points d'accès, présents et à venir, en héritent, documentation com
 
 from typing import Literal
 
-from django.db.models import Q
 from django.http import HttpRequest
 from ninja import NinjaAPI, Query
 from ninja.errors import HttpError, ValidationError
@@ -375,8 +374,9 @@ def search(
         ...,
         min_length=1,
         max_length=200,
-        description="Mots cherchés dans le nom et les prénoms, sans tenir compte de la casse "
-        "(« jean dup » trouve Jean DUPONT) ; chaque mot doit être trouvé.",
+        description="Mots cherchés dans le nom et les prénoms, sans tenir compte des accents "
+        "ni de la casse (« jean dup » trouve Jean DUPONT, « eloise » trouve Éloïse) ; chaque "
+        "mot doit être trouvé.",
     ),
     limite: int = Query(
         DEFAULT_SEARCH_LIMIT,
@@ -385,16 +385,11 @@ def search(
         description="Nombre de résultats au plus.",
     ),
 ):
-    """Personnes dont le nom ou les prénoms contiennent chacun des mots de ``q``, triées
-    par nom puis prénoms. Deux requêtes SQL, quel que soit le nombre de résultats ;
-    aucune si ``q`` n'a que des espaces (aucun résultat)."""
-    words = q.split()
-    if not words:
-        return {"results": [], "more": False}
-    people = Person.objects.with_main_events()
-    for word in words:
-        people = people.filter(Q(surname__icontains=word) | Q(given_names__icontains=word))
-    found = list(people[: limite + 1])
+    """Personnes dont les prénoms et le nom contiennent chacun des mots de ``q``, sans
+    tenir compte des accents ni de la casse, triées par nom puis prénoms. Deux requêtes
+    SQL, quel que soit le nombre de résultats ; aucune si ``q`` n'a aucun mot (aucun
+    résultat)."""
+    found = list(Person.objects.search(q).with_main_events()[: limite + 1])
     return {
         "results": [serializers.person(p) for p in found[:limite]],
         "more": len(found) > limite,
