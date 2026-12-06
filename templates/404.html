@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block title %}Page introuvable · Généalogie{% endblock %}
+
+{% block content %}
+  <section class="flex flex-col gap-6">
+    <h1 class="text-3xl font-normal">Page introuvable</h1>
+    <p class="max-w-prose text-on-surface-variant">
+      Cette page n'existe pas, ou la personne demandée n'est pas (ou plus) dans l'arbre.
+    </p>
+    <div>
+      {% url "core:home" as home_url %}
+      {% include "components/button.html" with label="Rechercher une personne" icon="search" href=home_url %}
+    </div>
+  </section>
+{% endblock %}

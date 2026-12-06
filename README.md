@@ -36,9 +36,11 @@ python manage.py runserver
 
 L'application est sur <http://127.0.0.1:8000/>, l'administration sur <http://127.0.0.1:8000/admin/>.
 
+L'accueil cherche une personne par son nom ou ses prénoms, sans tenir compte des accents ni des majuscules (« eloise le goel » trouve Éloïse LE GOËL) ; chaque mot doit être trouvé. Chaque résultat mène à la **fiche** de la personne (`/personnes/<id>/`) : identité, événements dans l'ordre chronologique avec leurs dates et lieux, parents, unions avec leurs enfants, frères et sœurs, sources ; chaque personne citée mène à sa propre fiche, et le bouton « Modifier » ouvre sa saisie dans l'administration.
+
 Les données s'importent d'un fichier GEDCOM (voir [Import d'un fichier GEDCOM](#import-dun-fichier-gedcom)) ou se saisissent dans l'administration, avec le compte créé par `createsuperuser` : personnes, unions (partenaires et enfants), événements, lieux, sources et citations. Les dates s'écrivent en français, y compris incertaines : « 12/03/1901 », « mars 1901 », « v. 1850 », « avant 1900 », « entre 1820 et 1825 »…
 
-Après une mise à jour du dépôt (`git pull`, changement de branche), relancer `pip install -r requirements-dev.txt` (qui comprend `requirements.txt` ; sans les outils de développement : `pip install -r requirements.txt`), car les dépendances changent (django-ninja depuis M4), puis `python manage.py migrate` et `scripts/tailwind.sh build`.
+Après une mise à jour du dépôt (`git pull`, changement de branche), relancer `pip install -r requirements-dev.txt` (qui comprend `requirements.txt` ; sans les outils de développement : `pip install -r requirements.txt`), car les dépendances changent (django-ninja depuis M4), puis `python manage.py migrate` (qui remplit par exemple le nom de recherche des personnes déjà en base, M5) et `scripts/tailwind.sh build`.
 
 ## Import d'un fichier GEDCOM
 

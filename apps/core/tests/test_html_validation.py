@@ -18,11 +18,27 @@ import pytest
 from django.urls import reverse
 
 from apps.core.html_validation import ValidatorNotFound, find_vnu, validate_html
-from apps.genealogy.models import Place
+from apps.genealogy.models import (
+    Citation,
+    Event,
+    EventParticipant,
+    Filiation,
+    Person,
+    Place,
+    Source,
+    Union,
+)
 
-# Pages validées : (nom d'URL, arguments de l'URL).
+# Pages validées : (nom d'URL, arguments de l'URL, paramètres GET). Elles sont
+# servies sur la petite famille fictive de la fixture `family` : la fiche est
+# celle de Paul (clé `PAUL`), qui a des parents, une sœur, une union, un enfant,
+# des événements avec lieu et participant, et des sources.
+PAUL = 1
 PAGES = [
-    pytest.param("core:home", {}, id="accueil"),
+    pytest.param("core:home", {}, {}, id="accueil"),
+    pytest.param("core:home", {}, {"q": "kerivel"}, id="accueil-resultats"),
+    pytest.param("core:home", {}, {"q": "personne"}, id="accueil-sans-resultat"),
+    pytest.param("core:person", {"person_id": PAUL}, {}, id="fiche"),
 ]
 
 # Débuts des messages connus du balisage de l'administration de Django, écartés pour ses
@@ -54,14 +70,45 @@ def assert_valid(html, vnu, label, ignored=()):
         )
 
 
+@pytest.fixture
+def family():
+    """Petite famille fictive, pour que les pages montrent toutes leurs rubriques."""
+    paul = Person.objects.create(pk=PAUL, given_names="Paul", surname="Kerivel", sex="M")
+    jean = Person.objects.create(given_names="Jean", surname="Kerivel", sex="M")
+    anne = Person.objects.create(given_names="Anne", surname="Kerivel", sex="F")
+    rose = Person.objects.create(given_names="Rose", surname="Le Goff", sex="F")
+    louis = Person.objects.create(given_names="Louis", surname="Kerivel", sex="M")
+    parents = Union.objects.create(partner1=jean, partner2=None)
+    Filiation.objects.create(child=paul, union=parents)
+    Filiation.objects.create(child=anne, union=parents)
+    couple = Union.objects.create(partner1=paul, partner2=rose, kind=Union.Kind.MARRIAGE)
+    Filiation.objects.create(child=louis, union=couple, kind=Filiation.Kind.ADOPTED)
+    brest = Place.objects.create(name="Brest", parent=Place.objects.create(name="Finistère"))
+    birth = Event.objects.create(person=paul, kind=Event.Kind.BIRTH, date="1/3/1850", place=brest)
+    EventParticipant.objects.create(event=birth, person=jean, role="informant")
+    Event.objects.create(union=couple, kind=Event.Kind.MARRIAGE, date="1875", notes="Note.")
+    source = Source.objects.create(title="État civil", url="https://example.org/acte")
+    Citation.objects.create(source=source, event=birth, page="acte 12", text="Extrait.")
+    Citation.objects.create(source=source, union=couple, confidence=2)
+
+
 @pytest.mark.django_db
-@pytest.mark.parametrize(("url_name", "kwargs"), PAGES)
-def test_page_is_valid_html(client, vnu, url_name, kwargs):
+@pytest.mark.parametrize(("url_name", "kwargs", "query"), PAGES)
+def test_page_is_valid_html(client, vnu, family, url_name, kwargs, query):
     url = reverse(url_name, kwargs=kwargs)
-    response = client.get(url)
+    response = client.get(url, query)
 
     assert response.status_code == 200
-    assert_valid(response.content.decode(), vnu, f"{url_name} ({url})")
+    assert_valid(response.content.decode(), vnu, f"{url_name} ({url}, {query})")
+
+
+@pytest.mark.django_db
+def test_not_found_page_is_valid_html(client, vnu):
+    url = reverse("core:person", kwargs={"person_id": 999})
+    response = client.get(url)
+
+    assert response.status_code == 404
+    assert_valid(response.content.decode(), vnu, f"page introuvable ({url})")
 
 
 @pytest.mark.django_db

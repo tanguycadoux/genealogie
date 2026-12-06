@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% load fiche %}
+
+{% block title %}{{ profile.person }} · Généalogie{% endblock %}
+
+{% block content %}
+  {% with person=profile.person %}
+  <article class="flex flex-col gap-6">
+    <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div class="flex flex-col gap-1">
+        <h1 class="text-3xl font-normal">{{ person }}</h1>
+        {% with years=person|lifespan %}{% if years %}<p class="text-lg text-on-surface-variant">{{ years }}</p>{% endif %}{% endwith %}
+      </div>
+      {% url "admin:genealogy_person_change" person.pk as change_url %}
+      {% include "components/button.html" with label="Modifier" icon="edit" href=change_url variant="outlined" class="self-start" %}
+    </header>
+
+    {% if displays %}
+      <section aria-labelledby="affichages" class="flex flex-col gap-3">
+        <h2 id="affichages" class="text-xl font-medium">Affichages</h2>
+        <div class="flex flex-wrap gap-3">
+          {% for display in displays %}
+            {% include "components/button.html" with label=display.label icon=display.icon href=display.url variant="tonal" only %}
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+
+    <div class="grid gap-4 md:grid-cols-2">
+      <section aria-labelledby="identite" class="flex flex-col gap-3 rounded-xl border border-outline-variant bg-surface-container-low p-5">
+        <h2 id="identite" class="flex items-center gap-2 text-lg font-medium">
+          {% include "components/icon.html" with name="badge" class="text-primary" only %}
+          Identité
+        </h2>
+        <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+          <dt class="text-on-surface-variant">Prénoms</dt>
+          <dd>{{ person.given_names|default:"—" }}</dd>
+          <dt class="text-on-surface-variant">Nom</dt>
+          <dd>{{ person.surname|default:"—" }}</dd>
+          <dt class="text-on-surface-variant">Sexe</dt>
+          <dd>{{ person.get_sex_display }}</dd>
+        </dl>
+        {% if person.notes %}
+          <h3 class="text-sm font-medium text-on-surface-variant">Notes</h3>
+          <p class="text-sm">{{ person.notes|linebreaksbr }}</p>
+        {% endif %}
+      </section>
+
+      <section aria-labelledby="parents" class="flex flex-col gap-3 rounded-xl border border-outline-variant bg-surface-container-low p-5">
+        <h2 id="parents" class="flex items-center gap-2 text-lg font-medium">
+          {% include "components/icon.html" with name="family_restroom" class="text-primary" only %}
+          Parents
+        </h2>
+        {% for origin in profile.origins %}
+          <div class="flex flex-col gap-1">
+            {% if origin.kind != "biological" %}<p class="text-sm text-on-surface-variant">Filiation : {{ origin.kind.label|lower }}</p>{% endif %}
+            <ul class="flex flex-col gap-1">
+              {% for parent in origin.parents %}
+                <li>{% include "core/includes/person_link.html" with person=parent unknown="Parent inconnu" only %}</li>
+              {% endfor %}
+            </ul>
+          </div>
+        {% empty %}
+          <p class="text-on-surface-variant">Aucun parent connu.</p>
+        {% endfor %}
+      </section>
+    </div>
+
+    <section aria-labelledby="evenements" class="flex flex-col gap-3">
+      <h2 id="evenements" class="flex items-center gap-2 text-xl font-medium">
+        {% include "components/icon.html" with name="event" class="text-primary" only %}
+        Événements
+      </h2>
+      {% if profile.events %}
+        <ol class="flex flex-col gap-3">
+          {% for event in profile.events %}{% include "core/includes/event.html" with event=event only %}{% endfor %}
+        </ol>
+      {% else %}
+        <p class="text-on-surface-variant">Aucun événement connu.</p>
+      {% endif %}
+    </section>
+
+    <section aria-labelledby="unions" class="flex flex-col gap-3">
+      <h2 id="unions" class="flex items-center gap-2 text-xl font-medium">
+        {% include "components/icon.html" with name="diversity_1" class="text-primary" only %}
+        Unions et enfants
+      </h2>
+      {% for detail in profile.unions %}
+        <article class="flex flex-col gap-3 rounded-xl border border-outline-variant bg-surface-container-low p-5">
+          <h3 class="text-lg font-medium">
+            {% if detail.union.kind == "unknown" or detail.union.kind == "other" %}Union{% else %}{{ detail.union.get_kind_display }}{% endif %} avec
+            {% include "core/includes/person_link.html" with person=detail.partner unknown="un partenaire inconnu" only %}
+          </h3>
+          {% if detail.events %}
+            <ol class="flex flex-col gap-3">
+              {% for event in detail.events %}{% include "core/includes/event.html" with event=event only %}{% endfor %}
+            </ol>
+          {% endif %}
+          {% if detail.children %}
+            <h4 class="text-sm font-medium text-on-surface-variant">Enfant{{ detail.children|length|pluralize }}</h4>
+            <ul class="flex flex-col gap-1">
+              {% for filiation in detail.children %}
+                <li>
+                  {% include "core/includes/person_link.html" with person=filiation.child only %}
+                  {% if filiation.kind != "biological" %}<span class="text-sm text-on-surface-variant">· filiation {{ filiation.get_kind_display|lower }}</span>{% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+          {% else %}
+            <p class="text-sm text-on-surface-variant">Aucun enfant connu.</p>
+          {% endif %}
+        </article>
+      {% empty %}
+        <p class="text-on-surface-variant">Aucune union connue.</p>
+      {% endfor %}
+    </section>
+
+    {% if profile.siblings %}
+      <section aria-labelledby="fratrie" class="flex flex-col gap-3">
+        <h2 id="fratrie" class="flex items-center gap-2 text-xl font-medium">
+          {% include "components/icon.html" with name="groups" class="text-primary" only %}
+          Frères et sœurs
+        </h2>
+        <ul class="flex flex-col gap-1">
+          {% for link in profile.siblings %}
+            <li>
+              <span class="text-sm text-on-surface-variant">{{ link|sibling_label }} :</span>
+              {% include "core/includes/person_link.html" with person=link.sibling only %}
+            </li>
+          {% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+
+    <section aria-labelledby="sources" class="flex flex-col gap-3">
+      <h2 id="sources" class="flex items-center gap-2 text-xl font-medium">
+        {% include "components/icon.html" with name="menu_book" class="text-primary" only %}
+        Sources
+      </h2>
+      {% if profile.citations %}
+        <ul class="flex flex-col gap-3">
+          {% for citation in profile.citations %}
+            <li class="flex flex-col gap-1 rounded-xl border border-outline-variant bg-surface-container-low px-4 py-3">
+              <p class="font-medium">{{ citation.source }}{% if citation.page %}, <span class="font-normal">{{ citation.page }}</span>{% endif %}</p>
+              <p class="text-sm text-on-surface-variant">
+                À l'appui de :
+                {% if citation.event_id %}{{ citation.event|event_label|lower }}{% if citation.event.date %}, {{ citation.event.date }}{% endif %}{% if citation.event.union_id %} ({{ citation.event.union }}){% endif %}{% elif citation.union_id %}l'union {{ citation.union }}{% else %}la personne{% endif %}{% if citation.confidence is not None %} · {{ citation.get_confidence_display }}{% endif %}
+              </p>
+              {% if citation.source.repository or citation.source.call_number %}
+                <p class="text-sm text-on-surface-variant">{{ citation.source.repository }}{% if citation.source.repository and citation.source.call_number %}, {% endif %}{% if citation.source.call_number %}cote {{ citation.source.call_number }}{% endif %}</p>
+              {% endif %}
+              {% if citation.text %}<blockquote class="border-l-2 border-outline-variant pl-3 text-sm">{{ citation.text|linebreaksbr }}</blockquote>{% endif %}
+              {% if citation.source.url %}
+                <div>{% include "components/button.html" with label="Consulter la source" href=citation.source.url variant="text" icon="link" only %}</div>
+              {% endif %}
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-on-surface-variant">Aucune source citée.</p>
+      {% endif %}
+    </section>
+  </article>
+  {% endwith %}
+{% endblock %}
