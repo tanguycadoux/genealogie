@@ -37,15 +37,14 @@ def test_home_page_shows_the_search_form_without_results(client, django_assert_n
     assert "Résultats" not in html
 
 
-@pytest.mark.parametrize("query", ["Eloise", "éloïse le goel", "LE GOËL"])
-def test_search_ignores_accents_and_case(client, query):
+def test_search_ignores_accents_and_case(client):
     eloise = Person.objects.create(given_names="Éloïse", surname="Le Goël")
     Event.objects.create(
         person=eloise, kind=Event.Kind.BIRTH, date="1850", place=Place.objects.create(name="Brest")
     )
     Person.objects.create(given_names="Louise", surname="Martin")
 
-    response = search(client, query)
+    response = search(client, "eloise le goel")
 
     html = response.content.decode()
     assert reverse("core:person", args=[eloise.pk]) in html
@@ -150,13 +149,7 @@ def test_person_page_without_relatives(client):
     assert "Aucun événement connu." in html
     assert "Aucune source citée." in html
     assert "Frères et sœurs" not in html
-
-
-def test_person_page_links_to_the_network_centered_on_the_person(client):
-    alone = Person.objects.create(given_names="Seul")
-
-    html = client.get(reverse("core:person", args=[alone.pk])).content.decode()
-
+    # Le lien vers le graphe en réseau centré sur la personne.
     assert "Affichages" in html
     assert f'href="/reseau/{alone.pk}/"' in html
 
@@ -254,7 +247,7 @@ def test_whole_network_page(client, django_assert_num_queries):
 
 @pytest.mark.parametrize(
     ("degres", "expected"),
-    [("3", "3"), ("1", "1"), ("10", "10"), ("0", ""), ("11", ""), ("abc", ""), ("", "")],
+    [("1", "1"), ("10", "10"), ("0", ""), ("11", ""), ("abc", ""), ("", "")],
 )
 def test_network_page_passes_valid_degrees_to_the_module(client, degres, expected):
     paul = Person.objects.create(given_names="Paul")

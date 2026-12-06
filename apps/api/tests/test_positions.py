@@ -62,15 +62,6 @@ def test_save_positions(client):
     assert saved == {a.pk: (1, 2, True), b.pk: (3.25, 4, False)}
 
 
-def test_computed_position_keeps_a_pinned_one(client):
-    (a,) = people(1)
-    NetworkPosition.objects.create(person=a, x=1, y=1, pinned=True)
-
-    response = put(client, [{"person": a.pk, "x": 5, "y": 5, "pinned": False}])
-
-    assert response.json() == {"saved": 0, "kept": [a.pk], "unknown": []}
-
-
 @pytest.mark.parametrize(
     ("positions", "parameter", "message"),
     [

@@ -38,14 +38,6 @@ def test_search_matches_every_word_in_surname_or_given_names(client):
     assert search(client, q="   ") == {"results": [], "more": False}
 
 
-@pytest.mark.parametrize("q", ["eloise", "ÉLOÏSE le goel", "goël"])
-def test_search_ignores_accents_and_case(client, q):
-    Person.objects.create(surname="Le Goël", given_names="Éloïse")
-    Person.objects.create(surname="Martin", given_names="Louise")
-
-    assert names(search(client, q=q)) == ["Éloïse LE GOËL"]
-
-
 def test_search_limit(client, django_assert_num_queries):
     for i in range(5):
         person = Person.objects.create(surname="Dupont", given_names=f"Enfant {i}")

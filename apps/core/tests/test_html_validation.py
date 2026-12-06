@@ -18,6 +18,7 @@ import pytest
 from django.urls import reverse
 
 from apps.core.html_validation import ValidatorNotFound, find_vnu, validate_html
+from apps.core.views import SEARCH_LIMIT
 from apps.genealogy.models import (
     Citation,
     Event,
@@ -32,15 +33,21 @@ from apps.genealogy.models import (
 # Pages validées : (nom d'URL, arguments de l'URL, paramètres GET). Elles sont
 # servies sur la petite famille fictive de la fixture `family` : la fiche est
 # celle de Paul (clé `PAUL`), qui a des parents, une sœur, une union, un enfant,
-# des événements avec lieu et participant, et des sources.
+# des événements avec lieu et participant, et des sources ; `SEUL` n'a ni proche, ni
+# événement, ni source (rubriques vides). Plus de `SEARCH_LIMIT` homonymes font
+# afficher une recherche limitée.
 PAUL = 1
+SEUL = 1000
 PAGES = [
     pytest.param("core:home", {}, {}, id="accueil"),
     pytest.param("core:home", {}, {"q": "kerivel"}, id="accueil-resultats"),
+    pytest.param("core:home", {}, {"q": "homonyme"}, id="accueil-resultats-limites"),
     pytest.param("core:home", {}, {"q": "personne"}, id="accueil-sans-resultat"),
     pytest.param("core:person", {"person_id": PAUL}, {}, id="fiche"),
+    pytest.param("core:person", {"person_id": SEUL}, {}, id="fiche-sans-proches"),
     pytest.param("core:network", {}, {}, id="reseau-entier"),
     pytest.param("core:network_person", {"person_id": PAUL}, {"degres": "3"}, id="reseau"),
+    pytest.param("core:network_person", {"person_id": SEUL}, {}, id="reseau-sans-dates"),
 ]
 
 # Débuts des messages connus du balisage de l'administration de Django, écartés pour ses
@@ -92,6 +99,10 @@ def family():
     source = Source.objects.create(title="État civil", url="https://example.org/acte")
     Citation.objects.create(source=source, event=birth, page="acte 12", text="Extrait.")
     Citation.objects.create(source=source, union=couple, confidence=2)
+    Person.objects.create(pk=SEUL, given_names="Seul")
+    Person.objects.bulk_create(
+        Person(given_names=f"Homonyme {i}", surname="Le Goff") for i in range(SEARCH_LIMIT + 1)
+    )
 
 
 @pytest.mark.django_db
@@ -105,8 +116,9 @@ def test_page_is_valid_html(client, vnu, family, url_name, kwargs, query):
 
 
 @pytest.mark.django_db
-def test_not_found_page_is_valid_html(client, vnu):
-    url = reverse("core:person", kwargs={"person_id": 999})
+@pytest.mark.parametrize("url_name", ["core:person", "core:network_person"])
+def test_not_found_page_is_valid_html(client, vnu, url_name):
+    url = reverse(url_name, kwargs={"person_id": 999})
     response = client.get(url)
 
     assert response.status_code == 404

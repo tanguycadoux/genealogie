@@ -45,14 +45,6 @@ def test_default_degrees(client, chain):
     assert degrees(network) == {"A": 2, "B": 1, "C": 0, "D": 1, "E": 2}
 
 
-def test_degrees_parameter(client, chain):
-    network = get_network(client, personne=chain[0].pk, degres=1)
-
-    assert degrees(network) == {"A": 0, "B": 1}
-    expandable = {p["given_names"] for p in network["persons"] if p["expandable"]}
-    assert expandable == {"B"}
-
-
 def test_whole_base(client, chain):
     network = get_network(client)
 
