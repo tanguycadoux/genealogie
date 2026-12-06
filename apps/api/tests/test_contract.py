@@ -241,6 +241,89 @@ def test_full_tree_response(client):
 
 
 @pytest.mark.django_db
+def test_full_network_response(client):
+    """Réponse complète d'un petit réseau fictif, comparée champ par champ.
+
+    Jean MARTIN et Marie DUPONT, mariés, ont adopté Paul (personne centrale). Paul et une
+    partenaire inconnue ont Léa. Jean a aussi un fils, Luc, d'une autre union avec Claire,
+    hors du réseau à un degré.
+    """
+    jean = Person.objects.create(surname="Martin", given_names="Jean", sex="M")
+    marie = Person.objects.create(surname="Dupont", given_names="Marie", sex="F")
+    paul = Person.objects.create(surname="Martin", given_names="Paul", sex="M")
+    lea = Person.objects.create(surname="Martin", given_names="Léa", sex="F")
+    claire = Person.objects.create(given_names="Claire", sex="F")
+    luc = Person.objects.create(given_names="Luc", sex="M")
+    u_parents = Union.objects.create(partner1=jean, partner2=marie, kind=Union.Kind.MARRIAGE)
+    u_paul = Union.objects.create(partner1=paul, partner2=None)
+    u_claire = Union.objects.create(partner1=jean, partner2=claire)
+    Filiation.objects.create(child=paul, union=u_parents, kind=Filiation.Kind.ADOPTED)
+    Filiation.objects.create(child=lea, union=u_paul)
+    Filiation.objects.create(child=luc, union=u_claire)
+    Event.objects.create(kind=Event.Kind.BIRTH, person=paul, date="1880")
+    Event.objects.create(kind=Event.Kind.MARRIAGE, union=u_parents, date="1875")
+
+    response = client.get(f"/api/v1/reseau?personne={paul.pk}&degres=1")
+
+    assert response.status_code == 200
+    assert response["Content-Type"] == "application/json; charset=utf-8"
+
+    def year(value: int) -> dict:
+        return {
+            "text": str(value),
+            "gedcom": str(value),
+            "interpreted": True,
+            "qualifier": "exact",
+            "precision": "year",
+            "min": f"{value}-01-01",
+            "max": f"{value}-12-31",
+            "sort": sort_key(date(value, 1, 1), 5, 0),
+        }
+
+    def summary(p: Person, display_name: str) -> dict:
+        return {
+            "id": p.pk,
+            "surname": p.surname,
+            "given_names": p.given_names,
+            "display_name": display_name,
+            "sex": p.sex,
+            "birth": None,
+            "death": None,
+        }
+
+    assert response.json() == {
+        "root": paul.pk,
+        "degrees": 1,
+        "limit": 5000,
+        "truncated": False,
+        "persons": [
+            {**summary(jean, "Jean MARTIN"), "degree": 1, "expandable": True},
+            {**summary(marie, "Marie DUPONT"), "degree": 1, "expandable": False},
+            {
+                **summary(paul, "Paul MARTIN"),
+                "birth": {"kind": "birth", "date": year(1880), "place": None},
+                "degree": 0,
+                "expandable": False,
+            },
+            {**summary(lea, "Léa MARTIN"), "degree": 1, "expandable": False},
+        ],
+        "unions": [
+            {
+                "id": u_parents.pk,
+                "partners": [jean.pk, marie.pk],
+                "kind": "marriage",
+                "marriage": {"kind": "marriage", "date": year(1875), "place": None},
+            },
+            {"id": u_paul.pk, "partners": [paul.pk, None], "kind": "unknown", "marriage": None},
+        ],
+        "filiations": [
+            {"child": paul.pk, "union": u_parents.pk, "kind": "adopted"},
+            {"child": lea.pk, "union": u_paul.pk, "kind": "biological"},
+        ],
+    }
+
+
+@pytest.mark.django_db
 def test_person_summary_response(client):
     jean = Person.objects.create(surname="Martin", given_names="Jean", sex="M")
 
@@ -662,6 +745,7 @@ def test_unknown_person_is_a_json_404(client):
         "/api/v1/arbre/999999",
         "/api/v1/frise/999999",
         "/api/v1/carte?personne=999999",
+        "/api/v1/reseau?personne=999999",
         "/api/v1/personnes/999999",
     ):
         response = client.get(url)
@@ -703,6 +787,7 @@ def test_openapi_documents_the_contract(client):
         "/api/v1/arbre/{person_id}",
         "/api/v1/frise/{person_id}",
         "/api/v1/carte",
+        "/api/v1/reseau",
         "/api/v1/personnes/{person_id}",
         "/api/v1/personnes",
     }
@@ -711,6 +796,7 @@ def test_openapi_documents_the_contract(client):
         *("Tree", "TreePerson", "PersonSummary", "Union", "Filiation", "Date"),
         *("Timeline", "TimelinePerson", "TimelineUnion", "TimeSpan", "Event"),
         *("Map", "MapPlace", "MapEvent", "MapFilter", "MapSummary", "Participant"),
+        *("Network", "NetworkPerson"),
     ):
         assert components[name]["description"], name
         # Chaque champ est décrit, sauf les identifiants, explicites.
