@@ -7,7 +7,9 @@
   <script type="module" src="{% static 'js/frise/main.js' %}"></script>
 {% endblock %}
 
-{% block main_class %}flex w-full flex-1 flex-col gap-3 px-4 py-4{% endblock %}
+{# La page tient dans la fenêtre : la frise prend la hauteur restante, sans défilement de la page. #}
+{% block body_class %}flex h-dvh flex-col overflow-hidden{% endblock %}
+{% block main_class %}flex min-h-0 w-full flex-1 flex-col gap-3 overflow-y-auto px-4 py-4{% endblock %}
 
 {% block content %}
   {% comment %}
@@ -28,7 +30,7 @@
   Les éléments marqués data-role sont facultatifs : le module les remplit ou les branche
   s'ils sont présents. Ceux qui n'ont de sens qu'avec JavaScript sont cachés (hidden).
   {% endcomment %}
-  <section class="flex flex-1 flex-col gap-3"
+  <section class="flex min-h-0 flex-1 flex-col gap-3"
            data-frise
            data-api="{{ mount.api }}"
            data-search="{{ mount.search }}"
@@ -127,8 +129,8 @@
     <p class="text-sm text-on-surface-variant" data-role="status" role="status" aria-live="polite"></p>
 
     {# La frise, et à sa droite (grand écran) ou en bas par-dessus (petit écran) le panneau de la personne sélectionnée. #}
-    <div class="flex flex-1 flex-col gap-3 lg:flex-row">
-    <div class="relative h-[70dvh] min-h-[28rem] flex-1 overflow-hidden rounded-xl border border-outline-variant bg-surface-container-low" data-role="graph" hidden>
+    <div class="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
+    <div class="relative min-h-[18rem] flex-1 overflow-hidden rounded-xl border border-outline-variant bg-surface-container-low" data-role="graph" hidden>
       <div class="pointer-events-none absolute z-10 hidden max-w-xs rounded-lg bg-on-surface px-3 py-2 text-sm text-surface shadow-md"
            data-role="tooltip" role="tooltip" id="frise-info-bulle"></div>
     </div>
@@ -164,7 +166,10 @@
     </aside>
     </div>
 
-    <div class="flex flex-col gap-2 text-sm text-on-surface-variant" data-role="help" hidden>
+    {# Légende et aide repliées : la frise garde la hauteur de la fenêtre. #}
+    <details class="text-sm text-on-surface-variant" data-role="help" hidden>
+      <summary class="cursor-pointer select-none font-medium">Légende et aide</summary>
+      <div class="flex flex-col gap-2 pt-2">
       <ul class="flex flex-wrap gap-x-4 gap-y-1" aria-label="Légende">
         <li class="flex items-center gap-1">
           <svg class="size-3" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" class="fill-male"/></svg>Homme
@@ -205,6 +210,7 @@
         clavier : flèches, plus et moins). Cliquez sur une personne (ou Entrée) pour afficher
         son résumé ; double-cliquez (ou « Centrer la frise ici ») pour centrer la frise sur elle.
       </p>
-    </div>
+      </div>
+    </details>
   </section>
 {% endblock %}

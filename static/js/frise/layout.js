@@ -17,7 +17,7 @@
 // dessinés qu'à sa place la plus proche de la personne centrale, les autres sont des
 // renvois.
 
-import { anchors, bounds, lifeBar } from "./life.js";
+import { anchors, bounds, lifeBar, today } from "./life.js";
 
 /** Année d'un événement d'union (la plus petite borne connue), ou null. */
 function eventYear(event) {
@@ -203,7 +203,8 @@ export function layoutTimeline(data, { partners: showPartners }) {
     columns: bars.length,
     rootColumn: rootBar.column,
     minYear: Math.min(...bars.map((bar) => bar.top)),
-    maxYear: Math.max(...bars.map((bar) => bar.bottom)),
+    // Jamais après aujourd'hui : on ne peut pas faire défiler la frise vers le futur.
+    maxYear: Math.min(today(), Math.max(...bars.map((bar) => bar.bottom))),
     undatable,
   };
 }

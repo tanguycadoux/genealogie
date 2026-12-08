@@ -109,11 +109,15 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
     return Math.max(0.2, (size().height - 2 * TOP) / Math.max(1, layout.maxYear - layout.minYear));
   }
 
-  /** Garde au moins un bout du dessin à l'écran. */
+  /**
+   * Garde le temps dans la frise : on ne remonte pas avant la première barre, on ne
+   * descend pas après la dernière (au plus tard aujourd'hui, voir layoutTimeline).
+   */
   function clamp() {
     const { width, height } = size();
-    const visible = height / view.zoom;
-    view.year = Math.min(layout.maxYear - visible * 0.2, Math.max(layout.minYear - visible * 0.8, view.year));
+    const first = layout.minYear - TOP / view.zoom;
+    const last = layout.maxYear - (height - 2 * TOP) / view.zoom;
+    view.year = last < first ? first : Math.min(last, Math.max(first, view.year));
     const total = layout.columns * COLUMN * view.columns;
     view.x = Math.min(width - AXIS - 40, Math.max(40 - total, view.x));
   }
@@ -132,7 +136,7 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
     scene.attr("transform", `translate(${AXIS + view.x},${offsetY()})`);
     placeLabels();
     drawAxis();
-    onPeriod(view.year + 0, view.year + (size().height - TOP) / view.zoom);
+    onPeriod(view.year + 0, Math.min(layout.maxYear, view.year + (size().height - TOP) / view.zoom));
   }
 
   function schedule() {
@@ -146,7 +150,9 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
       .scaleLinear()
       .domain([view.year - TOP / view.zoom, view.year + (height - TOP) / view.zoom])
       .range([0, height]);
-    const ticks = layout.undatable ? [] : scale.ticks(Math.max(2, Math.floor(height / 50))).filter(Number.isInteger);
+    const ticks = layout.undatable ? [] : scale
+      .ticks(Math.max(2, Math.floor(height / 50)))
+      .filter((year) => Number.isInteger(year) && year <= layout.maxYear);
     gridLayer
       .selectAll("line")
       .data(ticks)
@@ -460,7 +466,7 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
   function zoomBy(factor, at = size().height / 2) {
     if (!layout) return;
     const year = view.year + (at - TOP) / view.zoom;
-    view.zoom = Math.min(MAX_ZOOM, Math.max(fitZoom() / 2, view.zoom * factor));
+    view.zoom = Math.min(MAX_ZOOM, Math.max(fitZoom(), view.zoom * factor));
     view.year = year - (at - TOP) / view.zoom;
     touched = true;
     hideTooltip();
