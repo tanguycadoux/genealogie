@@ -48,6 +48,14 @@ PAGES = [
     pytest.param("core:network", {}, {}, id="reseau-entier"),
     pytest.param("core:network_person", {"person_id": PAUL}, {"degres": "3"}, id="reseau"),
     pytest.param("core:network_person", {"person_id": SEUL}, {}, id="reseau-sans-dates"),
+    pytest.param("core:tree", {}, {}, id="arbre-sans-personne"),
+    pytest.param(
+        "core:tree_person",
+        {"person_id": PAUL},
+        {"ascendants": "2", "descendants": "0", "fratrie": "non"},
+        id="arbre",
+    ),
+    pytest.param("core:tree_person", {"person_id": SEUL}, {}, id="arbre-sans-dates"),
 ]
 
 # Débuts des messages connus du balisage de l'administration de Django, écartés pour ses
@@ -116,7 +124,7 @@ def test_page_is_valid_html(client, vnu, family, url_name, kwargs, query):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("url_name", ["core:person", "core:network_person"])
+@pytest.mark.parametrize("url_name", ["core:person", "core:network_person", "core:tree_person"])
 def test_not_found_page_is_valid_html(client, vnu, url_name):
     url = reverse(url_name, kwargs={"person_id": 999})
     response = client.get(url)

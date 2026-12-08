@@ -9,4 +9,6 @@ urlpatterns = [
     path("personnes/<int:person_id>/", views.person, name="person"),
     path("reseau/", views.network, name="network"),
     path("reseau/<int:person_id>/", views.network, name="network_person"),
+    path("arbre/", views.tree, name="tree"),
+    path("arbre/<int:person_id>/", views.tree, name="tree_person"),
 ]
