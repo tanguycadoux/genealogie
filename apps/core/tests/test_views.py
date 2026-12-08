@@ -152,6 +152,7 @@ def test_person_page_without_relatives(client):
     # Le lien vers le graphe en réseau centré sur la personne.
     assert "Affichages" in html
     assert f'href="/reseau/{alone.pk}/"' in html
+    assert f'href="/arbre/{alone.pk}/"' in html
 
 
 def test_unknown_person_is_a_404(client):
@@ -184,9 +185,9 @@ def test_person_page_query_count_is_fixed(client, family, django_assert_num_quer
 # Graphe en réseau : la page ne fournit que le cadre et le point de montage du module JS.
 
 
-def mount_attributes(html: str) -> dict[str, str]:
-    """Attributs data-* du point de montage [data-reseau]."""
-    start = html.index("data-reseau")
+def mount_attributes(html: str, mount: str = "data-reseau") -> dict[str, str]:
+    """Attributs data-* du point de montage ([data-reseau], [data-arbre]…)."""
+    start = html.index(mount)
     tag = html[start : html.index(">", start)]
     return dict(re.findall(r'data-([a-z-]+)="([^"]*)"', tag))
 
@@ -212,6 +213,8 @@ def test_network_page_centered_on_a_person(client, django_assert_num_queries):
     assert 'data-role="scope"' in html
     assert 'data-role="panel-release" hidden' in html
     assert 'data-role="reset"' in html
+    # Le lien vers l'arbre de la personne sélectionnée (au départ : le choix de l'arbre).
+    assert re.search(r'data-role="panel-tree"><a href="/arbre/"', html)
     attributes = mount_attributes(html)
     assert attributes == {
         "api": "/api/v1/reseau",
@@ -225,6 +228,7 @@ def test_network_page_centered_on_a_person(client, django_assert_num_queries):
         "whole-url": "/reseau/",
         "positions": "/api/v1/reseau/positions",
         "position-url": "/api/v1/reseau/positions/{id}",
+        "tree-url": "/arbre/{id}/",
         "csrf": attributes["csrf"],
     }
     # Jeton CSRF des écritures (positions) : dans la page, et le cookie est posé.
@@ -260,6 +264,100 @@ def test_network_page_passes_valid_degrees_to_the_module(client, degres, expecte
 
 def test_network_page_of_an_unknown_person_is_a_404(client):
     response = client.get(reverse("core:network_person", args=[999]))
+
+    assert response.status_code == 404
+    assert "Page introuvable" in response.content.decode()
+
+
+# Arbre classique : comme le réseau, la page ne fournit que le cadre et le point de montage.
+
+
+def tree_attributes(html: str) -> dict[str, str]:
+    return mount_attributes(html, "data-arbre")
+
+
+def test_tree_page_centered_on_a_person(client, django_assert_num_queries):
+    paul = Person.objects.create(given_names="Paul", surname="Kerivel")
+    Event.objects.create(person=paul, kind=Event.Kind.BIRTH, date="1850")
+
+    # La personne, puis ses événements principaux (avec leur lieu).
+    with django_assert_num_queries(2):
+        response = client.get(reverse("core:tree_person", args=[paul.pk]))
+
+    html = response.content.decode()
+    assert response.status_code == 200
+    assert "<title>Arbre · Paul KERIVEL · Généalogie</title>" in html
+    assert 'data-role="dates">1850 –</p>' in html
+    assert f'href="/personnes/{paul.pk}/"' in html
+    assert '<script type="module" src="/static/js/arbre/main.js"></script>' in html
+    assert "<noscript>" in html
+    # Le panneau, rempli par le module : caché au départ, liens jamais morts.
+    assert re.search(r'<aside id="arbre-panneau"[^>]*data-role="panel" hidden', html)
+    assert re.search(r'data-role="panel-network"><a href="/reseau/"', html)
+    assert tree_attributes(html) == {
+        "api": "/api/v1/arbre/{id}",
+        "search": "/api/v1/personnes",
+        "person": str(paul.pk),
+        "ancestors": "",
+        "descendants": "",
+        "siblings": "oui",
+        "min-generations": "0",
+        "max-generations": "10",
+        "person-url": "/personnes/{id}/",
+        "page-url": "/arbre/{id}/",
+        "empty-url": "/arbre/",
+        "network-url": "/reseau/{id}/",
+    }
+    # Toutes les pages de l'arbre mettent en avant le lien « Arbre » de l'en-tête, mais
+    # seule /arbre/ est la page courante.
+    assert 'aria-current="page"' not in html
+
+
+def test_tree_page_without_a_person(client, django_assert_num_queries):
+    with django_assert_num_queries(0):
+        response = client.get(reverse("core:tree"))
+
+    html = response.content.decode()
+    assert response.status_code == 200
+    assert "<title>Arbre · Généalogie</title>" in html
+    assert tree_attributes(html)["person"] == ""
+    assert re.search(r'data-role="person-link"[^>]*hidden', html)
+    assert html.count('aria-current="page"') == 1
+    assert re.search(r'<a href="/arbre/"[^>]*aria-current="page"', html)
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ({}, {"ancestors": "", "descendants": "", "siblings": "oui"}),
+        (
+            {"ascendants": "0", "descendants": "10", "fratrie": "non"},
+            {"ancestors": "0", "descendants": "10", "siblings": "non"},
+        ),
+        (
+            {"ascendants": "5", "descendants": "2", "fratrie": "oui"},
+            {"ancestors": "5", "descendants": "2", "siblings": "oui"},
+        ),
+        # Valeurs invalides : ignorées (défaut de l'API, fratrie montrée).
+        (
+            {"ascendants": "11", "descendants": "-1", "fratrie": "peut-être"},
+            {"ancestors": "", "descendants": "", "siblings": "oui"},
+        ),
+        ({"ascendants": "abc", "descendants": "2.5"}, {"ancestors": "", "descendants": ""}),
+    ],
+)
+def test_tree_page_passes_valid_settings_to_the_module(client, query, expected):
+    paul = Person.objects.create(given_names="Paul")
+
+    response = client.get(reverse("core:tree_person", args=[paul.pk]), query)
+
+    assert response.status_code == 200
+    attributes = tree_attributes(response.content.decode())
+    assert {key: attributes[key] for key in expected} == expected
+
+
+def test_tree_page_of_an_unknown_person_is_a_404(client):
+    response = client.get(reverse("core:tree_person", args=[999]))
 
     assert response.status_code == 404
     assert "Page introuvable" in response.content.decode()

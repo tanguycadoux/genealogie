@@ -78,3 +78,50 @@ export function filiationLabel(kind) {
 export function sexLabel(sex) {
   return SEX_LABELS[sex] ?? SEX_LABELS.U;
 }
+
+// Qualificatifs abrégés d'une année de vie : « v. 1850 », « av. 1900 », « ap. 1820 ».
+const SHORT_QUALIFIERS = {
+  about: "v. ",
+  estimated: "v. ",
+  calculated: "v. ",
+  between: "v. ",
+  before: "av. ",
+  to: "av. ",
+  after: "ap. ",
+  from: "ap. ",
+};
+
+/**
+ * Année d'une date, en bref : « 1850 », « v. 1850 », « av. 1900 » ; « ? » pour une date
+ * non interprétée ; vide si la date est absente.
+ */
+export function shortDate(date) {
+  if (!date) return "";
+  const year = date.interpreted ? date.text.match(/\d{3,4}/)?.[0] : null;
+  if (!year) return "?";
+  return `${SHORT_QUALIFIERS[date.qualifier] ?? ""}${year}`;
+}
+
+/** Années de vie, en bref : « 1850 – 1920 », « v. 1850 – », « – 1920 » ; vide si aucune. */
+export function lifeYears(person) {
+  const born = shortDate(person.birth?.date);
+  const died = shortDate(person.death?.date) || (person.death ? "?" : "");
+  if (!born && !died) return "";
+  return `${born} – ${died}`.trim();
+}
+
+// Nature d'un lien de fratrie (contrat : `sibling` d'une personne de l'arbre), accordée
+// au sexe : (masculin, féminin, autre ou inconnu), comme sur la fiche.
+const SIBLING_LABELS = {
+  full: ["Frère", "Sœur", "Frère ou sœur"],
+  half: ["Demi-frère", "Demi-sœur", "Demi-frère ou demi-sœur"],
+  adoptive: ["Frère adoptif", "Sœur adoptive", "Frère ou sœur adoptif"],
+  uncertain: ["Frère (lien incertain)", "Sœur (lien incertain)", "Frère ou sœur (lien incertain)"],
+};
+
+/** « Demi-sœur », « Frère adoptif »… ; null si `kind` est vide ou inconnu. */
+export function siblingLabel(kind, sex) {
+  const labels = SIBLING_LABELS[kind];
+  if (!labels) return null;
+  return sex === "M" ? labels[0] : sex === "F" ? labels[1] : labels[2];
+}

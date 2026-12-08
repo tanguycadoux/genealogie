@@ -21,6 +21,11 @@ QUERY_MAX_LENGTH = 200
 # seule, n'a pas d'intérêt pour un graphe).
 NETWORK_MIN_DEGREES = 1
 NETWORK_MAX_DEGREES = 10
+# Générations d'ascendants et de descendants proposées par l'arbre (bornes de l'API).
+TREE_MIN_GENERATIONS = 0
+TREE_MAX_GENERATIONS = 10
+# Valeurs de ``?fratrie=`` : la fratrie de la personne centrale est montrée par défaut.
+TREE_SIBLINGS = {"oui": True, "non": False}
 
 
 def home(request):
@@ -57,6 +62,7 @@ def displays(person: Person) -> list[Display]:
     """
     return [
         Display("Réseau", "hub", reverse("core:network_person", args=[person.pk])),
+        Display("Arbre", "account_tree", reverse("core:tree_person", args=[person.pk])),
     ]
 
 
@@ -71,14 +77,15 @@ def person(request, person_id):
     )
 
 
-def _network_degrees(value: str) -> int | None:
-    """Degrés demandés par ``?degres=`` ; None (défaut de l'API) s'ils sont absents ou
-    invalides : la page s'affiche quand même."""
+def _bounded_int(value: str, low: int, high: int) -> int | None:
+    """Entier d'un paramètre de la page (``?degres=``, ``?ascendants=``…) ; None (défaut de
+    l'API) s'il est absent, invalide ou hors de ``low``..``high`` : la page s'affiche
+    quand même."""
     try:
-        degrees = int(value)
+        number = int(value)
     except ValueError:
         return None
-    return degrees if NETWORK_MIN_DEGREES <= degrees <= NETWORK_MAX_DEGREES else None
+    return number if low <= number <= high else None
 
 
 def _url_template(name: str) -> str:
@@ -104,7 +111,10 @@ def network(request, person_id=None):
         "api": reverse("api-v1:network"),
         "search": reverse("api-v1:search"),
         "person": subject.pk if subject else "",
-        "degrees": _network_degrees(request.GET.get("degres", "")) or "",
+        "degrees": _bounded_int(
+            request.GET.get("degres", ""), NETWORK_MIN_DEGREES, NETWORK_MAX_DEGREES
+        )
+        or "",
         "min_degrees": NETWORK_MIN_DEGREES,
         "max_degrees": NETWORK_MAX_DEGREES,
         # Gabarits d'URL : le module remplace {id} par l'identifiant d'une personne.
@@ -113,5 +123,43 @@ def network(request, person_id=None):
         "whole_url": reverse("core:network"),
         "positions": reverse("api-v1:save_network_positions"),
         "position_url": _url_template("api-v1:release_network_position"),
+        "tree_url": _url_template("core:tree_person"),
     }
     return render(request, "core/network.html", {"subject": subject, "mount": mount})
+
+
+def tree(request, person_id=None):
+    """Arbre classique centré sur une personne (``/arbre/<id>/?ascendants=N&descendants=N
+    &fratrie=oui|non``), ou choix de la personne (``/arbre/``).
+
+    Comme pour le réseau, la page ne fournit que le cadre et le point de montage
+    (attributs ``data-*`` : URL de l'API et des pages, personne, réglages) ; l'arbre est
+    dessiné par le module ``static/js/arbre/``, qui ne lit que l'API. Un réglage absent ou
+    invalide est ignoré (défaut de l'API ; fratrie montrée). Deux requêtes SQL (la
+    personne centrale et ses événements principaux), aucune sans personne.
+    """
+    subject = None
+    if person_id is not None:
+        subject = get_object_or_404(Person.objects.with_main_events(), pk=person_id)
+
+    def generations(name):
+        value = _bounded_int(request.GET.get(name, ""), TREE_MIN_GENERATIONS, TREE_MAX_GENERATIONS)
+        return "" if value is None else value
+
+    siblings = TREE_SIBLINGS.get(request.GET.get("fratrie", ""), True)
+    mount = {
+        "api": _url_template("api-v1:tree"),
+        "search": reverse("api-v1:search"),
+        "person": subject.pk if subject else "",
+        "ancestors": generations("ascendants"),
+        "descendants": generations("descendants"),
+        "siblings": "oui" if siblings else "non",
+        "min_generations": TREE_MIN_GENERATIONS,
+        "max_generations": TREE_MAX_GENERATIONS,
+        # Gabarits d'URL : le module remplace {id} par l'identifiant d'une personne.
+        "person_url": _url_template("core:person"),
+        "page_url": _url_template("core:tree_person"),
+        "empty_url": reverse("core:tree"),
+        "network_url": _url_template("core:network_person"),
+    }
+    return render(request, "core/tree.html", {"subject": subject, "mount": mount})

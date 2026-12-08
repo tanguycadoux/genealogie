@@ -25,6 +25,7 @@
                         pour en enregistrer, DELETE pour toutes les effacer
     data-position-url   gabarit de l'URL de la position d'une personne, DELETE pour la
                         libérer (/api/v1/reseau/positions/{id})
+    data-tree-url       gabarit de l'URL de l'arbre d'une personne (/arbre/{id}/)
     data-csrf           jeton CSRF des écritures, renvoyé dans l'en-tête X-CSRFToken
   Les éléments marqués data-role (titre, commandes, graphe…) sont facultatifs : le module
   les remplit ou les branche s'ils sont présents. Ceux qui n'ont de sens qu'avec
@@ -43,6 +44,7 @@
            data-whole-url="{{ mount.whole_url }}"
            data-positions="{{ mount.positions }}"
            data-position-url="{{ mount.position_url }}"
+           data-tree-url="{{ mount.tree_url }}"
            data-csrf="{{ csrf_token }}">
     <header class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <div class="flex flex-col gap-0.5">
@@ -127,8 +129,8 @@
     {% comment %}
     Panneau de la personne sélectionnée, rempli par le module. Sur grand écran, contain-size :
     sa hauteur suit celle du graphe (il défile au besoin) au lieu de l'agrandir.
-    Le lien « Ouvrir la fiche »
-    reçoit l'adresse de la fiche à chaque sélection (au départ, l'accueil : jamais de lien mort).
+    Les liens « Ouvrir la fiche » et « Arbre » reçoivent l'adresse de la personne à chaque
+    sélection (au départ, l'accueil et le choix de l'arbre : jamais de lien mort).
     {% endcomment %}
     <aside id="reseau-panneau" aria-labelledby="reseau-panneau-titre" data-role="panel" hidden
            class="fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-4 overflow-y-auto rounded-t-2xl border-t border-outline-variant bg-surface-container-low p-4 shadow-lg lg:static lg:z-auto lg:max-h-none lg:w-80 lg:shrink-0 lg:rounded-xl lg:border lg:shadow-none lg:contain-size">
@@ -146,6 +148,8 @@
         <span data-role="panel-center">{% include "components/button.html" with label="Centrer le réseau ici" icon="center_focus_strong" only %}</span>
         {% url "core:home" as placeholder_url %}
         <span data-role="panel-link">{% include "components/button.html" with label="Ouvrir la fiche" icon="person" href=placeholder_url variant="tonal" only %}</span>
+        {% url "core:tree" as tree_placeholder_url %}
+        <span data-role="panel-tree">{% include "components/button.html" with label="Arbre" icon="account_tree" href=tree_placeholder_url variant="outlined" only %}</span>
         {# Pour une personne placée à la main (épinglée) seulement. #}
         <span data-role="panel-release" hidden>{% include "components/button.html" with label="Libérer la position" icon="keep_off" variant="outlined" only %}</span>
       </div>

@@ -1,7 +1,7 @@
 // Panneau latéral du graphe en réseau : le résumé de la personne sélectionnée (identité,
 // naissance, décès, proches présents dans le graphe), la portée du réseau proche mis en
 // évidence, et ses actions : centrer le réseau sur elle, ouvrir sa fiche, libérer sa
-// position si elle a été placée à la main.
+// position si elle a été placée à la main, voir son arbre.
 //
 // Le balisage du panneau est dans la page (éléments [data-role="panel…"], voir
 // apps/core/templates/core/network.html) ; ce module le remplit et y branche les
@@ -29,6 +29,7 @@ export function createPanel(find, config, { onSelect, onCenter, onScope, onRelea
     close: find("panel-close")?.querySelector("button"),
     center: find("panel-center")?.querySelector("button"),
     link: find("panel-link")?.querySelector("a"),
+    tree: find("panel-tree")?.querySelector("a"),
     release: find("panel-release"),
     scope: find("scope"),
     scopeValue: find("scope-value"),
@@ -126,6 +127,7 @@ export function createPanel(find, config, { onSelect, onCenter, onScope, onRelea
     }
     if (ui.more) ui.more.hidden = !expandable;
     if (ui.link) ui.link.href = urlFor(config.personUrl, person.id);
+    if (ui.tree && config.treeUrl) ui.tree.href = urlFor(config.treeUrl, person.id);
     // Le réseau est déjà centré sur la personne centrale.
     if (ui.center) ui.center.disabled = central;
     if (ui.release) ui.release.hidden = !pinned;

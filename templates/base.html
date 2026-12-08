@@ -41,6 +41,18 @@
             </a>
             {% endwith %}
           </li>
+          {% url 'core:tree' as tree_url %}
+          {# Mis en avant sur toutes les pages de l'arbre ; « page courante » sur /arbre/ (choix de la personne). #}
+          <li>
+            {% with view=request.resolver_match.url_name %}
+            <a href="{{ tree_url }}"
+               class="inline-flex h-10 items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium {% if view == 'tree' or view == 'tree_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
+               {% if request.path == tree_url %}aria-current="page"{% endif %}>
+              {% include "components/icon.html" with name="account_tree" class="text-lg/none" %}
+              <span class="sr-only sm:not-sr-only">Arbre</span>
+            </a>
+            {% endwith %}
+          </li>
           <li>
             <a href="{% url 'admin:index' %}"
                class="inline-flex h-10 items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium text-on-surface-variant hover:bg-surface-container-high">

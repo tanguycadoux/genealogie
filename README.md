@@ -40,7 +40,7 @@ L'accueil cherche une personne par son nom ou ses prénoms, sans tenir compte de
 
 ### Graphe en réseau
 
-Le bouton « Réseau » de la fiche (ou le lien « Réseau » de l'en-tête, pour le réseau entier) montre la famille sous forme de graphe de forces, où la position n'a pas de sens particulier (l'arbre vertical viendra à part, avec M6) : chaque personne est un nœud (carré pour un homme, rond pour une femme, losange pour un sexe inconnu), chaque couple un petit point relié aux deux partenaires et à leurs enfants (en pointillés : filiation adoptive, d'accueil ou de nature inconnue). La personne centrale est entourée d'un halo ; un anneau en pointillés signale une personne qui a d'autres proches hors du graphe.
+Le bouton « Réseau » de la fiche (ou le lien « Réseau » de l'en-tête, pour le réseau entier) montre la famille sous forme de graphe de forces, où la position n'a pas de sens particulier (l'arbre par générations est à part, voir [Arbre](#arbre)) : chaque personne est un nœud (carré pour un homme, rond pour une femme, losange pour un sexe inconnu), chaque couple un petit point relié aux deux partenaires et à leurs enfants (en pointillés : filiation adoptive, d'accueil ou de nature inconnue). La personne centrale est entourée d'un halo ; un anneau en pointillés signale une personne qui a d'autres proches hors du graphe.
 
 - `/reseau/<id>/` : le graphe centré sur une personne, à 2 degrés par défaut (un degré : un saut vers un parent, un enfant ou un conjoint) ; le curseur « Degrés » va de 1 à 10 (`?degres=N` dans l'adresse). `/reseau/` : le réseau entier.
 - **Cliquer sur une personne** (ou Entrée au clavier) ouvre son **panneau** (à droite, ou en bas sur un téléphone) : sexe, naissance et décès, parents, conjoints, enfants, frères et sœurs présents dans le graphe (chacun cliquable), et deux boutons, « Centrer le réseau ici » et « Ouvrir la fiche ». Son **réseau proche** est mis en évidence, le reste atténué ; le curseur « Proches mis en évidence » règle la portée : 1 pour ses parents, frères et sœurs, conjoints et enfants, chaque cran ajoutant les mêmes proches de chacun d'eux (jusqu'à 4). Échap, « Fermer » ou un clic sur le fond ferment le panneau.
@@ -50,7 +50,18 @@ Le bouton « Réseau » de la fiche (ou le lien « Réseau » de l'en-tête, pou
 - **La disposition est enregistrée** en base : un seul plan pour tous les réseaux, quelle que soit la personne centrale, réseau entier compris. Au chargement suivant, au recentrage ou en revenant en arrière, chacun repart de sa place ; les nouveaux venus se placent près de leurs proches. Les positions calculées par les forces sont aussi gardées, une fois le graphe au repos, pour retrouver le même dessin. « Réinitialiser la disposition » (avec confirmation) efface tout et relance les forces. Si l'enregistrement échoue (serveur arrêté…), un message discret le dit, et le graphe reste utilisable.
 - Avec le réglage système « réduire les animations », le graphe s'affiche directement à sa place, sans animation.
 
-Le graphe est dessiné en JavaScript (sans JavaScript, la page renvoie à la recherche et aux fiches) avec [D3.js](https://d3js.org/), servi localement (voir [D3.js](#d3js)).
+Le graphe est dessiné en JavaScript (sans JavaScript, la page renvoie à la recherche et aux fiches) avec [D3.js](https://d3js.org/), servi localement (voir [D3.js](#d3js)). Le panneau d'une personne mène aussi à son arbre.
+
+### Arbre
+
+Le bouton « Arbre » de la fiche (ou du panneau du réseau, ou le lien « Arbre » de l'en-tête, qui demande de choisir une personne) montre l'**arbre classique** : la personne centrale au milieu, ses ascendants au-dessus et ses descendants au-dessous, une génération par ligne. Les positions sont calculées (rien à glisser, rien d'enregistré) et les traits ne se croisent pas.
+
+- `/arbre/<id>/` : l'arbre centré sur une personne, 3 générations d'ascendants et 3 de descendants par défaut ; les curseurs « Ascendants » et « Descendants » vont de 0 à 10 (`?ascendants=N&descendants=N`), la case « Frères et sœurs » montre la fratrie de la personne centrale (cochée par défaut ; `?fratrie=non` pour la cacher). `/arbre/` : choisir une personne par la recherche.
+- Chaque personne est une carte (prénoms, nom, années de vie ; un carré pour un homme, un rond pour une femme, un losange pour un sexe inconnu). Un **point entre deux conjoints** marque leur union ; leurs enfants en partent. Un ascendant remarié a son autre conjoint à côté de lui, du côté extérieur ; une personne de la descendance a tous ses conjoints à sa droite, chaque union avec ses enfants : les demi-frères et sœurs sont rattachés à la bonne union. Quand un autre conjoint s'intercale, le trait de l'union passe au-dessus des cartes, avec son point. Un parent seul (l'autre inconnu) : les enfants partent de sa carte.
+- La **fratrie** est sur la ligne de la personne centrale, chacun relié à l'union dont il est issu : germains à gauche, demi-frères et sœurs du côté du parent commun, adoptifs et liens incertains reconnaissables à leur trait (tirets : filiation adoptive, d'accueil ou autre ; pointillés : filiation de nature inconnue).
+- **Implexe** : une personne atteinte par plusieurs chemins (cousins mariés…) a une carte à chacune de ses places, avec une pastille « ×2 » (le nombre de places). Ses ascendants (ou descendants) ne sont dessinés qu'une fois, à la place la plus proche de la personne centrale ; ses autres cartes, à bord en tirets, sont des renvois. La sélectionner encadre toutes ses places.
+- **Cliquer sur une personne** (ou Entrée au clavier) ouvre son panneau : sexe, naissance et décès, place dans l'arbre, et les boutons « Centrer l'arbre ici », « Ouvrir la fiche » et « Réseau ». **Double-cliquer** recentre l'arbre sur elle. L'adresse suit (`/arbre/<id>/`, `?selection=`) : précédent et suivant du navigateur fonctionnent.
+- Survoler une personne montre ses dates et lieux ; molette ou pincement pour zoomer, glisser le fond pour se déplacer ; « Personne centrale » et « Tout voir » recentrent la vue. Un grand arbre s'ouvre sur la personne centrale, un petit en entier.
 
 Les données s'importent d'un fichier GEDCOM (voir [Import d'un fichier GEDCOM](#import-dun-fichier-gedcom)) ou se saisissent dans l'administration, avec le compte créé par `createsuperuser` : personnes, unions (partenaires et enfants), événements, lieux, sources et citations. Les dates s'écrivent en français, y compris incertaines : « 12/03/1901 », « mars 1901 », « v. 1850 », « avant 1900 », « entre 1820 et 1825 »…
 
@@ -149,7 +160,7 @@ Le script télécharge l'archive, vérifie son empreinte (et s'arrête si elle n
 
 - `config/` : réglages et routes du projet.
 - `apps/` : les applications Django (`apps/genealogy` : le domaine et sa saisie par l'administration ; `apps/core` : pages générales ; `apps/gedcom` : import GEDCOM ; `apps/geocoding` : géocodage des lieux ; `apps/api` : l'API JSON des affichages ; `apps/layouts` : la disposition enregistrée des affichages, aujourd'hui les positions du graphe en réseau).
-- `templates/`, `static/` : gabarits et fichiers statiques communs ; `static/js/` : les modules JavaScript des affichages (`reseau/`) et leur code commun (`shared/`) ; `static/vendor/` : D3.js.
+- `templates/`, `static/` : gabarits et fichiers statiques communs ; `static/js/` : les modules JavaScript des affichages (`reseau/`, `arbre/`) et leur code commun (`shared/`) ; `static/vendor/` : D3.js.
 
 Les couches, les règles de dépendances et leur vérification sont décrites dans [docs/architecture.md](docs/architecture.md).
 
