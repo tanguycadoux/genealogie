@@ -125,7 +125,11 @@ export function anchors({ persons, unions, filiations }) {
  */
 export function lifeBar(person, anchor, estimated, witnessed = [], now = today()) {
   if (estimated) {
-    return { undated: true, top: anchor, bottom: anchor + UNDATED_YEARS, marks: [] };
+    // Jamais au-delà d'aujourd'hui : sans décès connu, la personne est en vie (barre
+    // jusqu'à aujourd'hui) ; une place estimée dans le futur est ramenée en deçà.
+    const bottom = person.death ? Math.min(anchor + UNDATED_YEARS, now) : now;
+    const top = Math.min(anchor, bottom - OPEN_YEARS);
+    return { undated: true, top, bottom, marks: [] };
   }
   const born = bounds(person.birth?.date);
   const died = bounds(person.death?.date);
