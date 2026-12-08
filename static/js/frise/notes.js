@@ -25,6 +25,6 @@ export function dateNotes(person) {
   }
   if (person.birth?.kind === "baptism") notes.push("Naissance inconnue : la barre part du baptême");
   if (person.death?.kind === "burial") notes.push("Décès inconnu : la barre finit à l'inhumation");
-  if (!person.death) notes.push("Aucun décès connu");
+  if (!person.death) notes.push("Aucun décès connu : considérée comme en vie");
   return notes;
 }

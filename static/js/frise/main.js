@@ -1,4 +1,4 @@
-// Frise verticale descendante (#17) : point d'entrée du module.
+// Frise verticale (#17), le temps de haut en bas : point d'entrée du module.
 //
 // Le module ne parle qu'à l'API (GET /api/v1/frise/{id}, et /api/v1/personnes pour la
 // recherche). La page lui fournit un point de montage, l'élément [data-frise] (voir
@@ -6,7 +6,7 @@
 //
 // Même ergonomie que l'arbre : un clic (ou Entrée) sélectionne et ouvre le panneau, un
 // double-clic centre la frise sur la personne ; Échap, « Fermer » ou un clic sur le
-// fond ferment. L'adresse suit : ancêtre et réglages (une entrée d'historique par
+// fond ferment. L'adresse suit : personne centrale et réglages (une entrée d'historique par
 // changement), sélection (?selection=, sans nouvelle entrée). Le zoom n'y est pas.
 // Rien n'est enregistré.
 
@@ -16,6 +16,10 @@ import { setUpSearch } from "../shared/search.js";
 import { layoutTimeline } from "./layout.js";
 import { createPanel } from "./panel.js";
 import { createView } from "./view.js";
+
+// Générations d'ascendants demandées quand l'adresse n'en précise pas (comme l'arbre ; l'API,
+// elle, n'en donne aucune par défaut).
+const DEFAULT_ANCESTORS = 3;
 
 for (const mount of document.querySelectorAll("[data-frise]")) {
   start(mount);
@@ -47,6 +51,8 @@ function start(mount) {
     graph: role("graph"),
     tooltip: role("tooltip"),
     help: role("help"),
+    ancestors: role("ancestors"),
+    ancestorsValue: role("ancestors-value"),
     descendants: role("descendants"),
     descendantsValue: role("descendants-value"),
     partners: role("partners"),
@@ -68,6 +74,7 @@ function start(mount) {
 
   let state = {
     person: integer(mount.dataset.person),
+    ancestors: integer(mount.dataset.ancestors),
     descendants: integer(mount.dataset.descendants),
     partners: mount.dataset.partners !== "non",
     selection: integer(new URLSearchParams(location.search).get("selection")),
@@ -103,9 +110,10 @@ function start(mount) {
     onClose: () => select(null, { focus: true }),
   });
 
-  function pageUrl({ person, descendants, partners, selection }) {
+  function pageUrl({ person, ancestors, descendants, partners, selection }) {
     if (person === null) return config.emptyUrl;
     const params = new URLSearchParams();
+    if (ancestors !== null) params.set("ascendants", ancestors);
     if (descendants !== null) params.set("descendants", descendants);
     if (!partners) params.set("conjoints", "non");
     if (selection !== null) params.set("selection", selection);
@@ -149,9 +157,13 @@ function start(mount) {
     if (ui.title) ui.title.textContent = title;
     if (ui.dates) ui.dates.textContent = root ? lifeDates(root) : "";
     document.title = `${title}${titleSuffix}`;
-    if (ui.descendants) {
-      if (data) ui.descendants.value = data.descendants;
-      if (ui.descendantsValue) ui.descendantsValue.textContent = ui.descendants.value;
+    for (const [input, output, value] of [
+      [ui.ancestors, ui.ancestorsValue, data?.ancestors],
+      [ui.descendants, ui.descendantsValue, data?.descendants],
+    ]) {
+      if (!input) continue;
+      if (value !== undefined) input.value = value;
+      if (output) output.textContent = input.value;
     }
     if (ui.partners) ui.partners.checked = state.partners;
     for (const control of [ui.zoomIn, ui.zoomOut, ui.root, ui.fit]) if (control) control.disabled = !root;
@@ -160,7 +172,9 @@ function start(mount) {
   function statusText() {
     const shown = new Set(layout.bars.map((bar) => bar.person.id));
     const plural = (count, word) => `${count} ${word}${count > 1 ? "s" : ""}`;
-    let text = `${plural(shown.size, "personne")} : descendants sur ${plural(data.descendants, "génération")}.`;
+    let text =
+      `${plural(shown.size, "personne")} : ascendants sur ${plural(data.ancestors, "génération")}, ` +
+      `descendants sur ${plural(data.descendants, "génération")}.`;
     const undated = new Set(layout.bars.filter((bar) => bar.undated).map((bar) => bar.person.id)).size;
     if (layout.undatable) {
       text += " Aucune date connue : les barres sont placées par génération, sans années.";
@@ -179,7 +193,7 @@ function start(mount) {
       if (ui.help) ui.help.hidden = true;
       panel?.hide();
       showHeader();
-      setStatus("Choisissez un ancêtre pour afficher la frise de sa descendance.");
+      setStatus("Choisissez une personne pour afficher sa frise.");
       ui.searchInput?.focus();
       return;
     }
@@ -191,7 +205,7 @@ function start(mount) {
     try {
       data = await getJSON(
         urlFor(config.api, current.person),
-        { descendants: current.descendants, conjoints: current.partners },
+        { ascendants: current.ancestors ?? DEFAULT_ANCESTORS, descendants: current.descendants, conjoints: current.partners },
         { signal },
       );
       layout = layoutTimeline(data, { partners: current.partners });
@@ -226,14 +240,20 @@ function start(mount) {
     select(null, { focus: true });
   });
 
-  ui.descendants?.addEventListener("input", () => {
-    if (ui.descendantsValue) ui.descendantsValue.textContent = ui.descendants.value;
-  });
-  ui.descendants?.addEventListener("change", () => {
-    const descendants = integer(ui.descendants.value);
-    if (state.person === null) state = { ...state, descendants };
-    else navigate({ ...state, descendants });
-  });
+  // Générations : la valeur suit le curseur ; la frise change quand on le lâche.
+  for (const [input, output, key] of [
+    [ui.ancestors, ui.ancestorsValue, "ancestors"],
+    [ui.descendants, ui.descendantsValue, "descendants"],
+  ]) {
+    input?.addEventListener("input", () => {
+      if (output) output.textContent = input.value;
+    });
+    input?.addEventListener("change", () => {
+      const value = integer(input.value);
+      if (state.person === null) state = { ...state, [key]: value };
+      else navigate({ ...state, [key]: value });
+    });
+  }
   ui.partners?.addEventListener("change", () => {
     const partners = ui.partners.checked;
     if (state.person === null) state = { ...state, partners };

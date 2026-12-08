@@ -60,7 +60,7 @@ PAGES = [
     pytest.param(
         "core:timeline_person",
         {"person_id": PAUL},
-        {"descendants": "2", "conjoints": "non"},
+        {"ascendants": "2", "descendants": "1", "conjoints": "non"},
         id="frise",
     ),
     pytest.param("core:timeline_person", {"person_id": SEUL}, {}, id="frise-sans-dates"),

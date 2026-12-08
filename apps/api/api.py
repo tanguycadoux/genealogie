@@ -70,6 +70,9 @@ MAX_GENERATIONS = 10
 
 #: Générations de descendants par défaut de la frise (au plus : MAX_GENERATIONS).
 DEFAULT_TIMELINE_DESCENDANTS = 3
+#: Générations d'ascendants par défaut de la frise : aucune (compatible avec les
+#: premiers clients, qui ne connaissaient que la descendance).
+DEFAULT_TIMELINE_ANCESTORS = 0
 
 #: Générations par défaut de la carte filtrée par personne (au plus : MAX_GENERATIONS).
 DEFAULT_MAP_GENERATIONS = 3
@@ -346,12 +349,18 @@ def tree(
 @api.get(
     "/frise/{person_id}",
     response={200: schemas.Timeline, **ERRORS},
-    summary="Frise : descendance d'un ancêtre et événements datés",
+    summary="Frise : ascendance, descendance et événements datés",
     tags=["frise"],
 )
 def timeline(
     request: HttpRequest,
     person_id: int,
+    ascendants: int = Query(
+        DEFAULT_TIMELINE_ANCESTORS,
+        ge=0,
+        le=MAX_GENERATIONS,
+        description="Générations d'ascendants (0 : aucun, par défaut).",
+    ),
     descendants: int = Query(
         DEFAULT_TIMELINE_DESCENDANTS,
         ge=0,
@@ -365,21 +374,24 @@ def timeline(
         "désignent ; avec ``false``, leur liste ``events`` est vide.",
     ),
 ):
-    """L'ancêtre choisi et ses descendants sur ``descendants`` générations, avec **tous**
-    leurs événements (dates complètes : bornes, précision, clé de tri) et ceux de leurs
-    unions, en ordre chronologique.
+    """La personne choisie, ses ascendants sur ``ascendants`` générations et ses descendants
+    sur ``descendants`` générations, avec **tous** leurs événements (dates complètes :
+    bornes, précision, clé de tri) et ceux de leurs unions, en ordre chronologique.
 
     Chaque personne se rattache à ses parents par ``filiations`` et ``unions``, comme dans
-    l'arbre. Début et fin de vie : ``birth`` (naissance, ou à défaut baptême) et ``death``
-    (décès, ou à défaut inhumation) de chaque personne ; leur ``kind`` dit lequel. Les
-    dates non interprétées sont présentes (``interpreted=false``) ; ``span`` donne
-    l'étendue des dates, pour l'axe.
+    l'arbre ; ``generations`` suit la même convention (positives vers les ascendants,
+    négatives vers les descendants). Début et fin de vie : ``birth`` (naissance, ou à
+    défaut baptême) et ``death`` (décès, ou à défaut inhumation) de chaque personne ; leur
+    ``kind`` dit lequel. Les dates non interprétées sont présentes
+    (``interpreted=false``) ; ``span`` donne l'étendue des dates, pour l'axe.
 
     Nombre de requêtes SQL borné par génération, pas par personne ni par événement.
     """
     person = _get_person(person_id)
-    value = services.descendants_timeline(person, descendants, with_partner_events=conjoints)
-    return serializers.timeline(value, descendants, conjoints)
+    value = services.person_timeline(
+        person, descendants, ancestors_generations=ascendants, with_partner_events=conjoints
+    )
+    return serializers.timeline(value, ascendants, descendants, conjoints)
 
 
 @api.get(

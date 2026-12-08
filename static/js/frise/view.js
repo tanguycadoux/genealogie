@@ -292,19 +292,16 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
     if (start.sharp) line(x - 2, y(start.to), x + BAR + 2, y(start.to), 2);
 
     if (end.missing) {
-      // Aucun trait de fin : on ne sait pas quand la vie s'arrête.
+      // Décès connu sans date : on ne sait pas quand la vie s'arrête.
       line(x + BAR / 2, y(end.from), x + BAR / 2, y(end.to), 2, "2 4");
-      if (end.status === "maybe-alive") {
-        line(x + 1, y(end.to) - 5, x + BAR / 2, y(end.to), 2);
-        line(x + BAR - 1, y(end.to) - 5, x + BAR / 2, y(end.to), 2);
-      } else {
-        shapes
-          .append("text")
-          .attr("x", x + BAR / 2).attr("y", y(end.to) + 11)
-          .attr("text-anchor", "middle")
-          .attr("class", `text-xs ${style.fill}`)
-          .text(end.status === "dead" ? "†?" : "?");
-      }
+      shapes
+        .append("text")
+        .attr("x", x + BAR / 2).attr("y", y(end.to) + 11)
+        .attr("text-anchor", "middle")
+        .attr("class", `text-xs ${style.fill}`)
+        .text("†?");
+    } else if (end.status === "alive") {
+      // En vie (aucun décès connu) : la barre va jusqu'à aujourd'hui, sans trait de fin.
     } else if (!end.sharp) {
       rect(end.from, end.to, "").attr("fill", `url(#frise-out-${sex})`);
       if (end.open) sides(end.from, end.to);
@@ -345,7 +342,8 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
       .attr("aria-controls", panelId || null)
       .attr("aria-describedby", tooltip.id || null)
       .attr("aria-label", (bar) => {
-        const who = bar.role === "root" ? ", ancêtre choisi" : bar.role === "partner" ? ", conjoint" : "";
+        const roles = { root: ", personne centrale", partner: ", conjoint", ancestor: ", ascendant" };
+        const who = roles[bar.role] ?? "";
         return `${bar.person.display_name}${who}, ${lifeYears(bar.person) || "sans date"} : afficher son résumé`;
       })
       .on("click", (event, bar) => {
@@ -534,13 +532,19 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
     actions[event.key]();
   });
 
-  /** Vue de départ : toute la période, l'ancêtre à gauche, colonnes à leur taille. */
+  /**
+   * Vue de départ : toute la période, colonnes à leur taille, à gauche si elles tiennent
+   * à l'écran ; sinon à droite, sur la personne centrale.
+   */
   function home() {
     if (!layout) return;
     view.columns = 1;
     view.zoom = Math.max(2, fitZoom());
     view.year = layout.minYear;
-    view.x = 8;
+    const room = size().width - AXIS;
+    // Trop large : la personne centrale (et ses deux colonnes suivantes) contre le bord droit.
+    const last = Math.min(layout.columns, layout.rootColumn + 3);
+    view.x = Math.min(8, room - 8 - columnX(last));
     schedule();
   }
 

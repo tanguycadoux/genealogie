@@ -381,6 +381,7 @@ def test_timeline_page_centered_on_a_person(client, django_assert_num_queries):
         "api": "/api/v1/frise/{id}",
         "search": "/api/v1/personnes",
         "person": str(paul.pk),
+        "ancestors": "",
         "descendants": "",
         "partners": "oui",
         "min-generations": "0",
@@ -405,8 +406,14 @@ def test_timeline_page_without_a_person(client, django_assert_num_queries):
 @pytest.mark.parametrize(
     ("query", "expected"),
     [
-        ({"descendants": "0", "conjoints": "non"}, {"descendants": "0", "partners": "non"}),
-        ({"descendants": "11", "conjoints": "?"}, {"descendants": "", "partners": "oui"}),
+        (
+            {"ascendants": "10", "descendants": "0", "conjoints": "non"},
+            {"ancestors": "10", "descendants": "0", "partners": "non"},
+        ),
+        (
+            {"ascendants": "11", "descendants": "-1", "conjoints": "?"},
+            {"ancestors": "", "descendants": "", "partners": "oui"},
+        ),
     ],
 )
 def test_timeline_page_passes_valid_settings_to_the_module(client, query, expected):

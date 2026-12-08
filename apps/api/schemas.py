@@ -223,13 +223,14 @@ class TimelinePerson(PersonSummary):
     """
 
     generations: list[int] = Field(
-        description="Générations relatives à l'ancêtre choisi, triées, comme dans l'arbre : "
-        "0 pour lui, −1 pour ses enfants, −2 pour ses petits-enfants… Plusieurs valeurs si la "
-        "personne descend de lui par plusieurs chemins (implexe). Vide pour un conjoint hors "
-        "lignée."
+        description="Générations relatives à la personne centrale, triées, comme dans "
+        "l'arbre : 0 pour elle, positives pour les ascendants (+1 parents, +2 "
+        "grands-parents…), négatives pour les descendants (−1 enfants, −2 petits-enfants…). "
+        "Plusieurs valeurs si la personne est atteinte par plusieurs chemins (implexe). "
+        "Vide pour un conjoint hors lignée."
     )
     implex: bool = Field(
-        description="Vrai si la personne descend de l'ancêtre par plusieurs chemins (implexe)."
+        description="Vrai si la personne est atteinte par plusieurs chemins (implexe)."
     )
     events: list[Event] = Field(
         description="Tous les événements dont la personne est le sujet, en ordre "
@@ -268,16 +269,19 @@ class TimeSpan(Schema):
 
 
 class Timeline(Schema):
-    """Frise : la descendance d'un ancêtre, avec tous les événements de chacun."""
+    """Frise : l'ascendance et la descendance d'une personne, avec tous les événements
+    de chacun."""
 
-    root: int = Field(description="Identifiant de l'ancêtre choisi.")
+    root: int = Field(description="Identifiant de la personne centrale.")
+    ancestors: int = Field(description="Nombre de générations d'ascendants demandé.")
     descendants: int = Field(description="Nombre de générations de descendants demandé.")
     partner_events: bool = Field(
         description="Vrai si les événements des conjoints hors lignée sont inclus."
     )
     span: TimeSpan = Field(description="Étendue dans le temps, pour l'axe.")
     persons: list[TimelinePerson] = Field(
-        description="L'ancêtre, ses descendants et leurs conjoints, chacun une seule fois, "
+        description="La personne centrale, ses ascendants, ses descendants et leurs conjoints, "
+        "chacun une seule fois, "
         "par id croissant."
     )
     unions: list[TimelineUnion] = Field(
@@ -285,7 +289,7 @@ class Timeline(Schema):
         "qui relient les générations, les remariages et les unions sans enfant."
     )
     filiations: list[Filiation] = Field(
-        description="Liens enfant → union de la descendance, triés par union puis enfant : "
+        description="Liens enfant → union de la lignée, triés par union puis enfant : "
         "ils rattachent chaque personne à ses parents."
     )
 

@@ -15,7 +15,8 @@
   Le module ne lit que l'API ; la page lui donne, en attributs data-* :
     data-api            gabarit de l'URL de l'API de la frise (/api/v1/frise/{id})
     data-search         URL de la recherche de personnes (/api/v1/personnes)
-    data-person         identifiant de l'ancêtre ; vide : à choisir par la recherche
+    data-person         identifiant de la personne centrale ; vide : à choisir par la recherche
+    data-ancestors      générations d'ascendants (?ascendants=) ; vide : 3, comme l'arbre
     data-descendants    générations de descendants (?descendants=) ; vide : défaut de l'API
     data-partners       « oui » ou « non » (?conjoints=) : montrer les conjoints
     data-min-generations, data-max-generations  bornes du réglage des générations
@@ -32,6 +33,7 @@
            data-api="{{ mount.api }}"
            data-search="{{ mount.search }}"
            data-person="{{ mount.person }}"
+           data-ancestors="{{ mount.ancestors }}"
            data-descendants="{{ mount.descendants }}"
            data-partners="{{ mount.partners }}"
            data-min-generations="{{ mount.min_generations }}"
@@ -65,9 +67,9 @@
     </noscript>
 
     <div class="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-end" data-role="controls" hidden>
-      <form class="relative flex flex-1 items-end gap-2" role="search" data-role="search-form">
+      <form class="relative flex min-w-64 flex-1 items-end gap-2" role="search" data-role="search-form">
         <div class="flex flex-1 flex-col gap-1">
-          <label for="frise-recherche" class="text-sm font-medium text-on-surface-variant">Partir d'un ancêtre</label>
+          <label for="frise-recherche" class="text-sm font-medium text-on-surface-variant">Centrer sur une personne</label>
           <input type="search" id="frise-recherche" name="q" maxlength="200" autocomplete="off"
                  placeholder="Nom ou prénoms" data-role="search-input"
                  class="h-10 w-full rounded-full border border-outline bg-surface px-4 text-on-surface placeholder:text-on-surface-variant focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
@@ -78,6 +80,15 @@
       </form>
 
       <div class="flex flex-wrap items-end gap-3">
+        <div class="flex flex-col gap-1">
+          <p class="text-sm font-medium text-on-surface-variant">
+            <label for="frise-ascendants">Ascendants</label> :
+            <output for="frise-ascendants" data-role="ancestors-value">{% if mount.ancestors != "" %}{{ mount.ancestors }}{% else %}–{% endif %}</output>
+          </p>
+          <input type="range" id="frise-ascendants" min="{{ mount.min_generations }}" max="{{ mount.max_generations }}" step="1"
+                 value="{% if mount.ancestors != "" %}{{ mount.ancestors }}{% else %}{{ mount.min_generations }}{% endif %}" data-role="ancestors"
+                 class="h-10 w-32 accent-primary">
+        </div>
         <div class="flex flex-col gap-1">
           <p class="text-sm font-medium text-on-surface-variant">
             <label for="frise-descendants">Descendants</label> :
@@ -107,7 +118,7 @@
         <div class="flex flex-wrap items-center">
           <span data-role="zoom-in">{% include "components/button.html" with label="Zoomer" icon="zoom_in" variant="text" only %}</span>
           <span data-role="zoom-out">{% include "components/button.html" with label="Dézoomer" icon="zoom_out" variant="text" only %}</span>
-          <span data-role="root">{% include "components/button.html" with label="Ancêtre" icon="center_focus_strong" variant="text" only %}</span>
+          <span data-role="root">{% include "components/button.html" with label="Personne centrale" icon="center_focus_strong" variant="text" only %}</span>
           <span data-role="fit">{% include "components/button.html" with label="Tout voir" icon="fit_screen" variant="text" only %}</span>
         </div>
       </div>
@@ -171,7 +182,10 @@
           <svg class="h-5 w-3" viewBox="0 0 12 20" aria-hidden="true"><path d="M2.5 0V10M9.5 0V10" class="stroke-outline" stroke-dasharray="3 3"/><rect x="2" y="10" width="8" height="10" class="fill-outline"/></svg>Bords en tirets : « avant » ou « après »
         </li>
         <li class="flex items-center gap-1">
-          <svg class="h-5 w-3" viewBox="0 0 12 20" aria-hidden="true"><rect x="2" width="8" height="9" class="fill-outline"/><path d="M6 10V20" class="stroke-outline" stroke-width="2" stroke-dasharray="2 4"/></svg>Pointillés : date inconnue (flèche : peut-être en vie)
+          <svg class="h-5 w-3" viewBox="0 0 12 20" aria-hidden="true"><rect x="2" width="8" height="9" class="fill-outline"/><path d="M6 10V20" class="stroke-outline" stroke-width="2" stroke-dasharray="2 4"/></svg>Pointillés : date inconnue ; †? : décès connu, sans date
+        </li>
+        <li class="flex items-center gap-1">
+          <svg class="h-5 w-3" viewBox="0 0 12 20" aria-hidden="true"><rect x="2" width="8" height="20" class="fill-outline"/></svg>Barre pleine jusqu'à aujourd'hui : aucun décès connu, donc en vie
         </li>
         <li class="flex items-center gap-1">
           <svg class="h-5 w-3" viewBox="0 0 12 20" aria-hidden="true"><rect x="2" y="1" width="8" height="18" class="fill-none stroke-outline" stroke-width="1.5" stroke-dasharray="2 4"/></svg>Aucune date
@@ -184,11 +198,12 @@
         </li>
       </ul>
       <p>
-        Le temps descend. Un trait part d'un parent à la naissance de chaque enfant, avec un
-        point sur la barre de l'autre parent ; les enfants sont rangés du plus jeune au plus
-        âgé. Molette ou pincement pour zoomer sur le temps, glisser pour se déplacer (au
+        Le temps descend : les ascendants sont au-dessus, à gauche de la personne centrale
+        (ses parents juste avant elle), les descendants au-dessous, à droite. Un trait part d'un
+        parent à la naissance de chaque enfant, avec un point sur la barre de l'autre parent ;
+        les enfants sont rangés du plus jeune au plus âgé. Molette ou pincement pour zoomer sur le temps, glisser pour se déplacer (au
         clavier : flèches, plus et moins). Cliquez sur une personne (ou Entrée) pour afficher
-        son résumé ; double-cliquez (ou « Centrer la frise ici ») pour partir d'elle.
+        son résumé ; double-cliquez (ou « Centrer la frise ici ») pour centrer la frise sur elle.
       </p>
     </div>
   </section>

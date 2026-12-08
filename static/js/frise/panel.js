@@ -10,7 +10,8 @@ import { dateNotes } from "./notes.js";
 
 function generationLabel(generation) {
   const count = Math.abs(generation);
-  return count ? `${count} génération${count > 1 ? "s" : ""} après l'ancêtre` : "ancêtre choisi";
+  if (!count) return "personne centrale";
+  return `${count} génération${count > 1 ? "s" : ""} ${generation > 0 ? "avant" : "après"} la personne centrale`;
 }
 
 /** Branche le panneau. Rappels : `onCenter(person)`, `onClose()`. */

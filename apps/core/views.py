@@ -26,7 +26,7 @@ TREE_MIN_GENERATIONS = 0
 TREE_MAX_GENERATIONS = 10
 # Valeurs de ``?fratrie=`` : la fratrie de la personne centrale est montrée par défaut.
 TREE_SIBLINGS = {"oui": True, "non": False}
-# Générations de descendants proposées par la frise (bornes de l'API).
+# Générations d'ascendants et de descendants proposées par la frise (bornes de l'API).
 TIMELINE_MIN_GENERATIONS = 0
 TIMELINE_MAX_GENERATIONS = 10
 # Valeurs de ``?conjoints=`` : les conjoints sont montrés par défaut.
@@ -174,8 +174,8 @@ def tree(request, person_id=None):
 
 
 def timeline(request, person_id=None):
-    """Frise verticale de la descendance d'un ancêtre (``/frise/<id>/?descendants=N
-    &conjoints=oui|non``), ou choix de l'ancêtre (``/frise/``).
+    """Frise verticale centrée sur une personne, le temps de haut en bas (``/frise/<id>/
+    ?ascendants=N&descendants=N&conjoints=oui|non``), ou choix de la personne (``/frise/``).
 
     Comme pour l'arbre, la page ne fournit que le cadre et le point de montage ; la frise
     est dessinée par le module ``static/js/frise/``, qui ne lit que l'API. Un réglage
@@ -184,15 +184,20 @@ def timeline(request, person_id=None):
     subject = None
     if person_id is not None:
         subject = get_object_or_404(Person.objects.with_main_events(), pk=person_id)
-    descendants = _bounded_int(
-        request.GET.get("descendants", ""), TIMELINE_MIN_GENERATIONS, TIMELINE_MAX_GENERATIONS
-    )
+
+    def generations(name):
+        value = _bounded_int(
+            request.GET.get(name, ""), TIMELINE_MIN_GENERATIONS, TIMELINE_MAX_GENERATIONS
+        )
+        return "" if value is None else value
+
     partners = TIMELINE_PARTNERS.get(request.GET.get("conjoints", ""), True)
     mount = {
         "api": _url_template("api-v1:timeline"),
         "search": reverse("api-v1:search"),
         "person": subject.pk if subject else "",
-        "descendants": "" if descendants is None else descendants,
+        "ancestors": generations("ascendants"),
+        "descendants": generations("descendants"),
         "partners": "oui" if partners else "non",
         "min_generations": TIMELINE_MIN_GENERATIONS,
         "max_generations": TIMELINE_MAX_GENERATIONS,

@@ -62,7 +62,7 @@ def test_timeline_gathers_all_events_in_chronological_order(family):
     work = event(OCCUPATION, jean, "1875")
     marriage = event(MARRIAGE, family["u_parents"], "1876")
 
-    timeline = services.descendants_timeline(jean, 2)
+    timeline = services.person_timeline(jean, 2)
 
     assert timeline.person_events[jean.pk] == [birth, work, death, undated, uninterpreted]
     assert timeline.union_events[family["u_parents"].pk] == [marriage]
@@ -74,7 +74,7 @@ def test_timeline_without_partner_events(family):
     event(BIRTH, family["Marie"], "1852")
     event(BIRTH, family["Paul"], "1877")
 
-    timeline = services.descendants_timeline(family["Jean"], 1, with_partner_events=False)
+    timeline = services.person_timeline(family["Jean"], 1, with_partner_events=False)
 
     assert timeline.person_events[family["Marie"].pk] == []
     assert len(timeline.person_events[family["Paul"].pk]) == 1
@@ -83,11 +83,26 @@ def test_timeline_without_partner_events(family):
 
 
 def test_timeline_limited_in_generations(family):
-    timeline = services.descendants_timeline(family["Jean"], 1)
+    timeline = services.person_timeline(family["Jean"], 1)
 
     assert "Tom" not in names(timeline.tree.people.values())
     # L'union de la dernière génération est là (avec Anne), sans sa filiation vers Tom.
     assert family["u_paul"].pk in timeline.union_events
+
+
+def test_timeline_with_ancestors(family):
+    """Les ascendants sont dans la frise avec leurs événements et ceux de leur union."""
+    paul = family["Paul"]
+    jean = family["Jean"]
+    birth = event(BIRTH, jean, "1850")
+    marriage = event(MARRIAGE, family["u_parents"], "1876")
+
+    timeline = services.person_timeline(paul, 1, ancestors_generations=1)
+
+    assert {"Jean", "Marie", "Paul", "Anne", "Tom"} <= names(timeline.tree.people.values())
+    assert timeline.person_events[jean.pk] == [birth]
+    assert timeline.union_events[family["u_parents"].pk] == [marriage]
+    assert set(timeline.tree.ancestors.nodes) == {paul.pk, jean.pk, family["Marie"].pk}
 
 
 def build_descendance(depth: int, width: int) -> Person:
@@ -110,6 +125,15 @@ def build_descendance(depth: int, width: int) -> Person:
     return root
 
 
+def test_timeline_queries_with_ancestors_add_one_per_generation(django_assert_max_num_queries):
+    root = build_descendance(2, 2)
+    child = Person.objects.filter(filiations__union__partner1=root).first()
+
+    # Une requête par génération d'ascendants s'ajoute à celles de la descendance.
+    with django_assert_max_num_queries(1 + 2 * 1 + 3 + 2):
+        services.person_timeline(child, 1, ancestors_generations=1)
+
+
 @pytest.mark.parametrize("width", [1, 3])
 def test_timeline_queries_are_bounded_by_generation(django_assert_max_num_queries, width):
     root = build_descendance(3, width)
@@ -117,7 +141,7 @@ def test_timeline_queries_are_bounded_by_generation(django_assert_max_num_querie
     # Descendants (2 par génération), unions de la lignée (1), événements principaux (2),
     # puis tous les événements des personnes (1) et des unions (1).
     with django_assert_max_num_queries(2 * 3 + 3 + 2):
-        timeline = services.descendants_timeline(root, 3)
+        timeline = services.person_timeline(root, 3)
     with django_assert_max_num_queries(0):
         for p in timeline.tree.people.values():
             _ = (p.birth, p.death)

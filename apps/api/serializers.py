@@ -137,16 +137,25 @@ def _span(events: list[Event]) -> schemas.TimeSpan:
     )
 
 
-def timeline(value: Timeline, descendants: int, partner_events: bool) -> schemas.Timeline:
-    """La frise, avec la convention des générations de l'arbre : 0 pour l'ancêtre, −1 pour
-    ses enfants… (voir :class:`schemas.TimelinePerson`)."""
+def timeline(
+    value: Timeline, ancestors: int, descendants: int, partner_events: bool
+) -> schemas.Timeline:
+    """La frise, avec la convention des générations de l'arbre : 0 pour la personne
+    centrale, +1 pour ses parents, −1 pour ses enfants… (voir
+    :class:`schemas.TimelinePerson`)."""
     tree = value.tree
-    nodes = tree.descendants.nodes
+    generations: dict[int, set[int]] = {}
+    implex: set[int] = set()
+    for sign, side in ((1, tree.ancestors), (-1, tree.descendants)):
+        for pk, node in side.nodes.items():
+            generations.setdefault(pk, set()).update(sign * g for g in node.generations)
+            if node.is_implex:
+                implex.add(pk)
     persons = [
         schemas.TimelinePerson(
             **person_fields(p),
-            generations=sorted(-g for g in nodes[pk].generations) if pk in nodes else [],
-            implex=pk in nodes and nodes[pk].is_implex,
+            generations=sorted(generations.get(pk, ())),
+            implex=pk in implex,
             events=[schemas.Event(**detailed_event_fields(e)) for e in value.person_events[pk]],
         )
         for pk, p in sorted(tree.people.items())
@@ -165,6 +174,7 @@ def timeline(value: Timeline, descendants: int, partner_events: bool) -> schemas
     ]
     return schemas.Timeline(
         root=tree.root.pk,
+        ancestors=ancestors,
         descendants=descendants,
         partner_events=partner_events,
         span=_span(every_event),

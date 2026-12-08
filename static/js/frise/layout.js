@@ -1,15 +1,21 @@
 // Disposition de la frise : une colonne par barre de vie, de gauche à droite ; la
 // position verticale est le temps (life.js). Aucune dépendance (ni D3, ni DOM).
 //
-// Ordre des colonnes (parcours en profondeur) : une personne de la lignée, ses conjoints
-// (dans l'ordre de leurs unions), puis ses enfants **du plus jeune au plus âgé**, chacun
-// suivi de sa propre descendance. Le trait vers un enfant part de son parent, à la
-// hauteur de sa naissance : les colonnes qu'il franchit sont celles de ses cadets, qui
-// ne sont pas encore nés à cette hauteur. Les traits ne traversent donc pas les barres
-// de la descendance (sauf dates incohérentes, ou conjoint plus âgé).
+// Descendance, de gauche à droite : une personne de la lignée, ses conjoints (dans
+// l'ordre de leurs unions), puis ses enfants **du plus jeune au plus âgé**, chacun suivi
+// de sa propre descendance. Le trait vers un enfant part de son parent, à la hauteur de
+// sa naissance : les colonnes qu'il franchit sont celles de ses cadets, qui ne sont pas
+// encore nés à cette hauteur. Les traits ne traversent donc pas les barres de la
+// descendance (sauf dates incohérentes, ou conjoint plus âgé).
 //
-// Implexe (comme l'arbre) : une barre par place ; la descendance d'une personne n'est
-// dessinée qu'à sa place la plus proche de l'ancêtre, les autres sont des renvois.
+// Ascendance, à gauche de la personne centrale : ses parents sont dans les deux colonnes
+// qui la précèdent, leurs propres parents juste avant eux, côté du père puis côté de la
+// mère, comme un arbre dont les feuilles sont à gauche. L'axe vertical étant le temps,
+// les ascendants sont plus haut que leurs enfants sans autre règle.
+//
+// Implexe (comme l'arbre) : une barre par place ; les proches d'une personne ne sont
+// dessinés qu'à sa place la plus proche de la personne centrale, les autres sont des
+// renvois.
 
 import { anchors, bounds, lifeBar } from "./life.js";
 
@@ -21,8 +27,9 @@ function eventYear(event) {
 
 /**
  * Dispose la réponse de GET /api/v1/frise/{id}. `partners` : donner une barre aux
- * conjoints. Renvoie { bars, childLinks, unionLinks, columns, minYear, maxYear,
- * undatable } ; les x sont des numéros de colonne.
+ * conjoints des descendants (les parents des ascendants en ont toujours une). Renvoie
+ * { bars, childLinks, unionLinks, columns, rootColumn, minYear, maxYear, undatable } ;
+ * les x sont des numéros de colonne.
  */
 export function layoutTimeline(data, { partners: showPartners }) {
   const persons = new Map(data.persons.map((person) => [person.id, person]));
@@ -53,10 +60,18 @@ export function layoutTimeline(data, { partners: showPartners }) {
     return found.filter((year) => year !== null);
   }
 
+  const parentsOf = new Map();
+  for (const filiation of data.filiations) {
+    if (!parentsOf.has(filiation.child)) parentsOf.set(filiation.child, []);
+    parentsOf.get(filiation.child).push(filiation);
+  }
+  const unionById = new Map(data.unions.map((union) => [union.id, union]));
+
   const bars = [];
   const childLinks = [];
   const unionLinks = [];
   const expandedPeople = new Set();
+  const expandedParents = new Set();
   const expandedUnions = new Set();
 
   function addBar(id, role) {
@@ -81,10 +96,12 @@ export function layoutTimeline(data, { partners: showPartners }) {
   function visit(id, depth, role) {
     const bar = addBar(id, role);
     const person = bar.person;
-    // La place la plus proche de l'ancêtre est celle qui montre la descendance.
-    const closest = person.generations.length ? -Math.max(...person.generations) : null;
+    // La place la plus proche de la personne centrale est celle qui montre la descendance.
+    const below = person.generations.filter((generation) => generation <= 0);
+    const closest = below.length ? -Math.max(...below) : null;
     if (expandedPeople.has(id) || closest !== depth) return bar;
     expandedPeople.add(id);
+    bar.main = true;
 
     const unions = [...(unionsOf.get(id) ?? [])].sort((a, b) => unionYear(a) - unionYear(b) || a.id - b.id);
     const children = [];
@@ -118,16 +135,65 @@ export function layoutTimeline(data, { partners: showPartners }) {
     return bar;
   }
 
-  visit(data.root, 0, "root");
+  /**
+   * Les ascendants de `id` (parents, puis leurs propres parents), à placer avant lui.
+   * Renvoie les traits vers `id` : il reste à les rattacher à sa barre, qui n'existe pas
+   * encore.
+   */
+  function visitParents(id, depth) {
+    const pending = [];
+    for (const filiation of parentsOf.get(id) ?? []) {
+      const union = unionById.get(filiation.union);
+      const parents = union.partners.filter((partner) => partner !== null);
+      const placed = [];
+      for (const parent of parents) {
+        const generations = persons.get(parent).generations.filter((generation) => generation > 0);
+        // Leurs propres parents, plus à gauche, seulement à leur place la plus proche.
+        const own = !expandedParents.has(parent) && Math.min(...generations) === depth;
+        if (own) expandedParents.add(parent);
+        placed.push({ parent, own, links: own ? visitParents(parent, depth + 1) : [] });
+      }
+      const parentBars = [];
+      for (const { parent, links, own } of placed) {
+        const bar = addBar(parent, "ancestor");
+        bar.main = own;
+        for (const link of links) link.child = bar;
+        childLinks.push(...links);
+        parentBars.push(bar);
+      }
+      if (parentBars.length === 2) {
+        const married = eventYear(union.marriage);
+        unionLinks.push({
+          union,
+          from: parentBars[0],
+          to: parentBars[1],
+          year: married ?? Math.max(parentBars[0].top, parentBars[1].top),
+          dated: married !== null,
+        });
+      }
+      if (!parentBars.length) continue;
+      pending.push({ parent: parentBars[0], other: parentBars[1] ?? null, child: null, kind: filiation.kind });
+    }
+    return pending;
+  }
+
+  const rootLinks = visitParents(data.root, 1);
+  const rootBar = visit(data.root, 0, "root");
+  for (const link of rootLinks) link.child = rootBar;
+  childLinks.push(...rootLinks);
 
   const places = new Map();
   for (const bar of bars) places.set(bar.person.id, (places.get(bar.person.id) ?? 0) + 1);
-  const seen = new Set();
+  // Renvoi : une place autre que celle où la personne montre ses proches (à défaut,
+  // sa première place).
+  const hasMain = new Set(bars.filter((bar) => bar.main).map((bar) => bar.person.id));
   for (const bar of bars) {
     bar.places = places.get(bar.person.id);
-    // Renvoi : une autre place d'une personne déjà dessinée.
-    bar.repeat = seen.has(bar.person.id);
-    seen.add(bar.person.id);
+    if (!bar.main && !hasMain.has(bar.person.id)) {
+      bar.main = true;
+      hasMain.add(bar.person.id);
+    }
+    bar.repeat = !bar.main;
   }
 
   return {
@@ -135,6 +201,7 @@ export function layoutTimeline(data, { partners: showPartners }) {
     childLinks,
     unionLinks,
     columns: bars.length,
+    rootColumn: rootBar.column,
     minYear: Math.min(...bars.map((bar) => bar.top)),
     maxYear: Math.max(...bars.map((bar) => bar.bottom)),
     undatable,

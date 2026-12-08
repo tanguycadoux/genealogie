@@ -9,18 +9,16 @@
 // - « open » : une seule borne (« avant », « après »), ou aucune date utilisable : le
 //   dessin s'estompe en pointillés sur OPEN_YEARS, sans prétendre savoir où il finit.
 //
-// Fin sans décès daté (`end.status`) :
-// - « dead » : un décès (ou une inhumation) est connu, sans date utilisable ;
-// - « maybe-alive » : aucun décès connu, et né il y a moins de MAX_AGE ans : pointillés
-//   jusqu'à aujourd'hui ;
-// - « unknown » : aucun décès connu, né il y a plus longtemps : quelques pointillés
+// Fin (`end.status`) :
+// - « dated » : un décès (ou une inhumation) daté ;
+// - « dead » : un décès (ou une inhumation) est connu, sans date utilisable : pointillés
 //   après le dernier moment où on la sait en vie (événement, mariage, naissance d'un
-//   enfant).
+//   enfant), terminés par « †? » ;
+// - « alive » : ni décès ni inhumation connus : la personne est considérée comme en vie,
+//   barre pleine jusqu'à aujourd'hui, quelle que soit sa date de naissance.
 
 /** Longueur dessinée d'une extrémité ouverte (borne inconnue), en années. */
 export const OPEN_YEARS = 10;
-/** Âge au-delà duquel une personne sans décès connu n'est plus supposée vivante. */
-const MAX_AGE = 110;
 /** Écart supposé entre deux générations, pour placer une personne sans aucune date. */
 const GENERATION_YEARS = 28;
 /** Longueur de la barre d'une personne sans aucune date. */
@@ -138,13 +136,14 @@ export function lifeBar(person, anchor, estimated, witnessed = [], now = today()
     : { from: anchor - OPEN_YEARS, to: anchor, open: true, sharp: false, missing: true };
 
   let end;
+  const last = Math.max(start.to, ...known, ...witnessed);
   if (died) {
     end = { ...edge(died), status: "dated" };
+  } else if (person.death) {
+    end = { from: last, to: last + OPEN_YEARS, open: true, sharp: false, missing: true, status: "dead" };
   } else {
-    const last = Math.max(start.to, ...known, ...witnessed);
-    const status = person.death ? "dead" : born && now - anchor < MAX_AGE ? "maybe-alive" : "unknown";
-    const to = status === "maybe-alive" ? Math.max(now, last) : last + OPEN_YEARS;
-    end = { from: last, to, open: true, sharp: false, missing: true, status };
+    const present = Math.max(now, last);
+    end = { from: present, to: present, open: false, sharp: true, status: "alive" };
   }
   // Incertitudes qui se chevauchent (enfant mort en bas âge, « vers »…) : la partie
   // pleine se réduit à un point entre les deux, sans jamais s'inverser.
