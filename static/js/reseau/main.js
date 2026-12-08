@@ -49,6 +49,7 @@ function start(mount) {
     positionUrl: mount.dataset.positionUrl,
     csrf: mount.dataset.csrf,
     treeUrl: mount.dataset.treeUrl,
+    timelineUrl: mount.dataset.timelineUrl,
   };
   const role = (name) => mount.querySelector(`[data-role="${name}"]`);
   const ui = {

@@ -50,7 +50,7 @@ Le bouton « Réseau » de la fiche (ou le lien « Réseau » de l'en-tête, pou
 - **La disposition est enregistrée** en base : un seul plan pour tous les réseaux, quelle que soit la personne centrale, réseau entier compris. Au chargement suivant, au recentrage ou en revenant en arrière, chacun repart de sa place ; les nouveaux venus se placent près de leurs proches. Les positions calculées par les forces sont aussi gardées, une fois le graphe au repos, pour retrouver le même dessin. « Réinitialiser la disposition » (avec confirmation) efface tout et relance les forces. Si l'enregistrement échoue (serveur arrêté…), un message discret le dit, et le graphe reste utilisable.
 - Avec le réglage système « réduire les animations », le graphe s'affiche directement à sa place, sans animation.
 
-Le graphe est dessiné en JavaScript (sans JavaScript, la page renvoie à la recherche et aux fiches) avec [D3.js](https://d3js.org/), servi localement (voir [D3.js](#d3js)). Le panneau d'une personne mène aussi à son arbre.
+Le graphe est dessiné en JavaScript (sans JavaScript, la page renvoie à la recherche et aux fiches) avec [D3.js](https://d3js.org/), servi localement (voir [D3.js](#d3js)). Le panneau d'une personne mène aussi à son arbre et à sa frise.
 
 ### Arbre
 
@@ -60,8 +60,18 @@ Le bouton « Arbre » de la fiche (ou du panneau du réseau, ou le lien « Arbre
 - Chaque personne est une carte (prénoms, nom, années de vie ; un carré pour un homme, un rond pour une femme, un losange pour un sexe inconnu). Un **point entre deux conjoints** marque leur union ; leurs enfants en partent. Un ascendant remarié a son autre conjoint à côté de lui, du côté extérieur ; une personne de la descendance a tous ses conjoints à sa droite, chaque union avec ses enfants : les demi-frères et sœurs sont rattachés à la bonne union. Quand un autre conjoint s'intercale, le trait de l'union passe au-dessus des cartes, avec son point. Un parent seul (l'autre inconnu) : les enfants partent de sa carte.
 - La **fratrie** est sur la ligne de la personne centrale, chacun relié à l'union dont il est issu : germains à gauche, demi-frères et sœurs du côté du parent commun, adoptifs et liens incertains reconnaissables à leur trait (tirets : filiation adoptive, d'accueil ou autre ; pointillés : filiation de nature inconnue).
 - **Implexe** : une personne atteinte par plusieurs chemins (cousins mariés…) a une carte à chacune de ses places, avec une pastille « ×2 » (le nombre de places). Ses ascendants (ou descendants) ne sont dessinés qu'une fois, à la place la plus proche de la personne centrale ; ses autres cartes, à bord en tirets, sont des renvois. La sélectionner encadre toutes ses places.
-- **Cliquer sur une personne** (ou Entrée au clavier) ouvre son panneau : sexe, naissance et décès, place dans l'arbre, et les boutons « Centrer l'arbre ici », « Ouvrir la fiche » et « Réseau ». **Double-cliquer** recentre l'arbre sur elle. L'adresse suit (`/arbre/<id>/`, `?selection=`) : précédent et suivant du navigateur fonctionnent.
+- **Cliquer sur une personne** (ou Entrée au clavier) ouvre son panneau : sexe, naissance et décès, place dans l'arbre, et les boutons « Centrer l'arbre ici », « Ouvrir la fiche », « Réseau » et « Frise ». **Double-cliquer** recentre l'arbre sur elle. L'adresse suit (`/arbre/<id>/`, `?selection=`) : précédent et suivant du navigateur fonctionnent.
 - Survoler une personne montre ses dates et lieux ; molette ou pincement pour zoomer, glisser le fond pour se déplacer ; « Personne centrale » et « Tout voir » recentrent la vue. Un grand arbre s'ouvre sur la personne centrale, un petit en entier.
+
+### Frise
+
+Le bouton « Frise » de la fiche (ou des panneaux de l'arbre et du réseau, ou le lien « Frise » de l'en-tête) montre la **frise verticale descendante** : le temps descend, l'ancêtre choisi est en haut, et chaque personne de sa descendance a une **barre de vie** reliée à ses parents. Rien n'est enregistré.
+
+- `/frise/<id>/` : la descendance d'une personne, 3 générations par défaut ; le curseur « Descendants » va de 0 à 10 (`?descendants=N`), la case « Conjoints » leur donne ou non une barre (cochée par défaut ; `?conjoints=non`). `/frise/` : choisir l'ancêtre par la recherche.
+- Chaque barre va de la naissance au décès (à défaut, du baptême à l'inhumation, signalés « b. » et « inh. »). Un **dégradé** marque une date approchée (« vers », « entre », année seule : l'étendue possible) ; des **bords en tirets**, une date « avant » ou « après » ; des **pointillés**, une extrémité inconnue ou non interprétée. Sans décès connu, aucune fin n'est inventée : pointillés jusqu'à aujourd'hui avec une flèche (né il y a moins de 110 ans), sinon « ? » après le dernier événement connu ; « †? » pour un décès connu sans date. Une personne **sans aucune date** a une barre vide en pointillés, placée d'après ses proches et signalée au-dessus de la frise.
+- Un trait part d'un parent à la naissance de chaque enfant, avec un point sur la barre de l'autre parent ; les enfants sont rangés **du plus jeune au plus âgé**, de gauche à droite, pour que ces traits ne traversent pas les barres de leurs frères et sœurs. Un losange marque la date d'un mariage. Implexe : une barre à chaque place (les renvois estompés, « ×2 »), la descendance dessinée une seule fois.
+- **Zoom sur le temps** : molette, pincement, « Zoomer », « Dézoomer », ou une période précise (« De l'année … à l'année … »). Glisser pour se déplacer (Maj + molette : de côté ; au clavier : flèches, `+` et `-`). Le nom reste visible quand le haut d'une barre sort de l'écran. « Ancêtre » revient à la vue de départ, « Tout voir » resserre aussi les colonnes.
+- **Cliquer sur une personne** (ou Entrée) ouvre son panneau : ses événements et mariages, sa génération, ce que ses dates ont d'incertain, et les boutons « Centrer la frise ici », « Ouvrir la fiche », « Arbre » et « Réseau ». **Double-cliquer** part d'elle.
 
 Les données s'importent d'un fichier GEDCOM (voir [Import d'un fichier GEDCOM](#import-dun-fichier-gedcom)) ou se saisissent dans l'administration, avec le compte créé par `createsuperuser` : personnes, unions (partenaires et enfants), événements, lieux, sources et citations. Les dates s'écrivent en français, y compris incertaines : « 12/03/1901 », « mars 1901 », « v. 1850 », « avant 1900 », « entre 1820 et 1825 »…
 
@@ -146,7 +156,7 @@ scripts/tailwind.sh watch   # recompilation automatique pendant le développemen
 
 ### D3.js
 
-Le graphe en réseau utilise [D3.js](https://d3js.org/) **7.9.0** (licence ISC), copié dans le dépôt (`static/vendor/d3/d3.min.js`, avec `LICENSE`) : aucun CDN, tout fonctionne hors ligne, et rien n'est à installer. C'est la seule bibliothèque JavaScript tierce ; les modules des affichages (`static/js/`) sont des modules ES natifs, sans Node ni outil de construction.
+Le graphe en réseau, l'arbre et la frise utilisent [D3.js](https://d3js.org/) **7.9.0** (licence ISC), copié dans le dépôt (`static/vendor/d3/d3.min.js`, avec `LICENSE`) : aucun CDN, tout fonctionne hors ligne, et rien n'est à installer. C'est la seule bibliothèque JavaScript tierce ; les modules des affichages (`static/js/`) sont des modules ES natifs, sans Node ni outil de construction.
 
 Provenance : le fichier `dist/d3.min.js` de l'archive du paquet npm `d3`, téléchargée du registre npm, dont l'empreinte SHA-512 a été vérifiée contre celle que publie le registre (`dist.integrity`). Pour changer de version :
 
@@ -160,7 +170,7 @@ Le script télécharge l'archive, vérifie son empreinte (et s'arrête si elle n
 
 - `config/` : réglages et routes du projet.
 - `apps/` : les applications Django (`apps/genealogy` : le domaine et sa saisie par l'administration ; `apps/core` : pages générales ; `apps/gedcom` : import GEDCOM ; `apps/geocoding` : géocodage des lieux ; `apps/api` : l'API JSON des affichages ; `apps/layouts` : la disposition enregistrée des affichages, aujourd'hui les positions du graphe en réseau).
-- `templates/`, `static/` : gabarits et fichiers statiques communs ; `static/js/` : les modules JavaScript des affichages (`reseau/`, `arbre/`) et leur code commun (`shared/`) ; `static/vendor/` : D3.js.
+- `templates/`, `static/` : gabarits et fichiers statiques communs ; `static/js/` : les modules JavaScript des affichages (`reseau/`, `arbre/`, `frise/`) et leur code commun (`shared/`) ; `static/vendor/` : D3.js.
 
 Les couches, les règles de dépendances et leur vérification sont décrites dans [docs/architecture.md](docs/architecture.md).
 

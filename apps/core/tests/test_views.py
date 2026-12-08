@@ -153,6 +153,7 @@ def test_person_page_without_relatives(client):
     assert "Affichages" in html
     assert f'href="/reseau/{alone.pk}/"' in html
     assert f'href="/arbre/{alone.pk}/"' in html
+    assert f'href="/frise/{alone.pk}/"' in html
 
 
 def test_unknown_person_is_a_404(client):
@@ -229,6 +230,7 @@ def test_network_page_centered_on_a_person(client, django_assert_num_queries):
         "positions": "/api/v1/reseau/positions",
         "position-url": "/api/v1/reseau/positions/{id}",
         "tree-url": "/arbre/{id}/",
+        "timeline-url": "/frise/{id}/",
         "csrf": attributes["csrf"],
     }
     # Jeton CSRF des écritures (positions) : dans la page, et le cookie est posé.
@@ -307,6 +309,7 @@ def test_tree_page_centered_on_a_person(client, django_assert_num_queries):
         "page-url": "/arbre/{id}/",
         "empty-url": "/arbre/",
         "network-url": "/reseau/{id}/",
+        "timeline-url": "/frise/{id}/",
     }
     # Toutes les pages de l'arbre mettent en avant le lien « Arbre » de l'en-tête, mais
     # seule /arbre/ est la page courante.
@@ -356,3 +359,64 @@ def test_tree_page_of_an_unknown_person_is_a_404(client):
 
     assert response.status_code == 404
     assert "Page introuvable" in response.content.decode()
+
+
+# Frise : le cadre et le point de montage (le dessin se vérifie à l'écran).
+
+
+def test_timeline_page_centered_on_a_person(client, django_assert_num_queries):
+    paul = Person.objects.create(given_names="Paul", surname="Kerivel")
+    Event.objects.create(person=paul, kind=Event.Kind.BIRTH, date="1850")
+
+    with django_assert_num_queries(2):
+        response = client.get(reverse("core:timeline_person", args=[paul.pk]))
+
+    html = response.content.decode()
+    assert response.status_code == 200
+    assert "<title>Frise · Paul KERIVEL · Généalogie</title>" in html
+    assert '<script type="module" src="/static/js/frise/main.js"></script>' in html
+    assert "<noscript>" in html
+    assert re.search(r'<aside id="frise-panneau"[^>]*data-role="panel" hidden', html)
+    assert mount_attributes(html, "data-frise") == {
+        "api": "/api/v1/frise/{id}",
+        "search": "/api/v1/personnes",
+        "person": str(paul.pk),
+        "descendants": "",
+        "partners": "oui",
+        "min-generations": "0",
+        "max-generations": "10",
+        "person-url": "/personnes/{id}/",
+        "page-url": "/frise/{id}/",
+        "empty-url": "/frise/",
+        "tree-url": "/arbre/{id}/",
+        "network-url": "/reseau/{id}/",
+    }
+
+
+def test_timeline_page_without_a_person(client, django_assert_num_queries):
+    with django_assert_num_queries(0):
+        response = client.get(reverse("core:timeline"))
+
+    html = response.content.decode()
+    assert mount_attributes(html, "data-frise")["person"] == ""
+    assert re.search(r'<a href="/frise/"[^>]*aria-current="page"', html)
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ({"descendants": "0", "conjoints": "non"}, {"descendants": "0", "partners": "non"}),
+        ({"descendants": "11", "conjoints": "?"}, {"descendants": "", "partners": "oui"}),
+    ],
+)
+def test_timeline_page_passes_valid_settings_to_the_module(client, query, expected):
+    paul = Person.objects.create(given_names="Paul")
+
+    response = client.get(reverse("core:timeline_person", args=[paul.pk]), query)
+
+    attributes = mount_attributes(response.content.decode(), "data-frise")
+    assert {key: attributes[key] for key in expected} == expected
+
+
+def test_timeline_page_of_an_unknown_person_is_a_404(client):
+    assert client.get(reverse("core:timeline_person", args=[999])).status_code == 404

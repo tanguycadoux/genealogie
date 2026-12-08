@@ -14,7 +14,7 @@
     <div class="mx-auto max-w-5xl px-4 h-16 flex items-center justify-between gap-4">
       <a href="{% url 'core:home' %}" class="flex items-center gap-2 text-xl font-medium text-on-surface">
         {% include "components/icon.html" with name="family_history" class="text-primary" %}
-        Généalogie
+        <span class="sr-only min-[28rem]:not-sr-only">Généalogie</span>
       </a>
       {# Liens de navigation : mêmes dimensions que components/button.html (hauteur 2,5rem, icône 1,125rem, marges 0,6875rem). #}
       {# Sur petit écran, l'icône seule : le texte reste lu par les lecteurs d'écran. #}
@@ -50,6 +50,18 @@
                {% if request.path == tree_url %}aria-current="page"{% endif %}>
               {% include "components/icon.html" with name="account_tree" class="text-lg/none" %}
               <span class="sr-only sm:not-sr-only">Arbre</span>
+            </a>
+            {% endwith %}
+          </li>
+          {% url 'core:timeline' as timeline_url %}
+          {# Mis en avant sur toutes les pages de la frise ; « page courante » sur /frise/ (choix de la personne). #}
+          <li>
+            {% with view=request.resolver_match.url_name %}
+            <a href="{{ timeline_url }}"
+               class="inline-flex h-10 items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium {% if view == 'timeline' or view == 'timeline_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
+               {% if request.path == timeline_url %}aria-current="page"{% endif %}>
+              {% include "components/icon.html" with name="timeline" class="text-lg/none" %}
+              <span class="sr-only sm:not-sr-only">Frise</span>
             </a>
             {% endwith %}
           </li>

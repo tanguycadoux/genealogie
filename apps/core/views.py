@@ -26,6 +26,11 @@ TREE_MIN_GENERATIONS = 0
 TREE_MAX_GENERATIONS = 10
 # Valeurs de ``?fratrie=`` : la fratrie de la personne centrale est montrée par défaut.
 TREE_SIBLINGS = {"oui": True, "non": False}
+# Générations de descendants proposées par la frise (bornes de l'API).
+TIMELINE_MIN_GENERATIONS = 0
+TIMELINE_MAX_GENERATIONS = 10
+# Valeurs de ``?conjoints=`` : les conjoints sont montrés par défaut.
+TIMELINE_PARTNERS = {"oui": True, "non": False}
 
 
 def home(request):
@@ -63,6 +68,7 @@ def displays(person: Person) -> list[Display]:
     return [
         Display("Réseau", "hub", reverse("core:network_person", args=[person.pk])),
         Display("Arbre", "account_tree", reverse("core:tree_person", args=[person.pk])),
+        Display("Frise", "timeline", reverse("core:timeline_person", args=[person.pk])),
     ]
 
 
@@ -124,6 +130,7 @@ def network(request, person_id=None):
         "positions": reverse("api-v1:save_network_positions"),
         "position_url": _url_template("api-v1:release_network_position"),
         "tree_url": _url_template("core:tree_person"),
+        "timeline_url": _url_template("core:timeline_person"),
     }
     return render(request, "core/network.html", {"subject": subject, "mount": mount})
 
@@ -161,5 +168,39 @@ def tree(request, person_id=None):
         "page_url": _url_template("core:tree_person"),
         "empty_url": reverse("core:tree"),
         "network_url": _url_template("core:network_person"),
+        "timeline_url": _url_template("core:timeline_person"),
     }
     return render(request, "core/tree.html", {"subject": subject, "mount": mount})
+
+
+def timeline(request, person_id=None):
+    """Frise verticale de la descendance d'un ancêtre (``/frise/<id>/?descendants=N
+    &conjoints=oui|non``), ou choix de l'ancêtre (``/frise/``).
+
+    Comme pour l'arbre, la page ne fournit que le cadre et le point de montage ; la frise
+    est dessinée par le module ``static/js/frise/``, qui ne lit que l'API. Un réglage
+    absent ou invalide est ignoré. Deux requêtes SQL, aucune sans personne.
+    """
+    subject = None
+    if person_id is not None:
+        subject = get_object_or_404(Person.objects.with_main_events(), pk=person_id)
+    descendants = _bounded_int(
+        request.GET.get("descendants", ""), TIMELINE_MIN_GENERATIONS, TIMELINE_MAX_GENERATIONS
+    )
+    partners = TIMELINE_PARTNERS.get(request.GET.get("conjoints", ""), True)
+    mount = {
+        "api": _url_template("api-v1:timeline"),
+        "search": reverse("api-v1:search"),
+        "person": subject.pk if subject else "",
+        "descendants": "" if descendants is None else descendants,
+        "partners": "oui" if partners else "non",
+        "min_generations": TIMELINE_MIN_GENERATIONS,
+        "max_generations": TIMELINE_MAX_GENERATIONS,
+        # Gabarits d'URL : le module remplace {id} par l'identifiant d'une personne.
+        "person_url": _url_template("core:person"),
+        "page_url": _url_template("core:timeline_person"),
+        "empty_url": reverse("core:timeline"),
+        "tree_url": _url_template("core:tree_person"),
+        "network_url": _url_template("core:network_person"),
+    }
+    return render(request, "core/timeline.html", {"subject": subject, "mount": mount})

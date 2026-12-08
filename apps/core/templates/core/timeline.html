@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% load static fiche %}
+
+{% block title %}{% if subject %}Frise · {{ subject }}{% else %}Frise{% endif %} · Généalogie{% endblock %}
+
+{% block head %}
+  <script type="module" src="{% static 'js/frise/main.js' %}"></script>
+{% endblock %}
+
+{% block main_class %}flex w-full flex-1 flex-col gap-3 px-4 py-4{% endblock %}
+
+{% block content %}
+  {% comment %}
+  Point de montage de la frise verticale (module static/js/frise/, voir docs/architecture.md).
+  Le module ne lit que l'API ; la page lui donne, en attributs data-* :
+    data-api            gabarit de l'URL de l'API de la frise (/api/v1/frise/{id})
+    data-search         URL de la recherche de personnes (/api/v1/personnes)
+    data-person         identifiant de l'ancêtre ; vide : à choisir par la recherche
+    data-descendants    générations de descendants (?descendants=) ; vide : défaut de l'API
+    data-partners       « oui » ou « non » (?conjoints=) : montrer les conjoints
+    data-min-generations, data-max-generations  bornes du réglage des générations
+    data-person-url     gabarit de l'URL d'une fiche (/personnes/{id}/)
+    data-page-url       gabarit de l'URL de cette page pour un ancêtre (/frise/{id}/)
+    data-empty-url      URL de cette page sans personne (/frise/)
+    data-tree-url       gabarit de l'URL de l'arbre d'une personne (/arbre/{id}/)
+    data-network-url    gabarit de l'URL du graphe en réseau d'une personne (/reseau/{id}/)
+  Les éléments marqués data-role sont facultatifs : le module les remplit ou les branche
+  s'ils sont présents. Ceux qui n'ont de sens qu'avec JavaScript sont cachés (hidden).
+  {% endcomment %}
+  <section class="flex flex-1 flex-col gap-3"
+           data-frise
+           data-api="{{ mount.api }}"
+           data-search="{{ mount.search }}"
+           data-person="{{ mount.person }}"
+           data-descendants="{{ mount.descendants }}"
+           data-partners="{{ mount.partners }}"
+           data-min-generations="{{ mount.min_generations }}"
+           data-max-generations="{{ mount.max_generations }}"
+           data-person-url="{{ mount.person_url }}"
+           data-page-url="{{ mount.page_url }}"
+           data-empty-url="{{ mount.empty_url }}"
+           data-tree-url="{{ mount.tree_url }}"
+           data-network-url="{{ mount.network_url }}">
+    <header class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex flex-col gap-0.5">
+        <h1 class="text-2xl font-normal" data-role="title">{% if subject %}Frise · {{ subject }}{% else %}Frise{% endif %}</h1>
+        <p class="text-sm text-on-surface-variant" data-role="dates">{% if subject %}{{ subject|lifespan }}{% endif %}</p>
+      </div>
+      {# Fiche de la personne centrale, sans JavaScript ; avec lui, le module cache ce lien : le panneau de la personne sélectionnée a le sien. #}
+      <div data-role="person-link" class="self-start sm:self-auto"{% if not subject %} hidden{% endif %}>
+        {% if subject %}{% url "core:person" subject.pk as person_url %}{% else %}{% url "core:home" as person_url %}{% endif %}
+        {% include "components/button.html" with label="Ouvrir la fiche" icon="person" href=person_url variant="tonal" only %}
+      </div>
+    </header>
+
+    <noscript>
+      <div class="flex flex-col gap-3 rounded-xl border border-outline-variant bg-surface-container-low p-5">
+        <p>La frise a besoin de JavaScript, qui est désactivé dans ce navigateur.
+          Vous pouvez chercher une personne et parcourir sa famille de fiche en fiche.</p>
+        <div>
+          {% url "core:home" as home_url %}
+          {% include "components/button.html" with label="Rechercher une personne" icon="search" href=home_url only %}
+        </div>
+      </div>
+    </noscript>
+
+    <div class="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-end" data-role="controls" hidden>
+      <form class="relative flex flex-1 items-end gap-2" role="search" data-role="search-form">
+        <div class="flex flex-1 flex-col gap-1">
+          <label for="frise-recherche" class="text-sm font-medium text-on-surface-variant">Partir d'un ancêtre</label>
+          <input type="search" id="frise-recherche" name="q" maxlength="200" autocomplete="off"
+                 placeholder="Nom ou prénoms" data-role="search-input"
+                 class="h-10 w-full rounded-full border border-outline bg-surface px-4 text-on-surface placeholder:text-on-surface-variant focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        </div>
+        {% include "components/button.html" with label="Chercher" icon="search" type="submit" variant="outlined" only %}
+        <ul class="absolute left-0 right-0 top-full z-20 mt-1 flex max-h-72 flex-col overflow-y-auto rounded-xl border border-outline-variant bg-surface-container-low py-1 shadow-md"
+            data-role="search-results" aria-label="Personnes trouvées" hidden></ul>
+      </form>
+
+      <div class="flex flex-wrap items-end gap-3">
+        <div class="flex flex-col gap-1">
+          <p class="text-sm font-medium text-on-surface-variant">
+            <label for="frise-descendants">Descendants</label> :
+            <output for="frise-descendants" data-role="descendants-value">{% if mount.descendants != "" %}{{ mount.descendants }}{% else %}–{% endif %}</output>
+          </p>
+          <input type="range" id="frise-descendants" min="{{ mount.min_generations }}" max="{{ mount.max_generations }}" step="1"
+                 value="{% if mount.descendants != "" %}{{ mount.descendants }}{% else %}{{ mount.min_generations }}{% endif %}" data-role="descendants"
+                 class="h-10 w-32 accent-primary">
+        </div>
+        <label class="flex h-10 items-center gap-2 text-sm font-medium text-on-surface-variant">
+          <input type="checkbox" data-role="partners" class="size-4 accent-primary"{% if mount.partners == "oui" %} checked{% endif %}>
+          Conjoints
+        </label>
+        <form class="flex items-end gap-2" data-role="period" aria-label="Zoom sur une période">
+          <label class="flex flex-col gap-1 text-sm font-medium text-on-surface-variant">
+            De l'année
+            <input type="number" min="1" max="9999" step="1" required data-role="period-from"
+                   class="h-10 w-24 rounded-full border border-outline bg-surface px-3 text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          </label>
+          <label class="flex flex-col gap-1 text-sm font-medium text-on-surface-variant">
+            à l'année
+            <input type="number" min="1" max="9999" step="1" required data-role="period-to"
+                   class="h-10 w-24 rounded-full border border-outline bg-surface px-3 text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          </label>
+          {% include "components/button.html" with label="Voir" icon="date_range" type="submit" variant="outlined" only %}
+        </form>
+        <div class="flex flex-wrap items-center">
+          <span data-role="zoom-in">{% include "components/button.html" with label="Zoomer" icon="zoom_in" variant="text" only %}</span>
+          <span data-role="zoom-out">{% include "components/button.html" with label="Dézoomer" icon="zoom_out" variant="text" only %}</span>
+          <span data-role="root">{% include "components/button.html" with label="Ancêtre" icon="center_focus_strong" variant="text" only %}</span>
+          <span data-role="fit">{% include "components/button.html" with label="Tout voir" icon="fit_screen" variant="text" only %}</span>
+        </div>
+      </div>
+    </div>
+
+    <p class="text-sm text-on-surface-variant" data-role="status" role="status" aria-live="polite"></p>
+
+    {# La frise, et à sa droite (grand écran) ou en bas par-dessus (petit écran) le panneau de la personne sélectionnée. #}
+    <div class="flex flex-1 flex-col gap-3 lg:flex-row">
+    <div class="relative h-[70dvh] min-h-[28rem] flex-1 overflow-hidden rounded-xl border border-outline-variant bg-surface-container-low" data-role="graph" hidden>
+      <div class="pointer-events-none absolute z-10 hidden max-w-xs rounded-lg bg-on-surface px-3 py-2 text-sm text-surface shadow-md"
+           data-role="tooltip" role="tooltip" id="frise-info-bulle"></div>
+    </div>
+
+    {% comment %}
+    Panneau de la personne sélectionnée, rempli par le module. Sur grand écran, contain-size :
+    sa hauteur suit celle de la frise (il défile au besoin) au lieu de l'agrandir.
+    Les liens « Ouvrir la fiche », « Arbre » et « Réseau » reçoivent l'adresse de la personne à chaque
+    sélection (au départ, l'accueil et le réseau entier : jamais de lien mort).
+    {% endcomment %}
+    <aside id="frise-panneau" aria-labelledby="frise-panneau-titre" data-role="panel" hidden
+           class="fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-4 overflow-y-auto rounded-t-2xl border-t border-outline-variant bg-surface-container-low p-4 shadow-lg lg:static lg:z-auto lg:max-h-none lg:w-80 lg:shrink-0 lg:rounded-xl lg:border lg:shadow-none lg:contain-size">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex flex-col gap-0.5">
+          <h2 id="frise-panneau-titre" tabindex="-1" data-role="panel-name" class="text-xl font-medium outline-none">Personne sélectionnée</h2>
+          <p class="text-sm text-on-surface-variant" data-role="panel-sex"></p>
+        </div>
+        <span data-role="panel-close">{% include "components/button.html" with label="Fermer" icon="close" variant="text" only %}</span>
+      </div>
+
+      <div class="flex flex-col gap-0.5 text-sm" data-role="panel-events"></div>
+      <div class="flex flex-col gap-0.5 text-sm text-on-surface-variant" data-role="panel-place"></div>
+
+      <div class="flex flex-wrap gap-2">
+        <span data-role="panel-center">{% include "components/button.html" with label="Centrer la frise ici" icon="center_focus_strong" only %}</span>
+        {% url "core:home" as placeholder_url %}
+        <span data-role="panel-link">{% include "components/button.html" with label="Ouvrir la fiche" icon="person" href=placeholder_url variant="tonal" only %}</span>
+        {% url "core:tree" as tree_url %}
+        <span data-role="panel-tree">{% include "components/button.html" with label="Arbre" icon="account_tree" href=tree_url variant="outlined" only %}</span>
+        {% url "core:network" as network_url %}
+        <span data-role="panel-network">{% include "components/button.html" with label="Réseau" icon="hub" href=network_url variant="outlined" only %}</span>
+      </div>
+    </aside>
+    </div>
+
+    <div class="flex flex-col gap-2 text-sm text-on-surface-variant" data-role="help" hidden>
+      <ul class="flex flex-wrap gap-x-4 gap-y-1" aria-label="Légende">
+        <li class="flex items-center gap-1">
+          <svg class="size-3" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" class="fill-male"/></svg>Homme
+        </li>
+        <li class="flex items-center gap-1">
+          <svg class="size-3" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" class="fill-female"/></svg>Femme
+        </li>
+        <li class="flex items-center gap-1">
+          <svg class="size-3" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" class="fill-outline"/></svg>Sexe inconnu
+        </li>
+        <li class="flex items-center gap-1">
+          <svg class="h-5 w-3" viewBox="0 0 12 20" aria-hidden="true"><rect x="2" width="8" height="5" class="fill-outline" opacity="0.25"/><rect x="2" y="5" width="8" height="5" class="fill-outline" opacity="0.6"/><rect x="2" y="10" width="8" height="10" class="fill-outline"/></svg>Dégradé : date approchée
+        </li>
+        <li class="flex items-center gap-1">
+          <svg class="h-5 w-3" viewBox="0 0 12 20" aria-hidden="true"><path d="M2.5 0V10M9.5 0V10" class="stroke-outline" stroke-dasharray="3 3"/><rect x="2" y="10" width="8" height="10" class="fill-outline"/></svg>Bords en tirets : « avant » ou « après »
+        </li>
+        <li class="flex items-center gap-1">
+          <svg class="h-5 w-3" viewBox="0 0 12 20" aria-hidden="true"><rect x="2" width="8" height="9" class="fill-outline"/><path d="M6 10V20" class="stroke-outline" stroke-width="2" stroke-dasharray="2 4"/></svg>Pointillés : date inconnue (flèche : peut-être en vie)
+        </li>
+        <li class="flex items-center gap-1">
+          <svg class="h-5 w-3" viewBox="0 0 12 20" aria-hidden="true"><rect x="2" y="1" width="8" height="18" class="fill-none stroke-outline" stroke-width="1.5" stroke-dasharray="2 4"/></svg>Aucune date
+        </li>
+        <li class="flex items-center gap-1">
+          <svg class="h-3 w-6" viewBox="0 0 24 12" aria-hidden="true"><path d="M0 6H24" class="stroke-primary" stroke-width="2"/><path d="M12 1 17 6 12 11 7 6Z" class="fill-primary"/></svg>Mariage (tirets : date inconnue)
+        </li>
+        <li class="flex items-center gap-1">
+          <svg class="h-3 w-6" viewBox="0 0 24 12" aria-hidden="true"><path d="M0 6H24" class="stroke-outline" stroke-width="1.5" stroke-dasharray="6 4"/></svg>Filiation adoptive, d'accueil ou autre (pointillés : inconnue)
+        </li>
+      </ul>
+      <p>
+        Le temps descend. Un trait part d'un parent à la naissance de chaque enfant, avec un
+        point sur la barre de l'autre parent ; les enfants sont rangés du plus jeune au plus
+        âgé. Molette ou pincement pour zoomer sur le temps, glisser pour se déplacer (au
+        clavier : flèches, plus et moins). Cliquez sur une personne (ou Entrée) pour afficher
+        son résumé ; double-cliquez (ou « Centrer la frise ici ») pour partir d'elle.
+      </p>
+    </div>
+  </section>
+{% endblock %}
