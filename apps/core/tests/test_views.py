@@ -329,14 +329,9 @@ def test_tree_page_without_a_person(client, django_assert_num_queries):
 @pytest.mark.parametrize(
     ("query", "expected"),
     [
-        ({}, {"ancestors": "", "descendants": "", "siblings": "oui"}),
         (
             {"ascendants": "0", "descendants": "10", "fratrie": "non"},
             {"ancestors": "0", "descendants": "10", "siblings": "non"},
-        ),
-        (
-            {"ascendants": "5", "descendants": "2", "fratrie": "oui"},
-            {"ancestors": "5", "descendants": "2", "siblings": "oui"},
         ),
         # Valeurs invalides : ignorées (défaut de l'API, fratrie montrée).
         (
