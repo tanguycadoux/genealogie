@@ -17,7 +17,7 @@ Nombre de requêtes SQL :
 - :func:`descendants` : deux requêtes par génération parcourue ;
 - :func:`centered_tree` : celles d'``ancestors`` et de ``descendants``, plus trois ;
 - :func:`load_main_events` : une requête par liste non vide ;
-- :func:`descendants_timeline` : celles de ``centered_tree`` sans ascendants, plus deux ;
+- :func:`person_timeline` : celles de ``centered_tree``, plus deux ;
 - :func:`event_map` : cinq sans personne ; avec une personne, celles d'``ancestors`` et de
   ``descendants`` en plus ; une de plus par tranche de quatre niveaux de lieux au-delà
   des quatre premiers (commune, département, région, pays) ;
@@ -641,11 +641,12 @@ def _add_siblings(tree: CenteredTree, seen_filiations: set[int]) -> None:
 
 @dataclass
 class Timeline:
-    """Descendance d'une personne avec tous les événements de chacun, pour la frise.
+    """Ascendance et descendance d'une personne avec tous les événements de chacun, pour
+    la frise.
 
-    - ``tree`` : l'arbre centré, sans ascendants (voir :class:`CenteredTree`) : la
-      personne et ses descendants, leurs partenaires, toutes leurs unions et les
-      filiations de la lignée ; événements principaux préchargés ;
+    - ``tree`` : l'arbre centré, sans fratrie (voir :class:`CenteredTree`) : la personne,
+      ses ascendants (s'ils sont demandés) et ses descendants, leurs partenaires, toutes
+      leurs unions et les filiations de la lignée ; événements principaux préchargés ;
     - ``person_events`` : pour chaque personne de ``tree.people``, les événements dont
       elle est le sujet, lieu chargé, en ordre chronologique (clé de tri, puis ceux dont
       la date est absente ou non interprétée, dans l'ordre de saisie). Vide pour un
@@ -658,19 +659,25 @@ class Timeline:
     union_events: dict[int, list[Event]] = field(default_factory=dict)
 
 
-def descendants_timeline(
-    person: Person, generations: int, *, with_partner_events: bool = True
+def person_timeline(
+    person: Person,
+    generations: int,
+    *,
+    ancestors_generations: int = 0,
+    with_partner_events: bool = True,
 ) -> Timeline:
-    """``person`` et ses descendants sur ``generations`` générations, avec tous leurs
-    événements et ceux de leurs unions (voir :class:`Timeline`).
+    """``person``, ses descendants sur ``generations`` générations et ses ascendants sur
+    ``ancestors_generations``, avec tous leurs événements et ceux de leurs unions (voir
+    :class:`Timeline`).
 
     Avec ``with_partner_events=False``, les partenaires hors lignée (conjoints) restent
     dans l'arbre, mais sans leurs événements.
 
-    Requêtes : celles de :func:`centered_tree` sans ascendants (deux par génération, plus
-    trois), plus deux pour les événements des personnes et des unions.
+    Requêtes : celles de :func:`centered_tree` (une par génération d'ascendants, deux par
+    génération de descendants, plus trois), plus deux pour les événements des personnes
+    et des unions.
     """
-    tree = centered_tree(person, 0, generations)
+    tree = centered_tree(person, ancestors_generations, generations)
     timeline = Timeline(
         tree=tree,
         person_events={pk: [] for pk in tree.people},

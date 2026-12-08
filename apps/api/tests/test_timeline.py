@@ -57,6 +57,46 @@ def test_span_without_any_date(client):
     assert get_timeline(client, jean)["span"] == {"start": None, "end": None, "undated": 0}
 
 
+# Ascendants
+
+
+def test_ancestors_are_off_by_default_and_numbered_like_the_tree(client):
+    grand, mother, child = person("Grand"), person("Mere"), person("Enfant")
+    union(grand, None, mother)
+    union(mother, person("Pere"), child)
+    for p in (grand, mother, child):
+        Event.objects.create(kind=Event.Kind.BIRTH, person=p, date="1850")
+    Union.objects.get(partner1=mother).events.create(kind=Event.Kind.MARRIAGE, date="1870")
+
+    default = get_timeline(client, mother)
+    up = get_timeline(client, child, ascendants=2, descendants=0)
+    people = by_name(up)
+
+    assert (default["ancestors"], len(default["persons"])) == (0, 3)
+    assert "Grand" not in by_name(get_timeline(client, child))
+    assert up["ancestors"] == 2
+    assert [people[n]["generations"] for n in ("Enfant", "Mere", "Grand")] == [[0], [1], [2]]
+    assert len(people["Grand"]["events"]) == 1
+    assert people["Pere"]["generations"] == [1]
+    assert [len(u["events"]) for u in up["unions"]] == [0, 1]
+
+
+def test_ancestor_implex(client):
+    """Les parents d'un enfant sont cousins : leur grand-père est atteint deux fois."""
+    jean = person("Jean")
+    a, b = person("A"), person("B")
+    union(jean, None, a, b)
+    ca, cb = person("Ca"), person("Cb")
+    union(a, None, ca)
+    union(b, None, cb)
+    kid = person("Kid")
+    union(ca, cb, kid)
+
+    jean_json = by_name(get_timeline(client, kid, ascendants=3, descendants=0))["Jean"]
+
+    assert (jean_json["generations"], jean_json["implex"]) == ([3], True)
+
+
 # Descendance et conjoints
 
 
@@ -110,6 +150,7 @@ def test_defaults_and_maximum(client):
     [
         ({"descendants": "11"}, "descendants", "doit être inférieur ou égal à 10."),
         ({"descendants": "-1"}, "descendants", "doit être supérieur ou égal à 0."),
+        ({"ascendants": "11"}, "ascendants", "doit être inférieur ou égal à 10."),
         ({"conjoints": "peut-être"}, "conjoints", "doit valoir true ou false."),
     ],
 )

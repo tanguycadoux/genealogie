@@ -427,6 +427,7 @@ def test_full_timeline_response(client):
     }
     assert response.json() == {
         "root": jean.pk,
+        "ancestors": 0,
         "descendants": 1,
         "partner_events": True,
         "span": {"start": "1820-03-03", "end": "1855-12-31", "undated": 2},

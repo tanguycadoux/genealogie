@@ -12,6 +12,11 @@ const EVENT_LABELS = {
   death: "Décès",
   burial: "Inhumation",
   marriage: "Mariage",
+  occupation: "Profession",
+  marriage_banns: "Publication des bans",
+  marriage_contract: "Contrat de mariage",
+  divorce: "Divorce",
+  residence: "Résidence",
 };
 
 const UNION_LABELS = {

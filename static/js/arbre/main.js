@@ -40,6 +40,7 @@ function start(mount) {
     pageUrl: mount.dataset.pageUrl,
     emptyUrl: mount.dataset.emptyUrl,
     networkUrl: mount.dataset.networkUrl,
+    timelineUrl: mount.dataset.timelineUrl,
   };
   const role = (name) => mount.querySelector(`[data-role="${name}"]`);
   const ui = {
