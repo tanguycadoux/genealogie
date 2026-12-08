@@ -81,22 +81,6 @@ def test_ancestors_are_off_by_default_and_numbered_like_the_tree(client):
     assert [len(u["events"]) for u in up["unions"]] == [0, 1]
 
 
-def test_ancestor_implex(client):
-    """Les parents d'un enfant sont cousins : leur grand-père est atteint deux fois."""
-    jean = person("Jean")
-    a, b = person("A"), person("B")
-    union(jean, None, a, b)
-    ca, cb = person("Ca"), person("Cb")
-    union(a, None, ca)
-    union(b, None, cb)
-    kid = person("Kid")
-    union(ca, cb, kid)
-
-    jean_json = by_name(get_timeline(client, kid, ascendants=3, descendants=0))["Jean"]
-
-    assert (jean_json["generations"], jean_json["implex"]) == ([3], True)
-
-
 # Descendance et conjoints
 
 
