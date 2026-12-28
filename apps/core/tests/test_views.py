@@ -154,6 +154,7 @@ def test_person_page_without_relatives(client):
     assert f'href="/reseau/{alone.pk}/"' in html
     assert f'href="/arbre/{alone.pk}/"' in html
     assert f'href="/frise/{alone.pk}/"' in html
+    assert f'href="/carte/{alone.pk}/"' in html
 
 
 def test_unknown_person_is_a_404(client):
@@ -229,6 +230,7 @@ def test_network_page_centered_on_a_person(client, django_assert_num_queries):
         "positions": "/api/v1/reseau/positions",
         "tree-url": "/arbre/{id}/",
         "timeline-url": "/frise/{id}/",
+        "map-url": "/carte/{id}/",
         "csrf": attributes["csrf"],
     }
     # Jeton CSRF des écritures (positions) : dans la page, et le cookie est posé.
@@ -308,6 +310,7 @@ def test_tree_page_centered_on_a_person(client, django_assert_num_queries):
         "empty-url": "/arbre/",
         "network-url": "/reseau/{id}/",
         "timeline-url": "/frise/{id}/",
+        "map-url": "/carte/{id}/",
     }
     # Toutes les pages de l'arbre mettent en avant le lien « Arbre » de l'en-tête, mais
     # seule /arbre/ est la page courante.
@@ -389,6 +392,7 @@ def test_timeline_page_centered_on_a_person(client, django_assert_num_queries):
         "empty-url": "/frise/",
         "tree-url": "/arbre/{id}/",
         "network-url": "/reseau/{id}/",
+        "map-url": "/carte/{id}/",
     }
 
 
@@ -425,3 +429,63 @@ def test_timeline_page_passes_valid_settings_to_the_module(client, query, expect
 
 def test_timeline_page_of_an_unknown_person_is_a_404(client):
     assert client.get(reverse("core:timeline_person", args=[999])).status_code == 404
+
+
+# Carte : le cadre et le point de montage (le dessin se vérifie à l'écran).
+
+
+def test_map_page_centered_on_a_person(client, django_assert_num_queries):
+    paul = Person.objects.create(given_names="Paul", surname="Kerivel")
+
+    with django_assert_num_queries(2):
+        response = client.get(reverse("core:map_person", args=[paul.pk]))
+
+    html = response.content.decode()
+    assert response.status_code == 200
+    assert "<title>Carte · Paul KERIVEL · Généalogie</title>" in html
+    assert '<script type="module" src="/static/js/carte/main.js"></script>' in html
+    assert "<noscript>" in html
+    assert mount_attributes(html, "data-carte") == {
+        "api": "/api/v1/carte",
+        "search": "/api/v1/personnes",
+        "person": str(paul.pk),
+        "person-name": "Paul KERIVEL",
+        "branch": "",
+        "generations": "",
+        "tiles": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        "person-url": "/personnes/{id}/",
+        "page-url": "/carte/{id}/",
+        "whole-url": "/carte/",
+    }
+
+
+def test_whole_map_page(client, django_assert_num_queries):
+    with django_assert_num_queries(0):
+        response = client.get(reverse("core:map"))
+
+    html = response.content.decode()
+    assert mount_attributes(html, "data-carte")["person"] == ""
+    assert re.search(r'<a href="/carte/"[^>]*aria-current="page"', html)
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        (
+            {"branche": "descendants", "generations": "0"},
+            {"branch": "descendants", "generations": "0"},
+        ),
+        ({"branche": "cousins", "generations": "11"}, {"branch": "", "generations": ""}),
+    ],
+)
+def test_map_page_passes_valid_settings_to_the_module(client, query, expected):
+    paul = Person.objects.create(given_names="Paul")
+
+    response = client.get(reverse("core:map_person", args=[paul.pk]), query)
+
+    attributes = mount_attributes(response.content.decode(), "data-carte")
+    assert {key: attributes[key] for key in expected} == expected
+
+
+def test_map_page_of_an_unknown_person_is_a_404(client):
+    assert client.get(reverse("core:map_person", args=[999])).status_code == 404

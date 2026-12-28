@@ -140,11 +140,16 @@ def test_forbidden_imports_are_reported(tmp_path, monkeypatch):
     ]
 
 
-def test_vendored_d3_is_unchanged():
-    """La copie locale de D3 est celle qu'a vérifiée scripts/update-d3.sh (empreinte
-    notée dans SHA256SUMS) : elle ne se modifie pas à la main."""
-    folder = VENDOR / "d3"
-    expected, name = (folder / "SHA256SUMS").read_text().split()
+@pytest.mark.parametrize("name", ["d3", "leaflet", "leaflet.markercluster"])
+def test_vendored_libraries_are_unchanged(name):
+    """Les copies locales sont celles qu'ont vérifiées les scripts scripts/update-*.sh
+    (empreintes notées dans SHA256SUMS) : elles ne se modifient pas à la main."""
+    folder = VENDOR / name
+    sums = [line.split() for line in (folder / "SHA256SUMS").read_text().splitlines()]
 
-    assert hashlib.sha256((folder / name).read_bytes()).hexdigest() == expected
+    assert sums
+    for expected, file in sums:
+        # « *nom » : marque du mode binaire, ajoutée par sha256sum sous Windows.
+        content = (folder / file.removeprefix("*")).read_bytes()
+        assert hashlib.sha256(content).hexdigest() == expected
     assert (folder / "LICENSE").is_file()

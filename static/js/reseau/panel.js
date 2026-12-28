@@ -28,6 +28,7 @@ export function createPanel(find, config, { onSelect, onCenter, onScope, onClose
     close: find("panel-close")?.querySelector("button"),
     center: find("panel-center")?.querySelector("button"),
     link: find("panel-link")?.querySelector("a"),
+    map: find("panel-map")?.querySelector("a"),
     tree: find("panel-tree")?.querySelector("a"),
     timeline: find("panel-timeline")?.querySelector("a"),
     scope: find("scope"),
@@ -119,6 +120,7 @@ export function createPanel(find, config, { onSelect, onCenter, onScope, onClose
     }
     if (ui.more) ui.more.hidden = !expandable;
     if (ui.link) ui.link.href = urlFor(config.personUrl, person.id);
+    if (ui.map && config.mapUrl) ui.map.href = urlFor(config.mapUrl, person.id);
     if (ui.tree && config.treeUrl) ui.tree.href = urlFor(config.treeUrl, person.id);
     if (ui.timeline && config.timelineUrl) ui.timeline.href = urlFor(config.timelineUrl, person.id);
     // Le réseau est déjà centré sur la personne centrale.

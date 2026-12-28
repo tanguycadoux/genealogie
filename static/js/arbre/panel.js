@@ -34,6 +34,7 @@ export function createPanel(find, config, { onCenter, onClose }) {
     close: find("panel-close")?.querySelector("button"),
     center: find("panel-center")?.querySelector("button"),
     link: find("panel-link")?.querySelector("a"),
+    map: find("panel-map")?.querySelector("a"),
     network: find("panel-network")?.querySelector("a"),
     timeline: find("panel-timeline")?.querySelector("a"),
   };
@@ -89,6 +90,7 @@ export function createPanel(find, config, { onCenter, onClose }) {
     }
     if (ui.place) ui.place.replaceChildren(...paragraphs(placeLines(person, central, places)));
     if (ui.link) ui.link.href = urlFor(config.personUrl, person.id);
+    if (ui.map && config.mapUrl) ui.map.href = urlFor(config.mapUrl, person.id);
     if (ui.network && config.networkUrl) ui.network.href = urlFor(config.networkUrl, person.id);
     if (ui.timeline && config.timelineUrl) ui.timeline.href = urlFor(config.timelineUrl, person.id);
     // L'arbre est déjà centré sur la personne centrale.

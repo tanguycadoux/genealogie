@@ -25,6 +25,7 @@
                         pour en enregistrer, DELETE pour toutes les effacer
     data-tree-url       gabarit de l'URL de l'arbre d'une personne (/arbre/{id}/)
     data-timeline-url   gabarit de l'URL de la frise d'une personne (/frise/{id}/)
+    data-map-url        gabarit de l'URL de la carte d'une personne (/carte/{id}/)
     data-csrf           jeton CSRF des écritures, renvoyé dans l'en-tête X-CSRFToken
   Les éléments marqués data-role (titre, commandes, graphe…) sont facultatifs : le module
   les remplit ou les branche s'ils sont présents. Ceux qui n'ont de sens qu'avec
@@ -44,6 +45,7 @@
            data-positions="{{ mount.positions }}"
            data-tree-url="{{ mount.tree_url }}"
            data-timeline-url="{{ mount.timeline_url }}"
+           data-map-url="{{ mount.map_url }}"
            data-csrf="{{ csrf_token }}">
     <header class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <div class="flex flex-col gap-0.5">
@@ -151,6 +153,8 @@
         <span data-role="panel-tree">{% include "components/button.html" with label="Arbre" icon="account_tree" href=tree_placeholder_url variant="outlined" only %}</span>
         {% url "core:timeline" as timeline_placeholder_url %}
         <span data-role="panel-timeline">{% include "components/button.html" with label="Frise" icon="timeline" href=timeline_placeholder_url variant="outlined" only %}</span>
+        {% url "core:map" as map_placeholder_url %}
+        <span data-role="panel-map">{% include "components/button.html" with label="Carte" icon="map" href=map_placeholder_url variant="outlined" only %}</span>
       </div>
 
       <div class="flex flex-col gap-1">

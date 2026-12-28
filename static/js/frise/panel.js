@@ -26,6 +26,7 @@ export function createPanel(find, config, { onCenter, onClose }) {
     close: find("panel-close")?.querySelector("button"),
     center: find("panel-center")?.querySelector("button"),
     link: find("panel-link")?.querySelector("a"),
+    map: find("panel-map")?.querySelector("a"),
     tree: find("panel-tree")?.querySelector("a"),
     network: find("panel-network")?.querySelector("a"),
   };
@@ -76,6 +77,7 @@ export function createPanel(find, config, { onCenter, onClose }) {
       ui.place.replaceChildren(...paragraphs(lines));
     }
     if (ui.link) ui.link.href = urlFor(config.personUrl, person.id);
+    if (ui.map && config.mapUrl) ui.map.href = urlFor(config.mapUrl, person.id);
     if (ui.tree) ui.tree.href = urlFor(config.treeUrl, person.id);
     if (ui.network) ui.network.href = urlFor(config.networkUrl, person.id);
     if (ui.center) ui.center.disabled = central;

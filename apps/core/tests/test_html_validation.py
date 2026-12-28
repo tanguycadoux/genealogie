@@ -64,6 +64,13 @@ PAGES = [
         id="frise",
     ),
     pytest.param("core:timeline_person", {"person_id": SEUL}, {}, id="frise-sans-dates"),
+    pytest.param("core:map", {}, {}, id="carte-entiere"),
+    pytest.param(
+        "core:map_person",
+        {"person_id": PAUL},
+        {"branche": "ascendants", "generations": "2"},
+        id="carte",
+    ),
 ]
 
 # Débuts des messages connus du balisage de l'administration de Django, écartés pour ses
@@ -133,7 +140,14 @@ def test_page_is_valid_html(client, vnu, family, url_name, kwargs, query):
 
 @pytest.mark.django_db
 @pytest.mark.parametrize(
-    "url_name", ["core:person", "core:network_person", "core:tree_person", "core:timeline_person"]
+    "url_name",
+    [
+        "core:person",
+        "core:network_person",
+        "core:tree_person",
+        "core:timeline_person",
+        "core:map_person",
+    ],
 )
 def test_not_found_page_is_valid_html(client, vnu, url_name):
     url = reverse(url_name, kwargs={"person_id": 999})
