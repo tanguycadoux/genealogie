@@ -235,7 +235,7 @@ def event_map(value: EventMap, applied: schemas.MapFilter | None, limit: int) ->
 def network_position(value: NetworkPosition | None) -> schemas.NetworkPosition | None:
     if value is None:
         return None
-    return schemas.NetworkPosition(x=value.x, y=value.y, pinned=value.pinned)
+    return schemas.NetworkPosition(x=value.x, y=value.y)
 
 
 def network(
@@ -269,4 +269,4 @@ def network(
 
 
 def positions_saved(value: SaveResult) -> schemas.PositionsSaved:
-    return schemas.PositionsSaved(saved=value.saved, kept=value.kept, unknown=value.unknown)
+    return schemas.PositionsSaved(saved=value.saved, unknown=value.unknown)

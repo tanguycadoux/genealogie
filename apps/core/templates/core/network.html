@@ -23,8 +23,6 @@
     data-whole-url      URL du réseau entier (/reseau/)
     data-positions      URL des positions enregistrées (/api/v1/reseau/positions) : PUT
                         pour en enregistrer, DELETE pour toutes les effacer
-    data-position-url   gabarit de l'URL de la position d'une personne, DELETE pour la
-                        libérer (/api/v1/reseau/positions/{id})
     data-tree-url       gabarit de l'URL de l'arbre d'une personne (/arbre/{id}/)
     data-timeline-url   gabarit de l'URL de la frise d'une personne (/frise/{id}/)
     data-csrf           jeton CSRF des écritures, renvoyé dans l'en-tête X-CSRFToken
@@ -44,7 +42,6 @@
            data-page-url="{{ mount.page_url }}"
            data-whole-url="{{ mount.whole_url }}"
            data-positions="{{ mount.positions }}"
-           data-position-url="{{ mount.position_url }}"
            data-tree-url="{{ mount.tree_url }}"
            data-timeline-url="{{ mount.timeline_url }}"
            data-csrf="{{ csrf_token }}">
@@ -154,8 +151,6 @@
         <span data-role="panel-tree">{% include "components/button.html" with label="Arbre" icon="account_tree" href=tree_placeholder_url variant="outlined" only %}</span>
         {% url "core:timeline" as timeline_placeholder_url %}
         <span data-role="panel-timeline">{% include "components/button.html" with label="Frise" icon="timeline" href=timeline_placeholder_url variant="outlined" only %}</span>
-        {# Pour une personne placée à la main (épinglée) seulement. #}
-        <span data-role="panel-release" hidden>{% include "components/button.html" with label="Libérer la position" icon="keep_off" variant="outlined" only %}</span>
       </div>
 
       <div class="flex flex-col gap-1">
@@ -182,9 +177,10 @@
       évidence ses proches ; double-cliquez (ou « Centrer le réseau ici ») pour centrer le
       réseau sur elle. Échap ou un clic sur le fond ferme le résumé. Survolez une personne
       pour voir ses dates. Molette ou pincement pour zoomer, glisser le fond pour se
-      déplacer. Glissez une personne pour réorganiser le graphe : elle reste où vous la
-      posez (« Libérer la position » la rend aux forces). La disposition est enregistrée et
-      partagée par tous les réseaux.
+      déplacer. L'année en cours est au centre : plus une personne est née il y a longtemps,
+      plus elle en est loin (un cercle tous les 50 ans). Glissez une personne pour réorganiser
+      le graphe : relâchée, elle retrouve sa place parmi ses proches, vers le cercle de son
+      année. La disposition est enregistrée et partagée par tous les réseaux.
     </p>
   </section>
 {% endblock %}

@@ -791,7 +791,6 @@ def test_openapi_documents_the_contract(client):
         "/api/v1/carte",
         "/api/v1/reseau",
         "/api/v1/reseau/positions",
-        "/api/v1/reseau/positions/{person_id}",
         "/api/v1/personnes/{person_id}",
         "/api/v1/personnes",
     }
