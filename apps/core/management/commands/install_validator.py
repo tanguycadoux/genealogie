@@ -7,6 +7,7 @@ ne retélécharge rien si la bonne version est déjà installée.
 """
 
 import hashlib
+import os
 import shutil
 import subprocess
 import tempfile
@@ -50,9 +51,9 @@ class Command(BaseCommand):
             return
         if archive is None:
             raise CommandError(
-                "Plateforme non prise en charge : seule la version Linux x86_64 du validateur "
-                "est épinglée. Installer vnu autrement (ex. vnu.jar avec Java) et indiquer "
-                "l'exécutable dans la variable d'environnement VNU_PATH."
+                "Plateforme non prise en charge : seules les versions Linux et Windows x86_64 du "
+                "validateur sont épinglées. Installer vnu autrement (ex. vnu.jar avec Java) et "
+                "indiquer l'exécutable dans la variable d'environnement VNU_PATH."
             )
         archive_name, sha256 = archive
 
@@ -115,7 +116,8 @@ class Command(BaseCommand):
                     raise CommandError(f"Chemin suspect dans l'archive : {member.filename}")
                 archive.extract(member, destination)
                 mode = (member.external_attr >> 16) & 0o777
-                if mode and not member.is_dir():
+                # Inutile sous Windows, où chmod peut rendre le fichier non supprimable.
+                if mode and not member.is_dir() and os.name != "nt":
                     path.chmod(mode)
 
     def _check_version(self, executable):
