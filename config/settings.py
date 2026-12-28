@@ -5,6 +5,7 @@ base de données…) sont lues depuis l'environnement ou depuis un fichier `.env
 à la racine du projet ; voir `.env.example`.
 """
 
+import mimetypes
 from pathlib import Path
 
 import environ
@@ -105,6 +106,11 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# Sous Windows, Python lit les types MIME dans le registre, où un autre logiciel a pu
+# déclarer « .js » en text/plain : le navigateur refuserait alors les modules JavaScript.
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/css", ".css")
 
 
 # Courriels : affichés dans la console (outil local, aucun envoi réel).

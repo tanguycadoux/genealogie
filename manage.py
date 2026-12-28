@@ -7,6 +7,9 @@ import sys
 
 def main():
     """Run administrative tasks."""
+    # Sous Windows, une sortie redirigée vers un fichier n'est pas en UTF-8 : un caractère
+    # absent de son encodage (nom de lieu étranger…) est remplacé au lieu d'arrêter la commande.
+    sys.stdout.reconfigure(errors="backslashreplace")
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
     try:
         from django.core.management import execute_from_command_line

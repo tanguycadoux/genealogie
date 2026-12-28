@@ -4,7 +4,9 @@ Outil personnel pour représenter un arbre généalogique : graphe en réseau, a
 
 ## Installation
 
-Prérequis : Python 3.12 ou plus récent.
+L'application fonctionne sous Linux et sous Windows. Prérequis : Python 3.12 ou plus récent (sous Windows, celui de [python.org](https://www.python.org/downloads/windows/)) et Git.
+
+Sous Linux :
 
 ```bash
 python3 -m venv .venv
@@ -12,6 +14,19 @@ source .venv/bin/activate
 pip install -r requirements-dev.txt
 cp .env.example .env
 ```
+
+Sous Windows, dans PowerShell :
+
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+Copy-Item .env.example .env
+```
+
+Si PowerShell refuse d'exécuter `Activate.ps1`, lancer d'abord `Set-ExecutionPolicy -Scope Process RemoteSigned` (valable pour cette fenêtre seulement), ou utiliser l'invite de commandes avec `.venv\Scripts\activate.bat`.
+
+Une fois l'environnement virtuel activé, **toutes les commandes `python …` de ce document sont les mêmes sous Linux et sous Windows**.
 
 Dans `.env`, remplacer `SECRET_KEY` par une clé générée avec :
 
@@ -25,6 +40,8 @@ Puis créer la base et un compte administrateur :
 python manage.py migrate
 python manage.py createsuperuser
 ```
+
+La base (`db.sqlite3`) et `.env` ne sont pas dans le dépôt : chaque machine a les siens. Pour retrouver les mêmes données sur une autre machine, arrêter l'application puis y copier `db.sqlite3` ; le fichier est le même sous Linux et sous Windows, mais les modifications faites ensuite de chaque côté ne se synchronisent pas.
 
 ## Lancement
 
@@ -76,7 +93,7 @@ Le bouton « Frise » de la fiche (ou des panneaux de l'arbre et du réseau, ou 
 
 Les données s'importent d'un fichier GEDCOM (voir [Import d'un fichier GEDCOM](#import-dun-fichier-gedcom)) ou se saisissent dans l'administration, avec le compte créé par `createsuperuser` : personnes, unions (partenaires et enfants), événements, lieux, sources et citations. Les dates s'écrivent en français, y compris incertaines : « 12/03/1901 », « mars 1901 », « v. 1850 », « avant 1900 », « entre 1820 et 1825 »…
 
-Après une mise à jour du dépôt (`git pull`, changement de branche), relancer `pip install -r requirements-dev.txt` (qui comprend `requirements.txt` ; sans les outils de développement : `pip install -r requirements.txt`), car les dépendances changent (django-ninja depuis M4), puis `python manage.py migrate` (qui remplit par exemple le nom de recherche des personnes déjà en base, M5, ou crée la table de la disposition du graphe en réseau, #53) et `scripts/tailwind.sh build`.
+Après une mise à jour du dépôt (`git pull`, changement de branche), relancer `pip install -r requirements-dev.txt` (qui comprend `requirements.txt` ; sans les outils de développement : `pip install -r requirements.txt`), car les dépendances changent (django-ninja depuis M4), puis `python manage.py migrate` (qui remplit par exemple le nom de recherche des personnes déjà en base, M5, ou crée la table de la disposition du graphe en réseau, #53) et `python scripts/tailwind.py build`.
 
 ## Import d'un fichier GEDCOM
 
@@ -87,6 +104,8 @@ python manage.py migrate
 python manage.py import_gedcom ~/chemin/vers/arbre.ged --dry-run   # simulation : rapport, rien d'enregistré
 python manage.py import_gedcom ~/chemin/vers/arbre.ged             # import réel
 ```
+
+Sous Windows, donner le chemin complet entre guillemets, par exemple `"C:\Users\nom\Documents\arbre.ged"`.
 
 L'import crée personnes, unions, filiations, événements, lieux (avec leurs coordonnées), sources et citations, en une seule transaction : en cas d'erreur, rien n'est enregistré. Il affiche un rapport : nombres d'éléments créés, éléments ignorés (médias `OBJE`, repris par #20 ; codes postaux des lieux ; le code INSEE, lui, est conservé sur la commune), puis les avertissements par catégorie avec quelques exemples localisés par numéro de ligne et identifiant (`--exemples N` pour en voir plus). Le rapport ne cite jamais le contenu du fichier.
 
@@ -137,14 +156,14 @@ Les styles utilisent [Tailwind CSS](https://tailwindcss.com/) v4 par son CLI aut
 Installer le CLI une fois (téléchargement d'environ 110 Mo, somme de contrôle vérifiée, binaire placé dans `bin/`, non versionné) :
 
 ```bash
-scripts/install-tailwind.sh
+python scripts/tailwind.py install
 ```
 
 Compiler la feuille de styles (`static/src/app.css` vers `static/css/app.css`, fichier généré et non versionné) :
 
 ```bash
-scripts/tailwind.sh build   # compilation unique, minifiée
-scripts/tailwind.sh watch   # recompilation automatique pendant le développement
+python scripts/tailwind.py build   # compilation unique, minifiée
+python scripts/tailwind.py watch   # recompilation automatique pendant le développement
 ```
 
 À relancer après chaque modification des gabarits (ou laisser `watch` tourner à côté de `runserver`) : Tailwind ne génère que les classes trouvées dans `templates/` et `apps/*/templates/`.
@@ -165,7 +184,7 @@ Provenance : le fichier `dist/d3.min.js` de l'archive du paquet npm `d3`, télé
 scripts/update-d3.sh 7.9.0   # numéro de la version voulue
 ```
 
-Le script télécharge l'archive, vérifie son empreinte (et s'arrête si elle ne correspond pas), copie `d3.min.js` et la licence, et note la version (`VERSION`) et l'empreinte SHA-256 du fichier copié (`SHA256SUMS`, vérifiée par les tests). Mettre ensuite à jour la version citée ici, et vérifier le graphe à l'écran (D3 v7 ; une version majeure peut changer l'API).
+Ce script d'entretien est en Bash : sous Windows, le lancer dans Git Bash (`python3`, `curl` et `openssl` requis). Il télécharge l'archive, vérifie son empreinte (et s'arrête si elle ne correspond pas), copie `d3.min.js` et la licence, et note la version (`VERSION`) et l'empreinte SHA-256 du fichier copié (`SHA256SUMS`, vérifiée par les tests). Mettre ensuite à jour la version citée ici, et vérifier le graphe à l'écran (D3 v7 ; une version majeure peut changer l'API).
 
 ## Organisation du code
 
@@ -185,11 +204,11 @@ lint-imports         # règles de dépendances entre applications
 python manage.py makemigrations --check --dry-run   # migrations à jour
 ```
 
-La CI (GitHub Actions) vérifie à chaque PR et sur `main` : formatage, lint, règles d'architecture, migrations à jour et tests (dont la validation HTML). La configuration de ruff et de pytest est dans `pyproject.toml` ; les tests sont rangés dans un dossier `tests/` de chaque application.
+La CI (GitHub Actions) vérifie à chaque PR et sur `main` : formatage, lint, règles d'architecture, migrations à jour et tests (dont la validation HTML). Une seconde tâche, sous Windows, compile les styles, crée la base, lance les tests et vérifie que l'application répond. La configuration de ruff et de pytest est dans `pyproject.toml` ; les tests sont rangés dans un dossier `tests/` de chaque application.
 
 ### Validation HTML
 
-Les pages principales sont validées par le [Nu Html Checker](https://validator.github.io/validator/) du W3C, **exécuté en local** (jamais le service en ligne, qui recevrait des données familiales). Installer une fois sa version autonome (Linux x86_64, sans Java ; téléchargement d'environ 65 Mo, version épinglée et somme de contrôle vérifiée, placée dans `.vnu/`, non versionné) :
+Les pages principales sont validées par le [Nu Html Checker](https://validator.github.io/validator/) du W3C, **exécuté en local** (jamais le service en ligne, qui recevrait des données familiales). Installer une fois sa version autonome (Linux ou Windows x86_64, sans Java ; téléchargement d'environ 65 Mo, version épinglée et somme de contrôle vérifiée, placée dans `.vnu/`, non versionné) :
 
 ```bash
 python manage.py install_validator

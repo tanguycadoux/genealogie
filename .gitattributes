@@ -1,0 +1,4 @@
+# Fins de ligne LF sur tous les systèmes : sous Windows, une conversion en CRLF casserait
+# les scripts Bash et l'empreinte vérifiée de D3 (static/vendor/d3/SHA256SUMS).
+* text=auto eol=lf
+*.woff2 binary

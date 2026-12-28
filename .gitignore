@@ -31,7 +31,7 @@ htmlcov/
 *.GED
 !/apps/gedcom/tests/data/exemple.ged
 
-# Tailwind : CLI autonome (scripts/install-tailwind.sh) et CSS compilé
+# Tailwind : CLI autonome (scripts/tailwind.py) et CSS compilé
 /bin/
 /static/css/app.css
 
