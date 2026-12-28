@@ -7,25 +7,25 @@
 // un enregistrement plus ancien. Un échec n'arrête pas le graphe : les positions
 // restent en attente pour la prochaine fois, et `onError` reçoit un message en français.
 
-import { sendJSON, urlFor } from "../shared/api.js";
+import { sendJSON } from "../shared/api.js";
 
 /** Délai entre la dernière demande et l'envoi (millisecondes). */
 const DELAY = 800;
 /** Positions au plus par requête (limite de l'API, MAX_POSITIONS). */
 const BATCH = 5000;
-/** Écart (unités du dessin) en deçà duquel une position calculée n'a pas « bougé ». */
+/** Écart (unités du dessin) en deçà duquel une personne n'a pas « bougé ». */
 const TOLERANCE = 0.5;
 
 /** Coordonnée arrondie au dixième : assez précis, plus court. */
 const round = (value) => Math.round(value * 10) / 10;
 
 /**
- * Crée l'enregistreur. `config` : { positions (URL), positionUrl (gabarit), csrf } ;
+ * Crée l'enregistreur. `config` : { positions (URL), csrf } ;
  * `isBusy()` : vrai pendant un glisser (l'envoi attend) ; `onError(message)`,
  * `onSaved()` : pour l'état affiché.
  */
 export function createSaver(config, { isBusy = () => false, onError, onSaved }) {
-  const pending = new Map(); // personne → { person, x, y, pinned }
+  const pending = new Map(); // personne → { person, x, y }
   let timer = null;
   let chain = Promise.resolve();
 
@@ -80,41 +80,24 @@ export function createSaver(config, { isBusy = () => false, onError, onSaved }) 
     }).catch(() => {});
   }
 
-  /** Une personne posée à la main : sa position épinglée. */
-  function pin(node) {
-    const item = { person: node.person.id, x: round(node.x), y: round(node.y), pinned: true };
-    pending.set(item.person, item);
-    node.saved = { x: item.x, y: item.y };
-    schedule();
-  }
-
   /**
-   * La simulation est au repos : les positions calculées des personnes libres qui ont
-   * bougé depuis leur dernier enregistrement (les épinglées ne changent pas d'elles-mêmes).
+   * La simulation est au repos : les positions des personnes qui ont bougé depuis leur
+   * dernier enregistrement.
    */
   function settle(nodes) {
     let changed = false;
     for (const node of nodes) {
-      if (node.type !== "person" || node.pinned || !Number.isFinite(node.x)) continue;
+      if (node.type !== "person" || !Number.isFinite(node.x)) continue;
       const saved = node.saved;
       if (saved && Math.abs(saved.x - node.x) < TOLERANCE && Math.abs(saved.y - node.y) < TOLERANCE) {
         continue;
       }
-      const item = { person: node.person.id, x: round(node.x), y: round(node.y), pinned: false };
+      const item = { person: node.person.id, x: round(node.x), y: round(node.y) };
       pending.set(item.person, item);
       node.saved = { x: item.x, y: item.y };
       changed = true;
     }
     if (changed) schedule();
-  }
-
-  /** Oublie la position d'une personne (DELETE) : elle n'est plus épinglée. Promesse
-   * rejetée si l'effacement échoue. */
-  function release(personId) {
-    pending.delete(personId);
-    return enqueue(() =>
-      sendJSON(urlFor(config.positionUrl, personId), { method: "DELETE", csrfToken: config.csrf }),
-    );
   }
 
   /** Efface toute la disposition (DELETE), après les écritures en cours. Promesse
@@ -125,5 +108,5 @@ export function createSaver(config, { isBusy = () => false, onError, onSaved }) 
     return enqueue(() => sendJSON(config.positions, { method: "DELETE", csrfToken: config.csrf }));
   }
 
-  return { pin, settle, release, reset, flush };
+  return { settle, reset, flush };
 }

@@ -260,34 +260,13 @@ def network(
 )
 def save_network_positions(request: HttpRequest, payload: schemas.PositionsUpdate):
     """Enregistre la place de personnes dans le graphe en réseau (un seul plan pour tout
-    le réseau), créée ou remplacée.
-
-    Une position calculée (``pinned=false``) n'écrase pas une position épinglée
-    (``kept``) : pour libérer une personne, ``DELETE /reseau/positions/{person_id}``. Les
-    identifiants inconnus sont ignorés (``unknown``).
+    le réseau), créée ou remplacée. Les identifiants inconnus sont ignorés (``unknown``).
 
     Jeton CSRF exigé (en-tête ``X-CSRFToken``). Trois requêtes SQL au plus, quel que soit
     le nombre de positions.
     """
-    placements = [
-        layouts.Placement(person_id=p.person, x=p.x, y=p.y, pinned=p.pinned)
-        for p in payload.positions
-    ]
+    placements = [layouts.Placement(person_id=p.person, x=p.x, y=p.y) for p in payload.positions]
     return serializers.positions_saved(layouts.save_network_positions(placements))
-
-
-@api.delete(
-    "/reseau/positions/{person_id}",
-    response={200: schemas.PositionsDeleted, 404: schemas.Error, **WRITE_ERRORS},
-    auth=WRITE_AUTH,
-    summary="Graphe en réseau : libérer une personne",
-    tags=["reseau"],
-)
-def release_network_position(request: HttpRequest, person_id: int):
-    """Oublie la place d'une personne : les forces la placeront parmi ses proches.
-    ``deleted`` vaut 0 si elle n'en avait pas. Jeton CSRF exigé."""
-    _get_person(person_id, Person.objects.only("pk"))
-    return {"deleted": int(layouts.release_network_position(person_id))}
 
 
 @api.delete(
@@ -298,7 +277,8 @@ def release_network_position(request: HttpRequest, person_id: int):
     tags=["reseau"],
 )
 def reset_network_positions(request: HttpRequest):
-    """Oublie toutes les positions enregistrées : le graphe repart des forces seules.
+    """Oublie toutes les positions enregistrées : le graphe repart des années de
+    naissance.
     Jeton CSRF exigé."""
     return {"deleted": layouts.reset_network_positions()}
 

@@ -15,10 +15,10 @@
 // degrés (une entrée d'historique par recentrage), la sélection (?selection=, sans
 // nouvelle entrée).
 //
-// Disposition (#53) : un seul plan pour tous les réseaux, enregistré en base. Une
-// personne glissée reste où on la pose (épinglée) ; « Libérer la position » (panneau) la
-// rend aux forces ; « Réinitialiser la disposition » efface tout. Les positions calculées
-// sont aussi enregistrées quand le graphe est au repos, pour le retrouver identique.
+// Disposition (#53) : un seul plan pour tous les réseaux, l'année en cours au centre et
+// chacun autour, selon son année de naissance. Les positions sont enregistrées en base
+// quand le graphe est au repos, pour le retrouver identique ; « Réinitialiser la
+// disposition » efface tout.
 
 import { ApiError, getJSON, urlFor } from "../shared/api.js";
 import { lifeDates } from "../shared/people.js";
@@ -46,7 +46,6 @@ function start(mount) {
     pageUrl: mount.dataset.pageUrl,
     wholeUrl: mount.dataset.wholeUrl,
     positions: mount.dataset.positions,
-    positionUrl: mount.dataset.positionUrl,
     csrf: mount.dataset.csrf,
     treeUrl: mount.dataset.treeUrl,
     timelineUrl: mount.dataset.timelineUrl,
@@ -105,7 +104,7 @@ function start(mount) {
   };
 
   // Enregistrement de la disposition : sans URL (page d'un autre gabarit), rien.
-  const saver = config.positions && config.positionUrl
+  const saver = config.positions
     ? createSaver(config, {
         isBusy: () => view.isDragging(),
         onError: (message) => setSaveStatus(message),
@@ -119,11 +118,6 @@ function start(mount) {
     onSelect: (person) => select(person.id, { focus: true }),
     onCenter: center,
     onBackground: () => select(null),
-    onPin: (node) => {
-      saver?.pin(node);
-      // Le bouton « Libérer la position » apparaît si elle est sélectionnée.
-      if (node.person.id === state.selection) showSelection(false);
-    },
     onSettle: (nodes) => saver?.settle(nodes),
   });
 
@@ -131,11 +125,6 @@ function start(mount) {
     onSelect: (person) => select(person.id, { focus: true }),
     onCenter: center,
     onScope: () => showSelection(false),
-    onRelease: (person) => {
-      view.release(person.id);
-      showSelection(false);
-      saver?.release(person.id).catch(() => {});
-    },
     onClose: () => select(null, { focus: true }),
   });
 
@@ -185,7 +174,6 @@ function start(mount) {
     panel?.show(person, relatives(family, person.id), {
       expandable: person.expandable,
       central: person.id === network.root,
-      pinned: Boolean(saver) && view.isPinned(person.id),
       focus,
     });
   }
@@ -301,8 +289,8 @@ function start(mount) {
   if (saver) {
     ui.reset?.addEventListener("click", async () => {
       const ok = window.confirm(
-        "Réinitialiser la disposition ? Toutes les positions enregistrées, y compris celles " +
-          "placées à la main, seront effacées pour tous les réseaux.",
+        "Réinitialiser la disposition ? Toutes les positions enregistrées seront effacées, " +
+          "pour tous les réseaux.",
       );
       if (!ok) return;
       try {

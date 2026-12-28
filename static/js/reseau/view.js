@@ -1,5 +1,5 @@
-// Dessin du graphe en réseau avec D3 : graphe de forces libre (les axes n'ont pas de
-// sens : on réorganise les personnes en les glissant, et elles restent où on les pose),
+// Dessin du graphe en réseau avec D3 : graphe de forces, où l'année en cours
+// est au centre et chaque personne attirée vers le cercle de son année de naissance ;
 // zoom, déplacement, info-bulle, sélection et mise en évidence du réseau proche.
 //
 // Les couleurs viennent du thème (bloc @theme de static/src/app.css) par les classes
@@ -12,6 +12,7 @@
 import "../../vendor/d3/d3.min.js";
 
 import { personLines, unionLines } from "../shared/people.js";
+import { radiusOf } from "./years.js";
 
 const d3 = globalThis.d3;
 
@@ -22,6 +23,12 @@ const LABEL_LIMIT = 250;
 const PERSON_AREA = 180;
 const ROOT_AREA = 420;
 const UNION_RADIUS = 3;
+// Attraction vers le cercle de son année : assez forte pour que la distance au centre se
+// lise à quelques années près ; les autres forces jouent surtout le long du cercle.
+const YEAR_STRENGTH = 0.9;
+// Années entre deux cercles de repère, et taille de leurs années à l'écran.
+const RING_STEP = 50;
+const RING_LABEL_SIZE = 11;
 // Classe des éléments atténués, hors du réseau proche de la personne sélectionnée.
 const DIMMED = "opacity-15";
 
@@ -51,15 +58,13 @@ function remInPixels() {
  * - `onSelect(person)` : clic sur une personne, ou Entrée, Espace au clavier ;
  * - `onCenter(person)` : double-clic sur une personne ;
  * - `onBackground()` : clic sur le fond du dessin ;
- * - `onPin(node)` : une personne vient d'être posée à la main (épinglée) ;
  * - `onSettle(nodes)` : la simulation est au repos (positions à enregistrer).
  * `panelId` : identifiant du panneau que la sélection ouvre (aria-controls).
- * Renvoie { render, fit, positions, select, highlight, focusNode, release, isPinned,
- * isDragging }.
+ * Renvoie { render, fit, positions, select, highlight, focusNode, isDragging }.
  */
 export function createView(
   container,
-  { tooltip, panelId, onSelect, onCenter, onBackground, onPin = () => {}, onSettle = () => {} },
+  { tooltip, panelId, onSelect, onCenter, onBackground, onSettle = () => {} },
 ) {
   const svg = d3
     .select(container)
@@ -68,6 +73,7 @@ export function createView(
     .attr("role", "group")
     .attr("aria-label", "Graphe en réseau");
   const scene = svg.append("g");
+  const ringLayer = scene.append("g").attr("aria-hidden", "true").attr("class", "pointer-events-none");
   const linkLayer = scene.append("g");
   const nodeLayer = scene.append("g");
 
@@ -95,6 +101,7 @@ export function createView(
     .scaleExtent([0.05, 6])
     .on("zoom", (event) => {
       scene.attr("transform", event.transform);
+      sizeRingLabels();
       // Zoom ou déplacement par la personne (pas par fit) : on ne réajuste plus.
       if (event.sourceEvent) touched = true;
     });
@@ -148,8 +155,9 @@ export function createView(
   }
 
   // Glisser un nœud : il suit le pointeur et la simulation se réchauffe (ses voisins
-  // suivent) ; relâché, il reste où on le pose (épinglé). Un simple clic ne l'épingle
-  // pas. Avec moins d'animations, seul ce nœud bouge.
+  // suivent) ; relâché, il est rendu aux forces, comme les autres. Un simple clic ne fait
+  // rien bouger. Avec moins d'animations, seul ce nœud bouge pendant le glisser, et le
+  // graphe se réorganise d'un coup quand on le relâche.
   function dragBehavior() {
     return d3
       .drag()
@@ -179,14 +187,12 @@ export function createView(
       .on("end", (event, node) => {
         dragging = Math.max(0, dragging - 1);
         if (!event.active) simulation.alphaTarget(0);
-        if (node.moved) {
-          node.pinned = true;
-          node.x = node.fx;
-          node.y = node.fy;
-          onPin(node);
-        } else if (!node.pinned) {
-          node.fx = null;
-          node.fy = null;
+        node.fx = null;
+        node.fy = null;
+        if (node.moved && prefersReducedMotion()) {
+          simulation.alpha(0.3).tick(100);
+          draw();
+          onSettle(nodes);
         }
         node.moved = false;
       });
@@ -203,6 +209,53 @@ export function createView(
       .attr("x2", (link) => link.target.x)
       .attr("y2", (link) => link.target.y);
     nodeSelection.attr("transform", (node) => `translate(${node.x},${node.y})`);
+  }
+
+  /** Dessine les cercles de repère, jusqu'au-delà de la personne la plus ancienne. */
+  function drawRings() {
+    const currentYear = new Date().getFullYear();
+    const farthest = Math.max(...nodes.map((node) => node.radius));
+    const rings = [{ year: currentYear, radius: 0 }];
+    for (let year = Math.floor((currentYear - 1) / RING_STEP) * RING_STEP; ; year -= RING_STEP) {
+      const radius = radiusOf(year, currentYear);
+      rings.push({ year, radius });
+      if (radius >= farthest) break;
+    }
+    ringLayer
+      .selectAll("circle")
+      .data(rings)
+      .join("circle")
+      .attr("r", (ring) => ring.radius || 2)
+      .attr("class", "fill-none stroke-outline-variant")
+      .attr("vector-effect", "non-scaling-stroke");
+    // L'année est écrite aux quatre points cardinaux de son cercle.
+    ringLayer
+      .selectAll("text")
+      .data(
+        rings.flatMap(({ year, radius }) =>
+          radius
+            ? [[0, -radius], [radius, 0], [0, radius], [-radius, 0]].map(([x, y]) => ({ year, x, y }))
+            : [{ year, x: 0, y: 0 }],
+        ),
+      )
+      .join("text")
+      .text((label) => label.year)
+      .attr("x", (label) => label.x)
+      .attr("y", (label) => label.y)
+      .attr("dy", "-0.3em")
+      .attr("text-anchor", "middle")
+      .attr("paint-order", "stroke")
+      .attr("class", "fill-on-surface-variant stroke-surface-container-low");
+    sizeRingLabels();
+  }
+
+  /** Garde aux années des cercles la même taille à l'écran, quel que soit le zoom. */
+  function sizeRingLabels() {
+    const { k } = d3.zoomTransform(svg.node());
+    ringLayer
+      .selectAll("text")
+      .attr("font-size", RING_LABEL_SIZE / k)
+      .attr("stroke-width", 3 / k);
   }
 
   function drawLinks(links) {
@@ -361,18 +414,15 @@ export function createView(
     const reduced = prefersReducedMotion();
 
     const persons = nodes.filter((node) => node.type === "person");
+    // Sans les noms, les personnes peuvent être plus serrées : un grand réseau tient mieux
+    // sur ses cercles.
+    const withLabels = persons.length <= LABEL_LIMIT;
     // Toutes les personnes ont déjà une place (disposition enregistrée, ou recentrage
     // sans nouveau venu) : le graphe s'affiche tel quel, sans que les forces le
     // défassent ; seules les unions se placent entre leurs membres.
     const settled = persons.length > 0 && persons.every((node) => node.known);
     // Part des personnes sans place : la simulation part d'autant plus fort.
     const fresh = persons.length ? persons.filter((node) => !node.known).length / persons.length : 1;
-    // Une légère attraction vers le milieu de ce qui est déjà placé (le plan est commun
-    // à tous les réseaux : pas vers l'origine) garde ensemble les groupes sans lien
-    // entre eux (réseau entier, personne isolée).
-    const placed = nodes.filter((node) => node.x !== undefined);
-    const middle = (key) =>
-      placed.length ? placed.reduce((sum, node) => sum + node[key], 0) / placed.length : 0;
 
     simulation = d3
       .forceSimulation(nodes)
@@ -381,31 +431,41 @@ export function createView(
         d3
           .forceLink(graph.links)
           .id((node) => node.id)
-          .distance((link) => (link.type === "partner" ? 30 : 60))
+          // Entre deux cercles, l'arête a au moins la longueur qui les sépare : les liens
+          // ne tirent pas les personnes hors de leur année.
+          .distance((link) =>
+            Math.max(
+              link.type === "partner" ? 30 : 60,
+              Math.abs(link.source.radius - link.target.radius),
+            ),
+          )
           .strength(0.8),
       )
       .force(
         "charge",
         d3
           .forceManyBody()
-          .strength((node) => (node.type === "union" ? -40 : -300))
+          .strength((node) => (node.type === "union" ? -40 : -150) * (withLabels ? 1 : 0.3))
           .distanceMax(500),
       )
-      .force("collide", d3.forceCollide((node) => (node.type === "union" ? 6 : 30)))
-      .force("x", d3.forceX(middle("x")).strength(0.04))
-      .force("y", d3.forceY(middle("y")).strength(0.04))
+      .force("collide", d3.forceCollide((node) => (node.type === "union" ? 6 : withLabels ? 30 : 14)))
+      .force(
+        "year",
+        d3
+          .forceRadial((node) => node.radius)
+          .strength(YEAR_STRENGTH),
+      )
       .alpha(Math.max(0.1, fresh))
       .stop();
 
     if (settled) {
       // Les personnes sont tenues le temps de placer les unions, puis rendues libres.
-      const held = persons.filter((node) => !node.pinned);
-      for (const node of held) {
+      for (const node of persons) {
         node.fx = node.x;
         node.fy = node.y;
       }
       simulation.alpha(1).tick(60).alpha(0);
-      for (const node of held) {
+      for (const node of persons) {
         node.fx = null;
         node.fy = null;
       }
@@ -418,8 +478,9 @@ export function createView(
       simulation.tick(ticks);
     }
 
+    drawRings();
     drawLinks(graph.links);
-    drawNodes(nodes.filter((node) => node.type === "person").length <= LABEL_LIMIT);
+    drawNodes(withLabels);
     draw();
     svg.attr(
       "aria-label",
@@ -434,26 +495,6 @@ export function createView(
     if (settled) return;
     if (!reduced) simulation.restart();
     else queueMicrotask(() => onSettle(nodes));
-  }
-
-  function nodeOf(personId) {
-    return nodes.find((node) => node.id === `p${personId}`) ?? null;
-  }
-
-  /** Libère une personne épinglée : les forces la replacent parmi ses proches. */
-  function release(personId) {
-    const node = nodeOf(personId);
-    if (!node) return;
-    node.pinned = false;
-    node.fx = null;
-    node.fy = null;
-    if (prefersReducedMotion()) {
-      simulation.alpha(0.3).tick(100);
-      draw();
-      onSettle(nodes);
-    } else {
-      simulation.alpha(0.3).restart();
-    }
   }
 
   /** Marque la personne sélectionnée (identifiant de personne, ou null). */
@@ -490,7 +531,7 @@ export function createView(
 
   /** Positions actuelles des nœuds, par identifiant (pour le graphe suivant). */
   function positions() {
-    return new Map(nodes.map((node) => [node.id, { x: node.x, y: node.y, pinned: node.pinned }]));
+    return new Map(nodes.map((node) => [node.id, { x: node.x, y: node.y }]));
   }
 
   return {
@@ -500,8 +541,6 @@ export function createView(
     select,
     highlight,
     focusNode,
-    release,
-    isPinned: (personId) => Boolean(nodeOf(personId)?.pinned),
     isDragging: () => dragging > 0,
   };
 }

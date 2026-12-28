@@ -212,7 +212,6 @@ def test_network_page_centered_on_a_person(client, django_assert_num_queries):
     # son lien vers une fiche ne mène nulle part de mort (l'accueil, en attendant).
     assert re.search(r'<aside id="reseau-panneau"[^>]*data-role="panel" hidden', html)
     assert 'data-role="scope"' in html
-    assert 'data-role="panel-release" hidden' in html
     assert 'data-role="reset"' in html
     # Le lien vers l'arbre de la personne sélectionnée (au départ : le choix de l'arbre).
     assert re.search(r'data-role="panel-tree"><a href="/arbre/"', html)
@@ -228,7 +227,6 @@ def test_network_page_centered_on_a_person(client, django_assert_num_queries):
         "page-url": "/reseau/{id}/",
         "whole-url": "/reseau/",
         "positions": "/api/v1/reseau/positions",
-        "position-url": "/api/v1/reseau/positions/{id}",
         "tree-url": "/arbre/{id}/",
         "timeline-url": "/frise/{id}/",
         "csrf": attributes["csrf"],

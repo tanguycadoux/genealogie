@@ -420,17 +420,13 @@ MAX_COORDINATE = 1_000_000
 class NetworkPosition(Schema):
     """La place enregistrée d'une personne dans le graphe en réseau.
 
-    Un seul plan pour tout le réseau, quelle que soit la personne centrale ; les axes
-    n'ont pas de sens particulier. Unités du dessin (un pixel au zoom 1).
+    Un seul plan pour tout le réseau, quelle que soit la personne centrale : l'année en
+    cours est à l'origine, chaque personne d'autant plus loin qu'elle est née il y a
+    longtemps. Unités du dessin (un pixel au zoom 1).
     """
 
     x: float = Field(description="Abscisse.")
     y: float = Field(description="Ordonnée, vers le bas.")
-    pinned: bool = Field(
-        description="Vrai si la personne a été placée à la main : elle reste où on l'a "
-        "posée. Faux pour une position calculée par les forces, gardée pour repartir de la "
-        "même disposition."
-    )
 
 
 class NetworkPerson(PersonSummary):
@@ -498,11 +494,6 @@ class PositionInput(Schema):
     y: float = Field(
         ge=-MAX_COORDINATE, le=MAX_COORDINATE, allow_inf_nan=False, description="Ordonnée."
     )
-    pinned: bool = Field(
-        False,
-        description="Vrai : placée à la main. Faux : position calculée, qui n'écrase pas "
-        "une position épinglée.",
-    )
 
 
 class PositionsUpdate(Schema):
@@ -519,10 +510,6 @@ class PositionsSaved(Schema):
     """Résultat d'une écriture de positions."""
 
     saved: int = Field(description="Nombre de positions écrites (créées ou remplacées).")
-    kept: list[int] = Field(
-        description="Personnes dont la position épinglée a été gardée : une position "
-        "calculée (``pinned=false``) ne l'écrase pas."
-    )
     unknown: list[int] = Field(description="Identifiants inconnus, ignorés.")
 
 

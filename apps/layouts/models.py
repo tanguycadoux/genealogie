@@ -15,9 +15,9 @@ class NetworkPosition(models.Model):
     """La place d'une personne dans le graphe en réseau.
 
     Un seul plan pour tout le réseau, quelle que soit la personne centrale : une
-    personne a au plus une position. ``pinned`` : placée à la main (elle reste où on l'a
-    posée) ; sinon, calculée par les forces et gardée pour repartir de la même
-    disposition au chargement suivant.
+    personne a au plus une position, calculée par les forces et gardée pour repartir de
+    la même disposition au chargement suivant. L'origine est l'année en cours ; la
+    distance à l'origine, l'ancienneté de la naissance.
     """
 
     person = models.OneToOneField(
@@ -28,7 +28,6 @@ class NetworkPosition(models.Model):
     )
     x = models.FloatField("abscisse")
     y = models.FloatField("ordonnée")
-    pinned = models.BooleanField("épinglée", default=False)
     updated_at = models.DateTimeField("mise à jour", auto_now=True)
 
     class Meta:
@@ -48,4 +47,4 @@ class NetworkPosition(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.person_id} : ({self.x:g}, {self.y:g}){' épinglée' if self.pinned else ''}"
+        return f"{self.person_id} : ({self.x:g}, {self.y:g})"

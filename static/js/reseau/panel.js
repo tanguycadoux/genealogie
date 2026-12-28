@@ -1,7 +1,7 @@
 // Panneau latéral du graphe en réseau : le résumé de la personne sélectionnée (identité,
 // naissance, décès, proches présents dans le graphe), la portée du réseau proche mis en
-// évidence, et ses actions : centrer le réseau sur elle, ouvrir sa fiche, libérer sa
-// position si elle a été placée à la main, voir son arbre.
+// évidence, et ses actions : centrer le réseau sur elle, ouvrir sa fiche, voir son
+// arbre ou sa frise.
 //
 // Le balisage du panneau est dans la page (éléments [data-role="panel…"], voir
 // apps/core/templates/core/network.html) ; ce module le remplit et y branche les
@@ -14,10 +14,9 @@ import { eventLine, filiationLabel, sexLabel, unionLabel } from "../shared/peopl
 /**
  * Branche le panneau. `find(name)` trouve un élément [data-role=name] du point de
  * montage. Rappels : `onSelect(person)` (un proche cliqué), `onCenter(person)`,
- * `onScope(scope)` (portée changée), `onRelease(person)` (libérer sa position),
- * `onClose()`. Renvoie null s'il n'y a pas de panneau.
+ * `onScope(scope)` (portée changée), `onClose()`. Renvoie null s'il n'y a pas de panneau.
  */
-export function createPanel(find, config, { onSelect, onCenter, onScope, onRelease, onClose }) {
+export function createPanel(find, config, { onSelect, onCenter, onScope, onClose }) {
   const root = find("panel");
   if (!root) return null;
   const ui = {
@@ -31,7 +30,6 @@ export function createPanel(find, config, { onSelect, onCenter, onScope, onRelea
     link: find("panel-link")?.querySelector("a"),
     tree: find("panel-tree")?.querySelector("a"),
     timeline: find("panel-timeline")?.querySelector("a"),
-    release: find("panel-release"),
     scope: find("scope"),
     scopeValue: find("scope-value"),
   };
@@ -39,12 +37,6 @@ export function createPanel(find, config, { onSelect, onCenter, onScope, onRelea
 
   ui.close?.addEventListener("click", () => onClose());
   ui.center?.addEventListener("click", () => current && onCenter(current));
-  ui.release?.querySelector("button")?.addEventListener("click", () => {
-    if (!current) return;
-    onRelease(current);
-    // Le bouton disparaît : le focus va au titre du panneau plutôt que de se perdre.
-    ui.name.focus();
-  });
   ui.scope?.addEventListener("input", () => {
     if (ui.scopeValue) ui.scopeValue.textContent = ui.scope.value;
     onScope(Number(ui.scope.value));
@@ -90,10 +82,9 @@ export function createPanel(find, config, { onSelect, onCenter, onScope, onRelea
   /**
    * Ouvre (ou met à jour) le panneau pour `person`, avec ses proches (graph.relatives).
    * `expandable` : elle a des proches hors du graphe ; `central` : c'est la personne
-   * centrale ; `pinned` : elle a été placée à la main ; `focus` : donner le focus au
-   * titre du panneau.
+   * centrale ; `focus` : donner le focus au titre du panneau.
    */
-  function show(person, family, { expandable, central, pinned, focus }) {
+  function show(person, family, { expandable, central, focus }) {
     current = person;
     ui.name.textContent = person.display_name;
     if (ui.sex) ui.sex.textContent = sexLabel(person.sex);
@@ -132,7 +123,6 @@ export function createPanel(find, config, { onSelect, onCenter, onScope, onRelea
     if (ui.timeline && config.timelineUrl) ui.timeline.href = urlFor(config.timelineUrl, person.id);
     // Le réseau est déjà centré sur la personne centrale.
     if (ui.center) ui.center.disabled = central;
-    if (ui.release) ui.release.hidden = !pinned;
 
     root.hidden = false;
     // Le focus va au titre du panneau, pour qu'un lecteur d'écran l'annonce.
