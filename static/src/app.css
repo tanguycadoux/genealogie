@@ -1,6 +1,6 @@
 /*
  * Source Tailwind CSS (v4) du projet.
- * Compilée vers static/css/app.css par `scripts/tailwind.sh build` (ou `watch`).
+ * Compilée vers static/css/app.css par `python scripts/tailwind.py build` (ou `watch`).
  * Ne pas modifier static/css/app.css à la main : ce fichier est généré et non versionné.
  */
 

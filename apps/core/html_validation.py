@@ -26,20 +26,26 @@ from django.conf import settings
 # échoue au lieu d'installer une version non vérifiée. Pour monter de version :
 # changer VNU_VERSION, VNU_BUILD et la SHA-256 de VNU_ARCHIVES (à recouper avec
 # le fichier `.sha1` publié à côté de l'archive), puis relancer les tests.
-VNU_VERSION = "26.11.28"
-VNU_BUILD = "a0cdb41"  # commit du tag 26.11.28.3, affiché par `vnu --version`
+VNU_VERSION = "26.12.22"
+VNU_BUILD = "f695b15"  # commit affiché par `vnu --version`
 
 # Plateformes prises en charge : (système, architecture) -> (archive, SHA-256).
 VNU_ARCHIVES = {
     ("Linux", "x86_64"): (
         "vnu.linux.zip",
-        "a65fef69200d702466499055f7b73a284646ebeaa5b5b8db06c235067a2649f4",
+        "3b43462f997404c67e1d8f2f0c7e86029fbe7bed9c065f35617237165b25f6e8",
+    ),
+    ("Windows", "x86_64"): (
+        "vnu.windows.zip",
+        "746813bd47db2ddfc265cc2747900af691c1a92994dc6b2ee016ea12d7833783",
     ),
 }
 VNU_DOWNLOAD_URL = "https://github.com/validator/validator/releases/download/latest/{archive}"
 
 # Chemin de l'exécutable à l'intérieur de l'archive décompressée.
-VNU_EXECUTABLE = Path("vnu-runtime-image", "bin", "vnu")
+VNU_EXECUTABLE = Path(
+    "vnu-runtime-image", "bin", "vnu.bat" if platform.system() == "Windows" else "vnu"
+)
 
 # Messages du validateur volontairement ignorés : (type, sous-type).
 # - ("info", None) : simples informations (ex. « barre oblique finale sur un
@@ -118,7 +124,7 @@ def validate_html(html, vnu=None):
         result = subprocess.run(
             [str(vnu), "--format", "json", "--stdout", str(page)],
             capture_output=True,
-            text=True,
+            encoding="utf-8",  # et non l'encodage du système (cp1252 sous Windows)
             check=False,
         )
     try:
