@@ -25,6 +25,7 @@
     data-empty-url      URL de cette page sans personne (/arbre/)
     data-network-url    gabarit de l'URL du graphe en réseau d'une personne (/reseau/{id}/)
     data-timeline-url   gabarit de l'URL de la frise d'une personne (/frise/{id}/)
+    data-map-url        gabarit de l'URL de la carte d'une personne (/carte/{id}/)
   Les éléments marqués data-role (titre, commandes, arbre…) sont facultatifs : le module
   les remplit ou les branche s'ils sont présents. Ceux qui n'ont de sens qu'avec
   JavaScript sont cachés (hidden) ; le module les montre.
@@ -43,7 +44,8 @@
            data-page-url="{{ mount.page_url }}"
            data-empty-url="{{ mount.empty_url }}"
            data-network-url="{{ mount.network_url }}"
-           data-timeline-url="{{ mount.timeline_url }}">
+           data-timeline-url="{{ mount.timeline_url }}"
+           data-map-url="{{ mount.map_url }}">
     <header class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <div class="flex flex-col gap-0.5">
         <h1 class="text-2xl font-normal" data-role="title">{% if subject %}Arbre · {{ subject }}{% else %}Arbre{% endif %}</h1>
@@ -162,6 +164,8 @@
         <span data-role="panel-network">{% include "components/button.html" with label="Réseau" icon="hub" href=network_url variant="outlined" only %}</span>
         {% url "core:timeline" as timeline_url %}
         <span data-role="panel-timeline">{% include "components/button.html" with label="Frise" icon="timeline" href=timeline_url variant="outlined" only %}</span>
+        {% url "core:map" as map_placeholder_url %}
+        <span data-role="panel-map">{% include "components/button.html" with label="Carte" icon="map" href=map_placeholder_url variant="outlined" only %}</span>
       </div>
     </aside>
     </div>

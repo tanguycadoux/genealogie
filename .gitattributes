@@ -2,3 +2,6 @@
 # les scripts Bash et l'empreinte vérifiée de D3 (static/vendor/d3/SHA256SUMS).
 * text=auto eol=lf
 *.woff2 binary
+# Code tiers : gardé octet pour octet (Leaflet est publié avec des fins de ligne CRLF), pour
+# que les empreintes notées dans SHA256SUMS restent vraies après un « git clone ».
+static/vendor/** -text

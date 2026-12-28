@@ -94,6 +94,15 @@ Le bouton « Frise » de la fiche (ou des panneaux de l'arbre et du réseau, ou 
 - **Zoom sur le temps** : molette, pincement, « Zoomer », « Dézoomer », ou une période précise (« De l'année … à l'année … »). Glisser pour se déplacer (Maj + molette : de côté ; au clavier : flèches, `+` et `-`). Le nom reste visible quand le haut d'une barre sort de l'écran. « Personne centrale » revient à la vue de départ, « Tout voir » resserre aussi les colonnes. On ne peut pas faire défiler la frise avant sa première barre ni après aujourd'hui. La page tient dans la hauteur de la fenêtre ; la légende et l'aide sont repliées sous « Légende et aide ».
 - **Cliquer sur une personne** (ou Entrée) ouvre son panneau : ses événements et mariages, sa génération, ce que ses dates ont d'incertain, et les boutons « Centrer la frise ici », « Ouvrir la fiche », « Arbre » et « Réseau ». **Double-cliquer** centre la frise sur elle.
 
+### Carte
+
+Le bouton « Carte » de la fiche (la lignée de la personne), ou le lien « Carte » de l'en-tête (tous les lieux), place les événements sur un fond [OpenStreetMap](https://www.openstreetmap.org/).
+
+- `/carte/` : tous les lieux. `/carte/<id>/` : la lignée d'une personne ; les réglages « Branche » (les deux, ascendants ou descendants) et « Générations » (0 à 10, 3 par défaut) sont dans l'adresse (`?branche=descendants&generations=2`). La recherche choisit la personne, « Tous les lieux » revient à la carte entière.
+- Un marqueur par lieu, avec son nombre d'événements ; les marqueurs proches sont regroupés. **Cliquer sur un marqueur** (ou Entrée au clavier) liste ses événements, dans l'ordre chronologique, avec leurs personnes (lien vers la fiche, et vers la carte de leur lignée).
+- Seuls les lieux qui ont des coordonnées sont placés (voir [Géocodage](#géocodage)). Un lieu sans coordonnées se rabat sur le lieu englobant qui en a : son marqueur est clair, à bord en tirets. Le décompte en bas à gauche signale les événements absents de la carte.
+- Le fond de carte est la **seule chose chargée depuis Internet** : les serveurs d'OpenStreetMap reçoivent l'adresse IP et les zones regardées, jamais de nom ni de date. Hors ligne, les marqueurs s'affichent sans fond.
+
 Les données s'importent d'un fichier GEDCOM (voir [Import d'un fichier GEDCOM](#import-dun-fichier-gedcom)) ou se saisissent dans l'administration, avec le compte créé par `createsuperuser` : personnes, unions (partenaires et enfants), événements, lieux, sources et citations. Les dates s'écrivent en français, y compris incertaines : « 12/03/1901 », « mars 1901 », « v. 1850 », « avant 1900 », « entre 1820 et 1825 »…
 
 Après une mise à jour du dépôt (`git pull`, changement de branche), relancer `pip install -r requirements-dev.txt` (qui comprend `requirements.txt` ; sans les outils de développement : `pip install -r requirements.txt`), car les dépendances changent (django-ninja depuis M4), puis `python manage.py migrate` (qui remplit par exemple le nom de recherche des personnes déjà en base, M5, ou crée la table de la disposition du graphe en réseau, #53) et `python scripts/tailwind.py build`.
@@ -177,9 +186,13 @@ python scripts/tailwind.py watch   # recompilation automatique pendant le dével
 - Police et CSS des icônes : `static/fonts/` (licence Apache 2.0).
 - Tailwind lit aussi les modules des affichages (`static/js/**/*.js`), qui emploient des classes du thème.
 
+### Leaflet
+
+La carte utilise [Leaflet](https://leafletjs.com/) **1.9.4** (licence BSD-2-Clause) et [Leaflet.markercluster](https://github.com/Leaflet/Leaflet.markercluster) **1.5.3** (licence MIT), copiés dans le dépôt (`static/vendor/leaflet/`, `static/vendor/leaflet.markercluster/`) comme D3.js, et mis à jour de la même façon par `scripts/update-leaflet.sh 1.9.4 1.5.3`.
+
 ### D3.js
 
-Le graphe en réseau, l'arbre et la frise utilisent [D3.js](https://d3js.org/) **7.9.0** (licence ISC), copié dans le dépôt (`static/vendor/d3/d3.min.js`, avec `LICENSE`) : aucun CDN, tout fonctionne hors ligne, et rien n'est à installer. C'est la seule bibliothèque JavaScript tierce ; les modules des affichages (`static/js/`) sont des modules ES natifs, sans Node ni outil de construction.
+Le graphe en réseau, l'arbre et la frise utilisent [D3.js](https://d3js.org/) **7.9.0** (licence ISC), copié dans le dépôt (`static/vendor/d3/d3.min.js`, avec `LICENSE`) : aucun CDN, et rien n'est à installer. Les modules des affichages (`static/js/`) sont des modules ES natifs, sans Node ni outil de construction.
 
 Provenance : le fichier `dist/d3.min.js` de l'archive du paquet npm `d3`, téléchargée du registre npm, dont l'empreinte SHA-512 a été vérifiée contre celle que publie le registre (`dist.integrity`). Pour changer de version :
 
@@ -193,7 +206,7 @@ Ce script d'entretien est en Bash : sous Windows, le lancer dans Git Bash (`pyth
 
 - `config/` : réglages et routes du projet.
 - `apps/` : les applications Django (`apps/genealogy` : le domaine et sa saisie par l'administration ; `apps/core` : pages générales ; `apps/gedcom` : import GEDCOM ; `apps/geocoding` : géocodage des lieux ; `apps/api` : l'API JSON des affichages ; `apps/layouts` : la disposition enregistrée des affichages, aujourd'hui les positions du graphe en réseau).
-- `templates/`, `static/` : gabarits et fichiers statiques communs ; `static/js/` : les modules JavaScript des affichages (`reseau/`, `arbre/`, `frise/`) et leur code commun (`shared/`) ; `static/vendor/` : D3.js.
+- `templates/`, `static/` : gabarits et fichiers statiques communs ; `static/js/` : les modules JavaScript des affichages (`reseau/`, `arbre/`, `frise/`, `carte/`) et leur code commun (`shared/`) ; `static/vendor/` : D3.js et Leaflet.
 
 Les couches, les règles de dépendances et leur vérification sont décrites dans [docs/architecture.md](docs/architecture.md).
 

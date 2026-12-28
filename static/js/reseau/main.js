@@ -43,6 +43,7 @@ function start(mount) {
     api: mount.dataset.api,
     search: mount.dataset.search,
     personUrl: mount.dataset.personUrl,
+    mapUrl: mount.dataset.mapUrl,
     pageUrl: mount.dataset.pageUrl,
     wholeUrl: mount.dataset.wholeUrl,
     positions: mount.dataset.positions,

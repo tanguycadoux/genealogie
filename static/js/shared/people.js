@@ -48,13 +48,18 @@ export function lifeDates(person) {
   return `${born} – ${died}`.trim();
 }
 
+/** Intitulé d'un type d'événement : « Naissance », « Résidence » ; « Événement » si autre. */
+export function eventLabel(kind) {
+  return EVENT_LABELS[kind] ?? "Événement";
+}
+
 /**
  * Une ligne pour un événement (résumé) : « Naissance : 1er mars 1850, Brest » ;
  * null si l'événement est absent. Sans date ni lieu : « Naissance : date inconnue ».
  */
 export function eventLine(event) {
   if (!event) return null;
-  const label = EVENT_LABELS[event.kind] ?? "Événement";
+  const label = eventLabel(event.kind);
   const parts = [event.date?.text, event.place?.name].filter(Boolean);
   return `${label} : ${parts.length ? parts.join(", ") : "date inconnue"}`;
 }

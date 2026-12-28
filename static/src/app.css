@@ -41,6 +41,43 @@
   --color-male-container: #dae2ff;
   --color-female: #9a4065;
   --color-female-container: #ffd9e4;
+
+  /* Verre dépoli des éléments flottants (voir @utility glass) : la surface du thème,
+     laissée transparente à 30 %, et le flou de ce qu'elle recouvre. */
+  --color-glass: color-mix(in srgb, var(--color-surface) 70%, transparent);
+  --blur-glass: 25px;
+}
+
+/*
+ * Verre dépoli (« glassmorphism ») : le style de tout élément qui flotte au-dessus d'un
+ * affichage (boîte de commandes, liste déroulante, info-bulle, feuille en bas d'écran).
+ * Voir docs/architecture.md, « Gabarits et styles ».
+ *
+ * glass         sur l'élément lui-même.
+ * glass-behind  pour un élément positionné qui contient lui-même un élément flottant : le
+ *               verre est sur un calque derrière lui. Posé sur l'élément, il empêcherait
+ *               son enfant de flouter la page (un « backdrop-filter » ne voit pas
+ *               au-delà d'un parent qui en a un).
+ */
+@utility glass {
+  background-color: var(--color-glass);
+  -webkit-backdrop-filter: blur(var(--blur-glass));
+  backdrop-filter: blur(var(--blur-glass));
+}
+
+@utility glass-behind {
+  isolation: isolate;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background-color: var(--color-glass);
+    -webkit-backdrop-filter: blur(var(--blur-glass));
+    backdrop-filter: blur(var(--blur-glass));
+  }
 }
 
 @layer base {
@@ -65,4 +102,13 @@
   [aria-disabled="true"] {
     cursor: not-allowed;
   }
+}
+
+/*
+ * Les mêmes éléments flottants, créés par Leaflet (attribution, info-bulle). Hors
+ * des couches et plus précis que leaflet.css, chargé après cette feuille, pour l'emporter.
+ */
+.leaflet-container .leaflet-control-attribution,
+.leaflet-container .leaflet-tooltip {
+  @apply glass;
 }

@@ -66,6 +66,18 @@
             </a>
             {% endwith %}
           </li>
+          {% url 'core:map' as map_url %}
+          {# Mise en avant sur toutes les pages de la carte ; « page courante » sur /carte/. #}
+          <li>
+            {% with view=request.resolver_match.url_name %}
+            <a href="{{ map_url }}"
+               class="inline-flex h-10 items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium {% if view == 'map' or view == 'map_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
+               {% if request.path == map_url %}aria-current="page"{% endif %}>
+              {% include "components/icon.html" with name="map" class="text-lg/none" %}
+              <span class="sr-only sm:not-sr-only">Carte</span>
+            </a>
+            {% endwith %}
+          </li>
           <li>
             <a href="{% url 'admin:index' %}"
                class="inline-flex h-10 items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium text-on-surface-variant hover:bg-surface-container-high">

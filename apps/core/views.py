@@ -31,6 +31,14 @@ TIMELINE_MIN_GENERATIONS = 0
 TIMELINE_MAX_GENERATIONS = 10
 # Valeurs de ``?conjoints=`` : les conjoints sont montrés par défaut.
 TIMELINE_PARTNERS = {"oui": True, "non": False}
+# Générations proposées par la carte centrée sur une personne (bornes de l'API).
+MAP_MIN_GENERATIONS = 0
+MAP_MAX_GENERATIONS = 10
+# Valeurs de ``?branche=`` ; absente : les deux branches.
+MAP_BRANCHES = ("ascendants", "descendants")
+# Fond de carte : les tuiles d'OpenStreetMap, seule ressource que le navigateur demande
+# à l'extérieur (voir docs/architecture.md, « Le fond de carte »).
+MAP_TILES_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 
 
 def home(request):
@@ -62,13 +70,14 @@ def displays(person: Person) -> list[Display]:
     """Affichages centrés sur ``person``, montrés dans la zone « Affichages » de sa fiche.
 
     Point d'extension : chaque affichage ajoute ici son lien quand sa page existe (le
-    graphe en réseau avec #42, puis l'arbre, la frise et la carte). Tant que la liste est
+    graphe en réseau avec #42, puis l'arbre, la frise et la carte avec #18). Tant que la liste est
     vide, la fiche ne montre pas la zone : aucun lien mort.
     """
     return [
         Display("Réseau", "hub", reverse("core:network_person", args=[person.pk])),
         Display("Arbre", "account_tree", reverse("core:tree_person", args=[person.pk])),
         Display("Frise", "timeline", reverse("core:timeline_person", args=[person.pk])),
+        Display("Carte", "map", reverse("core:map_person", args=[person.pk])),
     ]
 
 
@@ -130,6 +139,7 @@ def network(request, person_id=None):
         "positions": reverse("api-v1:save_network_positions"),
         "tree_url": _url_template("core:tree_person"),
         "timeline_url": _url_template("core:timeline_person"),
+        "map_url": _url_template("core:map_person"),
     }
     return render(request, "core/network.html", {"subject": subject, "mount": mount})
 
@@ -168,6 +178,7 @@ def tree(request, person_id=None):
         "empty_url": reverse("core:tree"),
         "network_url": _url_template("core:network_person"),
         "timeline_url": _url_template("core:timeline_person"),
+        "map_url": _url_template("core:map_person"),
     }
     return render(request, "core/tree.html", {"subject": subject, "mount": mount})
 
@@ -206,5 +217,39 @@ def timeline(request, person_id=None):
         "empty_url": reverse("core:timeline"),
         "tree_url": _url_template("core:tree_person"),
         "network_url": _url_template("core:network_person"),
+        "map_url": _url_template("core:map_person"),
     }
     return render(request, "core/timeline.html", {"subject": subject, "mount": mount})
+
+
+def event_map(request, person_id=None):
+    """Carte des lieux : toute la base (``/carte/``) ou la lignée d'une personne
+    (``/carte/<id>/?branche=ascendants|descendants&generations=N``).
+
+    Comme pour les autres affichages, la page ne fournit que le cadre et le point de
+    montage ; la carte est dessinée par le module ``static/js/carte/``, qui ne lit que
+    l'API. Un réglage absent ou invalide est ignoré. Deux requêtes SQL, aucune sans
+    personne.
+    """
+    subject = None
+    if person_id is not None:
+        subject = get_object_or_404(Person.objects.with_main_events(), pk=person_id)
+    branch = request.GET.get("branche", "")
+    generations = _bounded_int(
+        request.GET.get("generations", ""), MAP_MIN_GENERATIONS, MAP_MAX_GENERATIONS
+    )
+    mount = {
+        "api": reverse("api-v1:event_map"),
+        "search": reverse("api-v1:search"),
+        "person": subject.pk if subject else "",
+        "branch": branch if branch in MAP_BRANCHES else "",
+        "generations": "" if generations is None else generations,
+        "min_generations": MAP_MIN_GENERATIONS,
+        "max_generations": MAP_MAX_GENERATIONS,
+        "tiles": MAP_TILES_URL,
+        # Gabarits d'URL : le module remplace {id} par l'identifiant d'une personne.
+        "person_url": _url_template("core:person"),
+        "page_url": _url_template("core:map_person"),
+        "whole_url": reverse("core:map"),
+    }
+    return render(request, "core/map.html", {"subject": subject, "mount": mount})
