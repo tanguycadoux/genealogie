@@ -9,7 +9,9 @@
   <script type="module" src="{% static 'js/carte/main.js' %}"></script>
 {% endblock %}
 
-{% block main_class %}flex w-full flex-1 flex-col gap-3 px-4 py-4{% endblock %}
+{# La page tient dans la fenêtre : la carte prend la hauteur restante, sans défilement de la page. #}
+{% block body_class %}flex h-dvh flex-col overflow-hidden{% endblock %}
+{% block main_class %}flex min-h-0 w-full flex-1 flex-col gap-3 overflow-y-auto px-4 py-4{% endblock %}
 
 {% block content %}
   {% comment %}
@@ -29,7 +31,7 @@
   les remplit ou les branche s'ils sont présents. Ceux qui n'ont de sens qu'avec
   JavaScript sont cachés (hidden) ; le module les montre.
   {% endcomment %}
-  <section class="flex flex-1 flex-col gap-3"
+  <section class="flex min-h-0 flex-1 flex-col gap-3"
            data-carte
            data-api="{{ mount.api }}"
            data-search="{{ mount.search }}"
@@ -95,15 +97,31 @@
       </div>
     </div>
 
-    <p class="text-sm text-on-surface-variant" data-role="status" role="status" aria-live="polite"></p>
+    <div class="relative flex items-center gap-1 text-sm text-on-surface-variant">
+      <p data-role="status" role="status" aria-live="polite"></p>
+      {# Aide de la carte, montrée au survol du (?) ou quand il a le focus (clic, toucher, Tab). #}
+      <div class="group static shrink-0 sm:relative" data-role="help" hidden>
+        <button type="button" aria-label="Aide sur la carte" aria-describedby="carte-aide"
+                class="flex rounded-full p-1 hover:bg-surface-container-high">
+          {% include "components/icon.html" with name="help" class="text-lg/none" %}
+        </button>
+        <p id="carte-aide" role="tooltip"
+           class="invisible absolute inset-x-0 top-full z-20 rounded-xl border border-outline-variant bg-surface-container-low p-3 shadow-md group-hover:visible group-focus-within:visible sm:inset-x-auto sm:left-0 sm:w-80">
+          Chaque marqueur porte le nombre d'événements d'un lieu ; les lieux proches sont regroupés
+          (cliquez sur un groupe pour zoomer). Un marqueur clair à bord en tirets est un lieu sans
+          coordonnées précises, placé sur le lieu qui l'englobe. Cliquez sur un marqueur (ou Entrée
+          au clavier) pour voir ses événements et leurs personnes.
+        </p>
+      </div>
+    </div>
     <p class="text-sm text-error" data-role="tiles-status" role="status" hidden>
       Le fond de carte ne se charge pas (pas de connexion à Internet ?) ; les lieux restent affichés.
     </p>
 
     {# La carte, et à sa droite (grand écran) ou en bas par-dessus (petit écran) le panneau du lieu sélectionné. #}
-    <div class="flex flex-1 flex-col gap-3 lg:flex-row">
+    <div class="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
       {# isolate : les plans de Leaflet (z-index élevés) restent sous les listes et panneaux de la page. #}
-      <div class="isolate min-h-[28rem] flex-1 overflow-hidden rounded-xl border border-outline-variant bg-surface-container-low"
+      <div class="isolate min-h-[18rem] flex-1 overflow-hidden rounded-xl border border-outline-variant bg-surface-container-low"
            data-role="map" hidden></div>
 
       {# Sur grand écran, contain-size : la hauteur du panneau suit celle de la carte (il défile au besoin). #}
@@ -119,12 +137,5 @@
         <ul class="flex flex-col gap-2 text-sm" data-role="panel-events"></ul>
       </aside>
     </div>
-
-    <p class="text-sm text-on-surface-variant" data-role="help" hidden>
-      Chaque marqueur porte le nombre d'événements d'un lieu ; les lieux proches sont regroupés
-      (cliquez sur un groupe pour zoomer). Un marqueur clair à bord en tirets est un lieu sans
-      coordonnées précises, placé sur le lieu qui l'englobe. Cliquez sur un marqueur (ou Entrée
-      au clavier) pour voir ses événements et leurs personnes.
-    </p>
   </section>
 {% endblock %}

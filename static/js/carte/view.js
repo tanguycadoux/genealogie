@@ -52,6 +52,9 @@ export function createView(container, { tiles, onSelect, onBackground, onTilesEr
   }).addTo(map);
   layer.once("tileerror", () => onTilesError());
   map.on("click", () => onBackground());
+  // La carte prend la hauteur que lui laisse le texte au-dessus, qui change : Leaflet ne
+  // suit seul que la taille de la fenêtre.
+  new ResizeObserver(() => map.invalidateSize()).observe(container);
 
   const cluster = L.markerClusterGroup({
     maxClusterRadius: 48,
