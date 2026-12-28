@@ -147,6 +147,7 @@ Ainsi on peut changer le stockage sans toucher aux affichages, ou refaire la fri
 
 - Gabarit de base : `templates/base.html` ; composants réutilisables : `templates/components/` (paramètres décrits en tête de chaque fichier).
 - Couleurs : uniquement dans le bloc `@theme` de `static/src/app.css`. Les gabarits utilisent les classes qui en découlent (`bg-primary`, `text-on-surface`…), jamais de couleur en dur.
+- **Éléments flottants : verre dépoli.** Tout ce qui flotte au-dessus d'un affichage (boîte de commandes, décompte, liste déroulante, info-bulle, zoom, feuille en bas d'écran sur téléphone) prend la classe `glass` (fond `--color-surface` à 70 % et `backdrop-filter: blur(25px)`, définis dans `static/src/app.css`), et non un fond opaque. Un élément positionné qui contient lui-même un élément flottant prend `glass-behind`. La carte (#18) l'applique ; **les autres pages sont à passer à ce style** quand on les reprend, et toute nouvelle page le suit.
 - Unités en `rem` / `em` plutôt qu'en `px` (sauf bordures fines).
 - Icônes : Material Symbols Rounded, servies localement, via `components/icon.html`.
 - Liens externes : nouvel onglet et icône `open_in_new` (gérés par `components/button.html`).

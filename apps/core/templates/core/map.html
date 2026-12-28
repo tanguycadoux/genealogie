@@ -65,13 +65,13 @@
         {# Boîte des commandes, en haut à gauche ; sur petit écran, repliée en un bouton loupe. #}
         <div class="absolute left-3 top-3 z-20 flex max-w-[calc(100%-5rem)] flex-col gap-2" data-role="controls" hidden>
           <button type="button" data-role="toggle" aria-controls="carte-commandes" aria-expanded="false" aria-label="Recherche et réglages"
-                  class="flex h-11 min-w-11 items-center justify-center gap-2 self-start rounded-full border border-outline-variant bg-surface px-3 text-primary shadow-md sm:hidden">
+                  class="flex h-11 min-w-11 items-center justify-center gap-2 self-start rounded-full border border-outline-variant glass px-3 text-primary shadow-md sm:hidden">
             {% include "components/icon.html" with name="search" class="text-xl/none" %}
             {# Nom de la personne choisie, visible quand la boîte est repliée. #}
             <span class="truncate text-sm font-medium text-on-surface empty:hidden" data-role="toggle-name">{% if subject %}{{ subject }}{% endif %}</span>
           </button>
           <div id="carte-commandes" data-role="box"
-               class="hidden w-80 max-w-full flex-col gap-2 rounded-2xl border border-outline-variant bg-surface p-2 shadow-md sm:flex">
+               class="glass-behind relative hidden w-80 max-w-full flex-col gap-2 rounded-2xl border border-outline-variant p-2 shadow-md sm:flex">
             <h1 class="{% if subject %}px-2 text-lg font-medium{% else %}sr-only{% endif %}" data-role="title">{% if subject %}{{ subject }}{% else %}Carte{% endif %}</h1>
             <form class="relative flex items-center gap-1" role="search" data-role="search-form">
               <label for="carte-recherche" class="sr-only">Lignée d'une personne</label>
@@ -86,7 +86,7 @@
                   {% include "components/icon.html" with name="fit_screen" class="text-xl/none" %}
                 </button>
               </span>
-              <ul class="absolute left-0 right-0 top-full z-20 mt-1 flex max-h-72 flex-col overflow-y-auto rounded-xl border border-outline-variant bg-surface-container-low py-1 shadow-md"
+              <ul class="absolute left-0 right-0 top-full z-20 mt-1 flex max-h-72 flex-col overflow-y-auto rounded-xl border border-outline-variant glass py-1 shadow-md"
                   data-role="search-results" aria-label="Personnes trouvées" hidden></ul>
             </form>
 
@@ -115,7 +115,7 @@
         </div>
 
         {# Décompte des événements et aide, en bas à gauche, au-dessus de l'attribution sur petit écran. #}
-        <div class="absolute bottom-7 left-3 z-10 flex max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-2xl border border-outline-variant bg-surface py-1 pl-3 pr-1 text-sm text-on-surface-variant shadow-md sm:bottom-3 sm:max-w-lg">
+        <div class="glass-behind absolute bottom-7 left-3 z-10 flex max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-2xl border border-outline-variant py-1 pl-3 pr-1 text-sm text-on-surface-variant shadow-md sm:bottom-3 sm:max-w-lg">
           <div>
             <p data-role="status" role="status" aria-live="polite"></p>
             <p class="text-error" data-role="tiles-status" role="status" hidden>
@@ -129,7 +129,7 @@
               {% include "components/icon.html" with name="help" class="text-lg/none" %}
             </button>
             <p id="carte-aide" role="tooltip"
-               class="invisible absolute bottom-full left-0 mb-1 w-80 max-w-full rounded-xl border border-outline-variant bg-surface-container-low p-3 shadow-md group-hover:visible group-focus-within:visible">
+               class="invisible absolute bottom-full left-0 mb-1 w-80 max-w-full rounded-xl border border-outline-variant glass p-3 shadow-md group-hover:visible group-focus-within:visible">
               Chaque marqueur porte le nombre d'événements d'un lieu ; les lieux proches sont regroupés
               (cliquez sur un groupe pour zoomer). Un marqueur clair à bord en tirets est un lieu sans
               coordonnées précises, placé sur le lieu qui l'englobe. Cliquez sur un marqueur (ou Entrée
@@ -141,7 +141,7 @@
 
       {# Sur grand écran, contain-size : la hauteur du panneau suit celle de la carte (il défile au besoin). #}
       <aside aria-labelledby="carte-panneau-titre" data-role="panel" hidden
-             class="fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-3 overflow-y-auto rounded-t-2xl border-t border-outline-variant bg-surface-container-low p-4 shadow-lg lg:static lg:z-auto lg:max-h-none lg:w-80 lg:shrink-0 lg:rounded-none lg:border-l lg:shadow-none lg:contain-size">
+             class="fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-3 overflow-y-auto rounded-t-2xl border-t border-outline-variant max-lg:glass p-4 shadow-lg lg:bg-surface-container-low lg:static lg:z-auto lg:max-h-none lg:w-80 lg:shrink-0 lg:rounded-none lg:border-l lg:shadow-none lg:contain-size">
         <div class="flex items-start justify-between gap-2">
           <div class="flex flex-col gap-0.5">
             <h2 id="carte-panneau-titre" tabindex="-1" data-role="panel-name" class="text-xl font-medium outline-none">Lieu sélectionné</h2>
