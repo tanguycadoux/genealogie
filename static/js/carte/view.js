@@ -40,16 +40,15 @@ function label(place, count) {
  * par exemple : les marqueurs restent).
  */
 export function createView(container, { tiles, onSelect, onBackground, onTilesError }) {
+  // Sans les boutons de zoom de Leaflet : la page a les siens, dans sa boîte de commandes.
   const map = L.map(container, {
     center: DEFAULT_CENTER,
     zoom: DEFAULT_ZOOM,
     zoomControl: false,
   });
-  // En haut à droite : la boîte des commandes occupe la gauche.
-  L.control.zoom({ position: "topright" }).addTo(map);
   /** Marges des cadrages, pour que les lieux ne passent pas sous les commandes. */
   const padding = () => ({
-    paddingTopLeft: container.clientWidth >= 640 ? [360, 40] : [40, 64],
+    paddingTopLeft: container.clientWidth >= 640 ? [420, 40] : [40, 64],
     paddingBottomRight: [40, 64],
   });
   const layer = L.tileLayer(tiles, {
@@ -150,5 +149,8 @@ export function createView(container, { tiles, onSelect, onBackground, onTilesEr
     if (marker) map.panInside(marker.getLatLng(), padding());
   }
 
-  return { render, fit, select, reveal, keepVisible };
+  const zoomIn = () => map.zoomIn();
+  const zoomOut = () => map.zoomOut();
+
+  return { render, fit, zoomIn, zoomOut, select, reveal, keepVisible };
 }

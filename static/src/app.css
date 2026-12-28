@@ -105,10 +105,9 @@
 }
 
 /*
- * Les mêmes éléments flottants, créés par Leaflet (zoom, attribution, info-bulle). Hors
+ * Les mêmes éléments flottants, créés par Leaflet (attribution, info-bulle). Hors
  * des couches et plus précis que leaflet.css, chargé après cette feuille, pour l'emporter.
  */
-.leaflet-container .leaflet-bar a,
 .leaflet-container .leaflet-control-attribution,
 .leaflet-container .leaflet-tooltip {
   @apply glass;

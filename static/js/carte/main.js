@@ -56,6 +56,8 @@ function start(mount) {
     generationsValue: role("generations-value"),
     whole: role("whole"),
     fit: role("fit")?.querySelector("button"),
+    zoomIn: role("zoom-in")?.querySelector("button"),
+    zoomOut: role("zoom-out")?.querySelector("button"),
     toggle: role("toggle"),
     box: role("box"),
     toggleName: role("toggle-name"),
@@ -248,6 +250,8 @@ function start(mount) {
     navigate({ ...state, person: null, place: null });
   });
   ui.fit?.addEventListener("click", () => view.fit());
+  ui.zoomIn?.addEventListener("click", () => view.zoomIn());
+  ui.zoomOut?.addEventListener("click", () => view.zoomOut());
 
   // Petit écran : la boîte des commandes s'ouvre et se referme par le bouton loupe (les
   // classes « sm: » la gardent ouverte sur grand écran).
