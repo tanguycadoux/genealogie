@@ -32,7 +32,7 @@
   les remplit ou les branche s'ils sont présents. Ceux qui n'ont de sens qu'avec
   JavaScript sont cachés (hidden) ; le module les montre.
   {% endcomment %}
-  <section class="flex min-h-0 flex-1 flex-col gap-3"
+  <section class="flex min-h-0 flex-1 flex-col"
            data-carte
            data-api="{{ mount.api }}"
            data-search="{{ mount.search }}"
@@ -44,88 +44,100 @@
            data-person-url="{{ mount.person_url }}"
            data-page-url="{{ mount.page_url }}"
            data-whole-url="{{ mount.whole_url }}">
-    <div class="flex flex-col gap-3 px-4 pt-4">
-      <header class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h1 class="text-2xl font-normal" data-role="title">{% if subject %}Carte · {{ subject }}{% else %}Carte{% endif %}</h1>
-      </header>
-
-      <noscript>
-        <div class="flex flex-col gap-3 rounded-xl border border-outline-variant bg-surface-container-low p-5">
-          <p>La carte a besoin de JavaScript, qui est désactivé dans ce navigateur.
-            Vous pouvez chercher une personne et lire les lieux de ses événements sur sa fiche.</p>
-          <div>
-            {% url "core:home" as home_url %}
-            {% include "components/button.html" with label="Rechercher une personne" icon="search" href=home_url only %}
-          </div>
-        </div>
-      </noscript>
-
-      <div class="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-end" data-role="controls" hidden>
-        <form class="relative flex flex-1 items-end gap-2" role="search" data-role="search-form">
-          <div class="flex flex-1 flex-col gap-1">
-            <label for="carte-recherche" class="text-sm font-medium text-on-surface-variant">Lignée d'une personne</label>
-            <input type="search" id="carte-recherche" name="q" maxlength="200" autocomplete="off"
-                   placeholder="Nom ou prénoms" data-role="search-input"
-                   class="h-10 w-full rounded-full border border-outline bg-surface px-4 text-on-surface placeholder:text-on-surface-variant focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-          </div>
-          {% include "components/button.html" with label="Chercher" icon="search" type="submit" variant="outlined" only %}
-          <ul class="absolute left-0 right-0 top-full z-20 mt-1 flex max-h-72 flex-col overflow-y-auto rounded-xl border border-outline-variant bg-surface-container-low py-1 shadow-md"
-              data-role="search-results" aria-label="Personnes trouvées" hidden></ul>
-        </form>
-
-        <div class="flex flex-wrap items-end gap-3">
-          <div class="flex flex-wrap items-end gap-3" data-role="lineage"{% if not subject %} hidden{% endif %}>
-            <div class="flex flex-col gap-1">
-              <label for="carte-branche" class="text-sm font-medium text-on-surface-variant">Branche</label>
-              <select id="carte-branche" data-role="branch"
-                      class="h-10 rounded-full border border-outline bg-surface px-3 text-sm text-on-surface">
-                <option value=""{% if not mount.branch %} selected{% endif %}>Les deux</option>
-                <option value="ascendants"{% if mount.branch == "ascendants" %} selected{% endif %}>Ascendants</option>
-                <option value="descendants"{% if mount.branch == "descendants" %} selected{% endif %}>Descendants</option>
-              </select>
-            </div>
-            <div class="flex flex-col gap-1">
-              <p class="text-sm font-medium text-on-surface-variant">
-                <label for="carte-generations">Générations</label> :
-                <output for="carte-generations" data-role="generations-value">{% if mount.generations != "" %}{{ mount.generations }}{% else %}–{% endif %}</output>
-              </p>
-              <input type="range" id="carte-generations" min="{{ mount.min_generations }}" max="{{ mount.max_generations }}" step="1"
-                     value="{% if mount.generations != "" %}{{ mount.generations }}{% else %}{{ mount.min_generations }}{% endif %}" data-role="generations"
-                     class="h-10 w-32 accent-primary">
-            </div>
-          </div>
-          <span data-role="whole"{% if not subject %} hidden{% endif %}>{% include "components/button.html" with label="Tous les lieux" icon="public" variant="text" only %}</span>
-          <span data-role="fit">{% include "components/button.html" with label="Tout voir" icon="fit_screen" variant="text" only %}</span>
+    <noscript>
+      <div class="m-4 flex flex-col gap-3 rounded-xl border border-outline-variant bg-surface-container-low p-5">
+        <p>La carte a besoin de JavaScript, qui est désactivé dans ce navigateur.
+          Vous pouvez chercher une personne et lire les lieux de ses événements sur sa fiche.</p>
+        <div>
+          {% url "core:home" as home_url %}
+          {% include "components/button.html" with label="Rechercher une personne" icon="search" href=home_url only %}
         </div>
       </div>
-
-      <div class="relative flex items-center gap-1 text-sm text-on-surface-variant">
-        <p data-role="status" role="status" aria-live="polite"></p>
-        {# Aide de la carte, montrée au survol du (?) ou quand il a le focus (clic, toucher, Tab). #}
-        <div class="group static shrink-0 sm:relative" data-role="help" hidden>
-          <button type="button" aria-label="Aide sur la carte" aria-describedby="carte-aide"
-                  class="flex rounded-full p-1 hover:bg-surface-container-high">
-            {% include "components/icon.html" with name="help" class="text-lg/none" %}
-          </button>
-          <p id="carte-aide" role="tooltip"
-             class="invisible absolute inset-x-0 top-full z-20 rounded-xl border border-outline-variant bg-surface-container-low p-3 shadow-md group-hover:visible group-focus-within:visible sm:inset-x-auto sm:left-0 sm:w-80">
-            Chaque marqueur porte le nombre d'événements d'un lieu ; les lieux proches sont regroupés
-            (cliquez sur un groupe pour zoomer). Un marqueur clair à bord en tirets est un lieu sans
-            coordonnées précises, placé sur le lieu qui l'englobe. Cliquez sur un marqueur (ou Entrée
-            au clavier) pour voir ses événements et leurs personnes.
-          </p>
-        </div>
-      </div>
-      <p class="text-sm text-error" data-role="tiles-status" role="status" hidden>
-        Le fond de carte ne se charge pas (pas de connexion à Internet ?) ; les lieux restent affichés.
-      </p>
-    </div>
+    </noscript>
 
     {# La carte, et à sa droite (grand écran) ou en bas par-dessus (petit écran) le panneau du lieu sélectionné. #}
     <div class="flex min-h-0 flex-1 flex-col lg:flex-row">
-      {# isolate : les plans de Leaflet (z-index élevés) restent sous les listes et panneaux de la page. #}
-      <div class="isolate min-h-[18rem] flex-1 overflow-hidden border-t border-outline-variant bg-surface-container-low"
-           data-role="map" hidden></div>
+      {# Les commandes et le décompte sont posés sur la carte, qui commence sous l'en-tête. #}
+      <div class="relative flex min-h-[18rem] flex-1 flex-col">
+        {# isolate : les plans de Leaflet (z-index élevés) restent sous ce qui est posé sur la carte. #}
+        <div class="isolate flex-1 overflow-hidden bg-surface-container-low" data-role="map" hidden></div>
+
+        {# Boîte des commandes, en haut à gauche ; sur petit écran, repliée en un bouton loupe. #}
+        <div class="absolute left-3 top-3 z-20 flex max-w-[calc(100%-5rem)] flex-col gap-2" data-role="controls" hidden>
+          <button type="button" data-role="toggle" aria-controls="carte-commandes" aria-expanded="false" aria-label="Recherche et réglages"
+                  class="flex h-11 min-w-11 items-center justify-center gap-2 self-start rounded-full border border-outline-variant bg-surface px-3 text-primary shadow-md sm:hidden">
+            {% include "components/icon.html" with name="search" class="text-xl/none" %}
+            {# Nom de la personne choisie, visible quand la boîte est repliée. #}
+            <span class="truncate text-sm font-medium text-on-surface empty:hidden" data-role="toggle-name">{% if subject %}{{ subject }}{% endif %}</span>
+          </button>
+          <div id="carte-commandes" data-role="box"
+               class="hidden w-80 max-w-full flex-col gap-2 rounded-2xl border border-outline-variant bg-surface p-2 shadow-md sm:flex">
+            <h1 class="{% if subject %}px-2 text-lg font-medium{% else %}sr-only{% endif %}" data-role="title">{% if subject %}{{ subject }}{% else %}Carte{% endif %}</h1>
+            <form class="relative flex items-center gap-1" role="search" data-role="search-form">
+              <label for="carte-recherche" class="sr-only">Lignée d'une personne</label>
+              <input type="search" id="carte-recherche" name="q" maxlength="200" autocomplete="off"
+                     placeholder="Une personne…" data-role="search-input"
+                     class="h-10 w-full min-w-0 rounded-full border border-outline bg-surface px-4 text-on-surface placeholder:text-on-surface-variant focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+              <button type="submit" aria-label="Chercher" title="Chercher" class="flex size-10 shrink-0 items-center justify-center rounded-full text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary">
+                {% include "components/icon.html" with name="search" class="text-xl/none" %}
+              </button>
+              <span data-role="fit" class="contents">
+                <button type="button" aria-label="Tout voir" title="Tout voir" class="flex size-10 shrink-0 items-center justify-center rounded-full text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary">
+                  {% include "components/icon.html" with name="fit_screen" class="text-xl/none" %}
+                </button>
+              </span>
+              <ul class="absolute left-0 right-0 top-full z-20 mt-1 flex max-h-72 flex-col overflow-y-auto rounded-xl border border-outline-variant bg-surface-container-low py-1 shadow-md"
+                  data-role="search-results" aria-label="Personnes trouvées" hidden></ul>
+            </form>
+
+            <div class="flex flex-wrap items-end gap-2 px-2" data-role="lineage"{% if not subject %} hidden{% endif %}>
+              <div class="flex flex-col gap-1">
+                <label for="carte-branche" class="text-sm font-medium text-on-surface-variant">Branche</label>
+                <select id="carte-branche" data-role="branch"
+                        class="h-10 rounded-full border border-outline bg-surface px-3 text-sm text-on-surface">
+                  <option value=""{% if not mount.branch %} selected{% endif %}>Les deux</option>
+                  <option value="ascendants"{% if mount.branch == "ascendants" %} selected{% endif %}>Ascendants</option>
+                  <option value="descendants"{% if mount.branch == "descendants" %} selected{% endif %}>Descendants</option>
+                </select>
+              </div>
+              <div class="flex min-w-0 flex-1 flex-col gap-1">
+                <p class="text-sm font-medium text-on-surface-variant">
+                  <label for="carte-generations">Générations</label> :
+                  <output for="carte-generations" data-role="generations-value">{% if mount.generations != "" %}{{ mount.generations }}{% else %}–{% endif %}</output>
+                </p>
+                <input type="range" id="carte-generations" min="{{ mount.min_generations }}" max="{{ mount.max_generations }}" step="1"
+                       value="{% if mount.generations != "" %}{{ mount.generations }}{% else %}{{ mount.min_generations }}{% endif %}" data-role="generations"
+                       class="h-10 w-full accent-primary">
+              </div>
+            </div>
+            <span data-role="whole" class="self-start"{% if not subject %} hidden{% endif %}>{% include "components/button.html" with label="Tous les lieux" icon="public" variant="text" only %}</span>
+          </div>
+        </div>
+
+        {# Décompte des événements et aide, en bas à gauche, au-dessus de l'attribution sur petit écran. #}
+        <div class="absolute bottom-7 left-3 z-10 flex max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-2xl border border-outline-variant bg-surface py-1 pl-3 pr-1 text-sm text-on-surface-variant shadow-md sm:bottom-3 sm:max-w-lg">
+          <div>
+            <p data-role="status" role="status" aria-live="polite"></p>
+            <p class="text-error" data-role="tiles-status" role="status" hidden>
+              Le fond de carte ne se charge pas (pas de connexion à Internet ?) ; les lieux restent affichés.
+            </p>
+          </div>
+          {# Aide de la carte, montrée au survol du (?) ou quand il a le focus (clic, toucher, Tab). #}
+          <div class="group shrink-0" data-role="help" hidden>
+            <button type="button" aria-label="Aide sur la carte" aria-describedby="carte-aide"
+                    class="flex rounded-full p-1 hover:bg-surface-container-high">
+              {% include "components/icon.html" with name="help" class="text-lg/none" %}
+            </button>
+            <p id="carte-aide" role="tooltip"
+               class="invisible absolute bottom-full left-0 mb-1 w-80 max-w-full rounded-xl border border-outline-variant bg-surface-container-low p-3 shadow-md group-hover:visible group-focus-within:visible">
+              Chaque marqueur porte le nombre d'événements d'un lieu ; les lieux proches sont regroupés
+              (cliquez sur un groupe pour zoomer). Un marqueur clair à bord en tirets est un lieu sans
+              coordonnées précises, placé sur le lieu qui l'englobe. Cliquez sur un marqueur (ou Entrée
+              au clavier) pour voir ses événements et leurs personnes.
+            </p>
+          </div>
+        </div>
+      </div>
 
       {# Sur grand écran, contain-size : la hauteur du panneau suit celle de la carte (il défile au besoin). #}
       <aside aria-labelledby="carte-panneau-titre" data-role="panel" hidden

@@ -40,7 +40,18 @@ function label(place, count) {
  * par exemple : les marqueurs restent).
  */
 export function createView(container, { tiles, onSelect, onBackground, onTilesError }) {
-  const map = L.map(container, { center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM });
+  const map = L.map(container, {
+    center: DEFAULT_CENTER,
+    zoom: DEFAULT_ZOOM,
+    zoomControl: false,
+  });
+  // En haut à droite : la boîte des commandes occupe la gauche.
+  L.control.zoom({ position: "topright" }).addTo(map);
+  /** Marges des cadrages, pour que les lieux ne passent pas sous les commandes. */
+  const padding = () => ({
+    paddingTopLeft: container.clientWidth >= 640 ? [360, 40] : [40, 64],
+    paddingBottomRight: [40, 64],
+  });
   const layer = L.tileLayer(tiles, {
     maxZoom: 19,
     attribution:
@@ -114,7 +125,7 @@ export function createView(container, { tiles, onSelect, onBackground, onTilesEr
     map.invalidateSize();
     if (markers.size) {
       const bounds = L.latLngBounds([...markers.values()].map((m) => m.getLatLng()));
-      map.fitBounds(bounds, { padding: [40, 40], maxZoom: FIT_MAX_ZOOM });
+      map.fitBounds(bounds, { ...padding(), maxZoom: FIT_MAX_ZOOM });
     } else {
       map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
     }
@@ -136,7 +147,7 @@ export function createView(container, { tiles, onSelect, onBackground, onTilesEr
   function keepVisible(placeId) {
     map.invalidateSize();
     const marker = markers.get(placeId);
-    if (marker) map.panInside(marker.getLatLng(), { padding: [40, 40] });
+    if (marker) map.panInside(marker.getLatLng(), padding());
   }
 
   return { render, fit, select, reveal, keepVisible };

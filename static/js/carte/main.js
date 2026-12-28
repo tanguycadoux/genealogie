@@ -56,6 +56,9 @@ function start(mount) {
     generationsValue: role("generations-value"),
     whole: role("whole"),
     fit: role("fit")?.querySelector("button"),
+    toggle: role("toggle"),
+    box: role("box"),
+    toggleName: role("toggle-name"),
     searchForm: role("search-form"),
     searchInput: role("search-input"),
     searchResults: role("search-results"),
@@ -147,9 +150,14 @@ function start(mount) {
     // reste celui que la page ou la recherche a déjà donné.
     const name = root?.display_name ?? (state.person !== null ? names.get(state.person) : null);
     if (root) names.set(root.id, root.display_name);
-    const title = name ? `Carte · ${name}` : "Carte";
-    if (ui.title) ui.title.textContent = title;
-    document.title = `${title}${titleSuffix}`;
+    // Dans la page, le nom suffit ; sans personne, le titre n'est lu que par les lecteurs
+    // d'écran (l'en-tête montre déjà « Carte »).
+    if (ui.title) {
+      ui.title.textContent = name ?? "Carte";
+      ui.title.className = name ? "px-2 text-lg font-medium" : "sr-only";
+    }
+    if (ui.toggleName) ui.toggleName.textContent = name ?? "";
+    document.title = `${name ? `Carte · ${name}` : "Carte"}${titleSuffix}`;
     if (ui.lineage) ui.lineage.hidden = state.person === null;
     if (ui.whole) ui.whole.hidden = state.person === null;
     if (ui.branch) ui.branch.value = state.branch ?? "";
@@ -241,8 +249,22 @@ function start(mount) {
   });
   ui.fit?.addEventListener("click", () => view.fit());
 
+  // Petit écran : la boîte des commandes s'ouvre et se referme par le bouton loupe (les
+  // classes « sm: » la gardent ouverte sur grand écran).
+  function openBox(open) {
+    ui.box?.classList.toggle("hidden", !open);
+    ui.box?.classList.toggle("flex", open);
+    ui.toggle?.setAttribute("aria-expanded", String(open));
+  }
+  ui.toggle?.addEventListener("click", () => {
+    const open = ui.toggle.getAttribute("aria-expanded") !== "true";
+    openBox(open);
+    if (open) ui.searchInput?.focus();
+  });
+
   setUpSearch(config, ui, (person) => {
     names.set(person.id, person.display_name);
+    openBox(false);
     navigate({ ...state, person: person.id, place: null });
   });
 
