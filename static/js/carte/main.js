@@ -131,10 +131,9 @@ function start(mount) {
     view.select(entry ? state.place : null);
     if (entry) {
       panel?.show(entry, { focus });
-      view.keepVisible(state.place);
+      view.keepVisible(state.place, role("panel"));
     } else {
       panel?.hide();
-      view.keepVisible(null);
     }
   }
 

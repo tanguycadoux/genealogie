@@ -55,8 +55,8 @@
       </div>
     </noscript>
 
-    {# La carte, et à sa droite (grand écran) ou en bas par-dessus (petit écran) le panneau du lieu sélectionné. #}
-    <div class="flex min-h-0 flex-1 flex-col lg:flex-row">
+    {# La carte, et par-dessus, à droite (grand écran) ou en bas (petit écran), le panneau du lieu sélectionné. #}
+    <div class="relative flex min-h-0 flex-1 flex-col">
       {# Les commandes et le décompte sont posés sur la carte, qui commence sous l'en-tête. #}
       <div class="relative flex min-h-[18rem] flex-1 flex-col">
         {# isolate : les plans de Leaflet (z-index élevés) restent sous ce qui est posé sur la carte. #}
@@ -153,9 +153,9 @@
         </div>
       </div>
 
-      {# Sur grand écran, contain-size : la hauteur du panneau suit celle de la carte (il défile au besoin). #}
+      {# La hauteur du panneau suit son contenu, sans dépasser la carte (il défile au besoin). #}
       <aside aria-labelledby="carte-panneau-titre" data-role="panel" hidden
-             class="fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-3 overflow-y-auto rounded-t-2xl border-t border-outline-variant max-lg:glass p-4 shadow-lg lg:bg-surface-container-low lg:static lg:z-auto lg:max-h-none lg:w-80 lg:shrink-0 lg:rounded-none lg:border-l lg:shadow-none lg:contain-size">
+             class="glass fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-3 overflow-y-auto rounded-t-2xl border-t border-outline-variant p-4 shadow-lg lg:absolute lg:inset-x-auto lg:bottom-auto lg:right-3 lg:top-3 lg:max-h-[calc(100%-3rem)] lg:w-80 lg:rounded-2xl lg:border">
         <div class="flex items-start justify-between gap-2">
           <div class="flex flex-col gap-0.5">
             <h2 id="carte-panneau-titre" tabindex="-1" data-role="panel-name" class="text-xl font-medium outline-none">Lieu sélectionné</h2>

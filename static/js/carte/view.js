@@ -142,11 +142,20 @@ export function createView(container, { tiles, onSelect, onBackground, onTilesEr
     if (marker) cluster.zoomToShowLayer(marker, highlight);
   }
 
-  /** Après l'ouverture du panneau, qui réduit la carte : le lieu reste visible. */
-  function keepVisible(placeId) {
-    map.invalidateSize();
+  /**
+   * Après l'ouverture du panneau `panel`, posé sur la carte à droite ou en bas : le lieu
+   * reste visible, à côté de lui.
+   */
+  function keepVisible(placeId, panel) {
     const marker = markers.get(placeId);
-    if (marker) map.panInside(marker.getLatLng(), padding());
+    if (!marker || !panel) return;
+    const { paddingTopLeft, paddingBottomRight } = padding();
+    let [right, bottom] = paddingBottomRight;
+    const area = container.getBoundingClientRect();
+    const cover = panel.getBoundingClientRect();
+    if (cover.width < area.width / 2) right = Math.max(right, area.right - cover.left + 40);
+    else bottom = Math.max(bottom, area.bottom - cover.top + 40);
+    map.panInside(marker.getLatLng(), { paddingTopLeft, paddingBottomRight: [right, bottom] });
   }
 
   const zoomIn = () => map.zoomIn();
