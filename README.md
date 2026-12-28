@@ -53,6 +53,8 @@ python manage.py runserver
 
 L'application est sur <http://127.0.0.1:8000/>, l'administration sur <http://127.0.0.1:8000/admin/>.
 
+Si les pages s'affichent sans styles ni icônes (erreurs 404 sur `/static/…` dans la console du navigateur), vérifier que `.env` contient `DEBUG=True`, sans commentaire à la suite sur la ligne : sans lui, Django ne sert pas les fichiers statiques. Relancer ensuite `runserver`, qui ne relit pas `.env` tout seul. Une variable d'environnement `DEBUG` déjà définie sur la machine passe avant `.env`.
+
 L'accueil cherche une personne par son nom ou ses prénoms, sans tenir compte des accents ni des majuscules (« eloise le goel » trouve Éloïse LE GOËL) ; chaque mot doit être trouvé. Chaque résultat mène à la **fiche** de la personne (`/personnes/<id>/`) : identité, événements dans l'ordre chronologique avec leurs dates et lieux, parents, unions avec leurs enfants, frères et sœurs, sources ; chaque personne citée mène à sa propre fiche, et le bouton « Modifier » ouvre sa saisie dans l'administration.
 
 ### Graphe en réseau
