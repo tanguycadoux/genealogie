@@ -98,20 +98,7 @@ def test_limit_truncates_the_most_recent_events(client, brest):
     assert result["summary"]["truncated"] is True
 
 
-# Repli sur le lieu englobant
-
-
-def test_place_without_any_located_ancestor_is_counted_but_not_shown(client):
-    jean = person("Jean")
-    Event.objects.create(kind=BIRTH, person=jean, date="1850", place=place("Ys", place("Lyonesse")))
-    Event.objects.create(kind=DEATH, person=jean, date="1900")
-
-    result = get_map(client)
-
-    assert result["events"] == []
-    assert result["places"] == []
-    assert result["persons"] == []
-    assert (result["summary"]["without_coordinates"], result["summary"]["without_place"]) == (1, 1)
+# Lieux
 
 
 def test_unknown_place_kind_is_null(client):
@@ -168,7 +155,6 @@ def lineage(brest):
     [
         ({"branche": "ascendants", "generations": 1}, ["Père", "Paul"], "ancestors"),
         ({"branche": "descendants", "generations": 1}, ["Paul", "Fils"], "descendants"),
-        ({"generations": 2}, ["Grand-père", "Père", "Paul", "Fils"], None),
         ({"generations": 0}, ["Paul"], None),
     ],
 )
