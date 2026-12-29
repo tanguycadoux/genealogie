@@ -87,7 +87,21 @@ export function yearRange(list) {
 const BIRTH_KINDS = ["biological", "unknown"];
 
 /**
- * Les liens parents → enfants : `[{ from, to, child, parent, year }]`, du dernier lieu
+ * Où était un parent à la naissance de son enfant : sa dernière étape datée jusqu'à
+ * `year` ; à défaut, sa naissance non datée ou un lieu sans date. Sans année (naissance
+ * non datée), sa dernière étape datée de son vivant, à titre indicatif. Undefined si
+ * aucun de ces lieux n'est connu.
+ */
+function whereabouts({ steps, loose }, year) {
+  const dated = steps.filter((step) =>
+    step.year === null ? false : year === null ? step.event.kind !== "death" : step.year <= year,
+  );
+  const undatedBirth = steps.find((step) => step.year === null && BIRTHS.includes(step.event.kind));
+  return dated.at(-1) ?? undatedBirth ?? loose.at(-1);
+}
+
+/**
+ * Les liens parents → enfants : `[{ from, to, child, parent, year, at }]`, du dernier lieu
  * connu d'un parent à la naissance (ou au baptême) de son enfant, quand il diffère du
  * lieu de naissance. `filiations` : celles de la réponse de l'API.
  */
@@ -100,11 +114,12 @@ export function births(list, filiations) {
     const birth =
       child.steps.find((step) => step.event.kind === "birth") ??
       child.steps.find((step) => step.event.kind === "baptism");
-    // Sans date de naissance, on ne sait pas où étaient les parents à ce moment-là.
-    if (!birth || birth.year === null) continue;
+    if (!birth) continue;
+    // Naissance non datée : la première année connue de l'enfant, s'il y en a une, la borne.
+    const bound = birth.year ?? child.from;
     for (const parentId of parents) {
       const parent = byPerson.get(parentId);
-      const last = parent?.steps.findLast((step) => step.year !== null && step.year <= birth.year);
+      const last = parent && whereabouts(parent, bound);
       if (!last || last.place.id === birth.place.id) continue;
       links.push({
         from: last.place,
@@ -112,6 +127,7 @@ export function births(list, filiations) {
         child: child.person,
         parent: parent.person,
         year: birth.year,
+        at: birth.at,
       });
     }
   }
@@ -180,13 +196,13 @@ export function snapshot(list, year, rootId = null, links = []) {
   }
 
   const born = new Map();
-  for (const { from, to, child, parent, year: birth } of links) {
-    if (year !== null && birth > year) continue;
+  for (const { from, to, child, parent, year: birth, at } of links) {
+    if (year !== null && (at === null || at > year)) continue;
     const key = `${from.id}-${to.id}`;
     if (!born.has(key)) born.set(key, { from, to, list: [], recent: false, root: false });
     const link = born.get(key);
     link.list.push({ child, parent, year: birth });
-    if (year !== null && year - birth <= RECENT_YEARS) link.recent = true;
+    if (year !== null && birth !== null && year - birth <= RECENT_YEARS) link.recent = true;
     if (child.id === rootId || parent.id === rootId) link.root = true;
     entry(from);
     entry(to);
