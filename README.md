@@ -96,12 +96,21 @@ Le bouton « Frise » de la fiche (ou des panneaux de l'arbre et du réseau, ou 
 
 ### Carte
 
-Le bouton « Carte » de la fiche (la lignée de la personne), ou le lien « Carte » de l'en-tête (tous les lieux), place les événements sur un fond [OpenStreetMap](https://www.openstreetmap.org/).
+Le bouton « Carte » de la fiche (la lignée de la personne), ou le menu « Cartes » › « Lieux » de l'en-tête (tous les lieux), place les événements sur un fond [OpenStreetMap](https://www.openstreetmap.org/).
 
 - `/carte/` : tous les lieux. `/carte/<id>/` : la lignée d'une personne ; les réglages « Branche » (les deux, ascendants ou descendants) et « Générations » (0 à 10, 3 par défaut) sont dans l'adresse (`?branche=descendants&generations=2`). La recherche choisit la personne, « Tous les lieux » revient à la carte entière.
 - Un marqueur par lieu, avec son nombre d'événements ; les marqueurs proches sont regroupés. **Cliquer sur un marqueur** (ou Entrée au clavier) liste ses événements, dans l'ordre chronologique, avec leurs personnes (lien vers la fiche, et vers la carte de leur lignée).
 - Seuls les lieux qui ont des coordonnées sont placés (voir [Géocodage](#géocodage)). Un lieu sans coordonnées se rabat sur le lieu englobant qui en a : son marqueur est clair, à bord en tirets. Le décompte en bas à gauche signale les événements absents de la carte.
 - Le fond de carte est la **seule chose chargée depuis Internet** : les serveurs d'OpenStreetMap reçoivent l'adresse IP et les zones regardées, jamais de nom ni de date. Hors ligne, les marqueurs s'affichent sans fond.
+
+### Migrations
+
+Le menu « Cartes » › « Migrations » de l'en-tête montre les **déplacements** de la famille et sa répartition dans le temps.
+
+- `/carte/migrations/` : toute la famille. `/carte/migrations/<id>/` : la lignée d'une personne, avec les mêmes réglages que la carte des lieux ; « Générations » à 0 pour suivre la personne (et, pour ses unions, ses conjoints).
+- Chaque flèche relie deux lieux successifs d'une personne, d'après ses événements datés et localisés (naissance, mariage, résidences, décès… ; l'inhumation n'est pas un déplacement). Elle est plus épaisse quand les déplacements sont nombreux ; la survoler dit qui et quand. Les trajets de la personne choisie ont leur couleur.
+- **Curseur « Année »** (`?annee=1930`) : chaque marqueur compte les personnes en vie qui se trouvent alors dans ce lieu (le dernier connu), et les déplacements des dix années précédentes sont mis en évidence. Sans décès connu, une personne est montrée jusqu'à ses 100 ans. « Toute la période » revient à l'ensemble des trajets.
+- Cliquer sur un marqueur liste les événements et les personnes du lieu. Un événement sans date ou à la date non interprétée n'est pas pris en compte.
 
 Les données s'importent d'un fichier GEDCOM (voir [Import d'un fichier GEDCOM](#import-dun-fichier-gedcom)) ou se saisissent dans l'administration, avec le compte créé par `createsuperuser` : personnes, unions (partenaires et enfants), événements, lieux, sources et citations. Les dates s'écrivent en français, y compris incertaines : « 12/03/1901 », « mars 1901 », « v. 1850 », « avant 1900 », « entre 1820 et 1825 »…
 

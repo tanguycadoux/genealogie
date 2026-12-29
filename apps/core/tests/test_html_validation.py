@@ -71,6 +71,8 @@ PAGES = [
         {"branche": "ascendants", "generations": "2"},
         id="carte",
     ),
+    pytest.param("core:migrations", {}, {}, id="migrations"),
+    pytest.param("core:migrations_person", {"person_id": PAUL}, {}, id="migrations-personne"),
 ]
 
 # Débuts des messages connus du balisage de l'administration de Django, écartés pour ses
@@ -147,6 +149,7 @@ def test_page_is_valid_html(client, vnu, family, url_name, kwargs, query):
         "core:tree_person",
         "core:timeline_person",
         "core:map_person",
+        "core:migrations_person",
     ],
 )
 def test_not_found_page_is_valid_html(client, vnu, url_name):

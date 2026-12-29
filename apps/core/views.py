@@ -222,15 +222,10 @@ def timeline(request, person_id=None):
     return render(request, "core/timeline.html", {"subject": subject, "mount": mount})
 
 
-def event_map(request, person_id=None):
-    """Carte des lieux : toute la base (``/carte/``) ou la lignée d'une personne
-    (``/carte/<id>/?branche=ascendants|descendants&generations=N``).
-
-    Comme pour les autres affichages, la page ne fournit que le cadre et le point de
-    montage ; la carte est dessinée par le module ``static/js/carte/``, qui ne lit que
-    l'API. Un réglage absent ou invalide est ignoré. Deux requêtes SQL, aucune sans
-    personne.
-    """
+def _map_context(request, person_id, api_page: str, whole_page: str):
+    """Contexte commun aux deux pages de la carte (lieux et migrations) : la personne
+    centrale et le point de montage. Réglages invalides ignorés ; deux requêtes SQL,
+    aucune sans personne."""
     subject = None
     if person_id is not None:
         subject = get_object_or_404(Person.objects.with_main_events(), pk=person_id)
@@ -249,7 +244,28 @@ def event_map(request, person_id=None):
         "tiles": MAP_TILES_URL,
         # Gabarits d'URL : le module remplace {id} par l'identifiant d'une personne.
         "person_url": _url_template("core:person"),
-        "page_url": _url_template("core:map_person"),
-        "whole_url": reverse("core:map"),
+        "page_url": _url_template(api_page),
+        "whole_url": reverse(whole_page),
     }
-    return render(request, "core/map.html", {"subject": subject, "mount": mount})
+    return {"subject": subject, "mount": mount}
+
+
+def event_map(request, person_id=None):
+    """Carte des lieux : toute la base (``/carte/``) ou la lignée d'une personne
+    (``/carte/<id>/?branche=ascendants|descendants&generations=N``).
+
+    Comme pour les autres affichages, la page ne fournit que le cadre et le point de
+    montage ; la carte est dessinée par le module ``static/js/carte/``, qui ne lit que
+    l'API.
+    """
+    context = _map_context(request, person_id, "core:map_person", "core:map")
+    return render(request, "core/map.html", context)
+
+
+def migrations(request, person_id=None):
+    """Migrations (#19) : les déplacements de la famille et sa répartition à une année
+    donnée (``?annee=``), pour toute la base (``/carte/migrations/``) ou la lignée d'une
+    personne (``/carte/migrations/<id>/``, mêmes réglages que la carte des lieux).
+    """
+    context = _map_context(request, person_id, "core:migrations_person", "core:migrations")
+    return render(request, "core/migrations.html", context)

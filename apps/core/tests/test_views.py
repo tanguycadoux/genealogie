@@ -489,3 +489,37 @@ def test_map_page_passes_valid_settings_to_the_module(client, query, expected):
 
 def test_map_page_of_an_unknown_person_is_a_404(client):
     assert client.get(reverse("core:map_person", args=[999])).status_code == 404
+
+
+# Migrations (#19) : même point de montage que la carte des lieux, et le menu « Cartes ».
+
+
+def test_migrations_page_centered_on_a_person(client, django_assert_num_queries):
+    paul = Person.objects.create(given_names="Paul", surname="Kerivel")
+
+    with django_assert_num_queries(2):
+        response = client.get(reverse("core:migrations_person", args=[paul.pk]))
+
+    html = response.content.decode()
+    assert response.status_code == 200
+    assert "<title>Migrations · Paul KERIVEL · Généalogie</title>" in html
+    assert '<script type="module" src="/static/js/carte/migrations.js"></script>' in html
+    attributes = mount_attributes(html, "data-carte")
+    assert attributes["person"] == str(paul.pk)
+    assert attributes["page-url"] == "/carte/migrations/{id}/"
+    assert attributes["whole-url"] == "/carte/migrations/"
+
+
+def test_whole_migrations_page_is_in_the_maps_menu(client, django_assert_num_queries):
+    with django_assert_num_queries(0):
+        response = client.get(reverse("core:migrations"))
+
+    html = response.content.decode()
+    assert re.search(r'<a href="/carte/migrations/"[^>]*aria-current="page"', html)
+    assert not re.search(r'<a href="/carte/"[^>]*aria-current="page"', html)
+    assert "<details" in html
+    assert '<a href="/carte/"' in html
+
+
+def test_migrations_page_of_an_unknown_person_is_a_404(client):
+    assert client.get(reverse("core:migrations_person", args=[999])).status_code == 404
