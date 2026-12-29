@@ -7,6 +7,7 @@
   <link rel="preload" href="{% static 'fonts/MaterialSymbolsRounded.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'fonts/material-symbols.css' %}">
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <script type="module" src="{% static 'js/shared/menu.js' %}"></script>
   {% block head %}{% endblock %}
 </head>
 {# Bloc body_class : une page peut tenir dans la fenêtre sans la faire défiler (la frise). #}
@@ -67,15 +68,35 @@
             {% endwith %}
           </li>
           {% url 'core:map' as map_url %}
-          {# Mise en avant sur toutes les pages de la carte ; « page courante » sur /carte/. #}
+          {% url 'core:migrations' as migrations_url %}
+          {# Les deux cartes, dans un menu ; mis en avant sur toutes leurs pages. Sans JavaScript, <details> s'ouvre et se ferme seul. #}
           <li>
             {% with view=request.resolver_match.url_name %}
-            <a href="{{ map_url }}"
-               class="inline-flex h-10 items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium {% if view == 'map' or view == 'map_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
-               {% if request.path == map_url %}aria-current="page"{% endif %}>
-              {% include "components/icon.html" with name="map" class="text-lg/none" %}
-              <span class="sr-only sm:not-sr-only">Carte</span>
-            </a>
+            <details class="relative" data-menu>
+              <summary class="flex h-10 cursor-pointer list-none items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium [&::-webkit-details-marker]:hidden {% if view == 'map' or view == 'map_person' or view == 'migrations' or view == 'migrations_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}">
+                {% include "components/icon.html" with name="map" class="text-lg/none" %}
+                <span class="sr-only sm:not-sr-only">Cartes</span>
+                {% include "components/icon.html" with name="arrow_drop_down" class="-mx-1 text-lg/none" %}
+              </summary>
+              <ul class="absolute right-0 top-full z-50 mt-1 flex w-48 flex-col rounded-xl border border-outline-variant glass py-1 shadow-md">
+                <li>
+                  <a href="{{ map_url }}"
+                     class="flex h-10 items-center gap-2 px-4 text-sm font-medium {% if view == 'map' or view == 'map_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface hover:bg-surface-container-high{% endif %}"
+                     {% if request.path == map_url %}aria-current="page"{% endif %}>
+                    {% include "components/icon.html" with name="location_on" class="text-lg/none" %}
+                    Lieux
+                  </a>
+                </li>
+                <li>
+                  <a href="{{ migrations_url }}"
+                     class="flex h-10 items-center gap-2 px-4 text-sm font-medium {% if view == 'migrations' or view == 'migrations_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface hover:bg-surface-container-high{% endif %}"
+                     {% if request.path == migrations_url %}aria-current="page"{% endif %}>
+                    {% include "components/icon.html" with name="route" class="text-lg/none" %}
+                    Migrations
+                  </a>
+                </li>
+              </ul>
+            </details>
             {% endwith %}
           </li>
           <li>

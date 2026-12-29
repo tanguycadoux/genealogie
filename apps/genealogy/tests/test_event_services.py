@@ -266,11 +266,11 @@ def test_map_queries_are_constant(django_assert_max_num_queries, width):
     finistere = place("Finistère", located=True)
     Place.objects.filter(pk=brest.pk).update(parent=finistere)
 
-    # Décompte sans lieu, événements, participants, événements principaux (2).
-    with django_assert_max_num_queries(5):
+    # Décompte sans lieu, événements, participants, filiations, événements principaux (2).
+    with django_assert_max_num_queries(6):
         everything = services.event_map()
     # Plus les descendants (2 par génération) et les ascendants (aucun ici : 1).
-    with django_assert_max_num_queries(5 + 2 * 3 + 1 + 1):
+    with django_assert_max_num_queries(6 + 2 * 3 + 1 + 1):
         branch = services.event_map(root, ancestors_generations=3, descendants_generations=3)
     with django_assert_max_num_queries(0):
         for e in everything.events:

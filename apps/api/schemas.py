@@ -351,6 +351,14 @@ class MapEvent(Event):
     )
 
 
+class MapFiliation(Filiation):
+    """Le rattachement d'un enfant né sur la carte, avec ses parents connus."""
+
+    parents: list[int] = Field(
+        description="Partenaires connus de l'union (dans ``persons``), dans l'ordre de saisie."
+    )
+
+
 class MapFilter(Schema):
     """Le filtre appliqué à la carte."""
 
@@ -399,10 +407,15 @@ class Map(Schema):
     )
     persons: list[PersonSummary] = Field(
         description="Personnes référencées par les événements (sujets, partenaires des unions "
-        "sujets, participants), chacune une seule fois, par id croissant."
+        "sujets, participants, parents des ``filiations``), chacune une seule fois, par id "
+        "croissant."
     )
     unions: list[Union] = Field(
         description="Unions sujets d'un événement, chacune une seule fois, par id croissant."
+    )
+    filiations: list[MapFiliation] = Field(
+        description="Filiations des personnes dont la naissance ou le baptême est dans "
+        "``events``, triées par enfant puis union."
     )
     summary: MapSummary = Field(description="Décompte des événements.")
 

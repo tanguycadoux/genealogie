@@ -729,6 +729,7 @@ def test_full_map_response(client):
                 "marriage": {"kind": "marriage", "date": marriage_date, "place": brest_json},
             },
         ],
+        "filiations": [],
         "summary": {
             "located": 3,
             "approximate": 1,

@@ -221,6 +221,15 @@ def event_map(value: EventMap, applied: schemas.MapFilter | None, limit: int) ->
         events=events,
         persons=[person(p) for _, p in sorted(value.people.items())],
         unions=[union(u) for _, u in sorted(value.unions.items())],
+        filiations=[
+            schemas.MapFiliation(
+                child=f.child_id,
+                union=f.union_id,
+                kind=f.kind,
+                parents=[p for p in (f.union.partner1_id, f.union.partner2_id) if p],
+            )
+            for f in value.filiations
+        ],
         summary=schemas.MapSummary(
             located=len(events),
             approximate=sum(e.approximate for e in events),

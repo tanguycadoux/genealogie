@@ -709,6 +709,8 @@ class EventMap:
     - ``people`` : les personnes référencées (sujets, partenaires connus des unions sujets,
       participants), événements principaux préchargés ;
     - ``unions`` : les unions sujets d'un événement, mariage préchargé ;
+    - ``filiations`` : les rattachements des personnes dont la naissance ou le baptême est
+      sur la carte, union et partenaires chargés ; les parents connus sont dans ``people`` ;
     - ``without_place`` : événements du périmètre sans lieu (comptés, pas sur la carte) ;
     - ``without_coordinates`` : événements examinés dont ni le lieu ni aucun lieu
       englobant n'a de coordonnées (comptés, pas sur la carte) ;
@@ -721,6 +723,7 @@ class EventMap:
     places: dict[int, Place] = field(default_factory=dict)
     people: dict[int, Person] = field(default_factory=dict)
     unions: dict[int, Union] = field(default_factory=dict)
+    filiations: list[Filiation] = field(default_factory=list)
     without_place: int = 0
     without_coordinates: int = 0
     truncated: bool = False
@@ -745,7 +748,7 @@ def event_map(
     ``limit`` : nombre d'événements avec un lieu examinés au plus, dans l'ordre
     chronologique (``None`` : tous).
 
-    Requêtes : cinq au plus (événements, participants, décompte des événements sans lieu,
+    Requêtes : six au plus (événements, participants, filiations, décompte des événements sans lieu,
     événements principaux des personnes et des unions), plus une par tranche de quatre
     niveaux de lieux au-delà des quatre premiers ; avec ``person``, celles
     d':func:`ancestors` et de :func:`descendants` en plus. Le nombre ne dépend ni du
@@ -795,6 +798,7 @@ def event_map(
         result.places.setdefault(located_at.pk, located_at)
         _gather_subjects(event, result.people, result.unions)
 
+    result.filiations = _birth_filiations(result.events, result.people)
     load_main_events(result.people.values(), result.unions.values())
     return result
 
@@ -810,6 +814,24 @@ def _gather_subjects(event: Event, people: dict[int, Person], unions: dict[int, 
             people.setdefault(partner.pk, partner)
     for participant in event.participants.all():
         participant.person = people.setdefault(participant.person_id, participant.person)
+
+
+def _birth_filiations(events: list[Event], people: dict[int, Person]) -> list[Filiation]:
+    """Les filiations des personnes nées (ou baptisées) sur la carte, en une requête ;
+    leurs parents connus sont ajoutés à ``people``."""
+    born = {e.person_id for e in events if e.kind in (Event.Kind.BIRTH, Event.Kind.BAPTISM)}
+    born.discard(None)
+    if not born:
+        return []
+    filiations = list(
+        Filiation.objects.filter(child_id__in=born)
+        .select_related("union__partner1", "union__partner2")
+        .order_by("child_id", "union_id")
+    )
+    for filiation in filiations:
+        for partner in _partners_of(filiation.union):
+            people.setdefault(partner.pk, partner)
+    return filiations
 
 
 def _load_place_hierarchies(loaded: Iterable[Place]) -> dict[int, Place]:

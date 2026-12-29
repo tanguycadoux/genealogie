@@ -15,4 +15,6 @@ urlpatterns = [
     path("frise/<int:person_id>/", views.timeline, name="timeline_person"),
     path("carte/", views.event_map, name="map"),
     path("carte/<int:person_id>/", views.event_map, name="map_person"),
+    path("carte/migrations/", views.migrations, name="migrations"),
+    path("carte/migrations/<int:person_id>/", views.migrations, name="migrations_person"),
 ]

@@ -42,6 +42,11 @@
   --color-female: #9a4065;
   --color-female-container: #ffd9e4;
 
+  /* Trajets de la personne choisie sur la carte des migrations. */
+  --color-tertiary: #8a5100;
+  /* Liens parents → enfants de la carte des migrations. */
+  --color-filiation: #9a4065;
+
   /* Verre dépoli des éléments flottants (voir @utility glass) : la surface du thème,
      laissée transparente à 30 %, et le flou de ce qu'elle recouvre. */
   --color-glass: color-mix(in srgb, var(--color-surface) 70%, transparent);

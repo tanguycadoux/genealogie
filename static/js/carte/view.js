@@ -5,14 +5,9 @@
 
 import "../../vendor/leaflet/leaflet.js";
 import "../../vendor/leaflet.markercluster/leaflet.markercluster.js";
+import { createBasemap, DEFAULT_CENTER, DEFAULT_ZOOM, FIT_MAX_ZOOM } from "./basemap.js";
 
 const L = globalThis.L;
-
-// Vue sans aucun lieu : la France métropolitaine.
-const DEFAULT_CENTER = [46.6, 2.4];
-const DEFAULT_ZOOM = 5;
-// Zoom au plus à l'ouverture (un seul lieu, ou des lieux très proches).
-const FIT_MAX_ZOOM = 11;
 
 const MARKER_CLASS =
   "flex size-full items-center justify-center rounded-full border-2 text-sm font-medium shadow-md";
@@ -40,32 +35,12 @@ function label(place, count) {
  * par exemple : les marqueurs restent).
  */
 export function createView(container, { tiles, onSelect, onBackground, onTilesError }) {
-  // Sans les boutons de zoom de Leaflet : la page a les siens, dans sa boîte de commandes.
-  const map = L.map(container, {
-    center: DEFAULT_CENTER,
-    zoom: DEFAULT_ZOOM,
-    zoomControl: false,
-  });
+  const map = createBasemap(container, { tiles, onBackground, onTilesError });
   /** Marges des cadrages, pour que les lieux ne passent pas sous les commandes. */
   const padding = () => ({
     paddingTopLeft: container.clientWidth >= 640 ? [420, 40] : [40, 64],
     paddingBottomRight: [40, 64],
   });
-  const layer = L.tileLayer(tiles, {
-    maxZoom: 19,
-    attribution:
-      '© les contributeurs d\'<a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    // Les règles d'usage des tuiles demandent un « Referer » ; Django n'en envoie pas à
-    // un autre site par défaut. Seule l'origine (http://127.0.0.1:8000/) est envoyée,
-    // pas l'adresse de la page, qui désigne une personne.
-    referrerPolicy: "strict-origin-when-cross-origin",
-  }).addTo(map);
-  layer.once("tileerror", () => onTilesError());
-  map.on("click", () => onBackground());
-  // La carte prend la hauteur que lui laisse le texte au-dessus, qui change : Leaflet ne
-  // suit seul que la taille de la fenêtre.
-  new ResizeObserver(() => map.invalidateSize()).observe(container);
-
   const cluster = L.markerClusterGroup({
     maxClusterRadius: 48,
     showCoverageOnHover: false,
