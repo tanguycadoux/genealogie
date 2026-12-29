@@ -306,10 +306,10 @@ def test_queries_constant_or_bounded_by_generation(client, django_assert_max_num
     root = build_family(width, depth)
 
     # Décompte sans lieu, événements, participants, événements principaux (2).
-    with django_assert_max_num_queries(5):
+    with django_assert_max_num_queries(6):
         everything = get_map(client)
     # Plus la personne (1), ses ascendants (1 : aucun) et descendants (2 par génération).
-    with django_assert_max_num_queries(5 + 1 + 1 + 2 * depth):
+    with django_assert_max_num_queries(6 + 1 + 1 + 2 * depth):
         branch = get_map(client, personne=root.pk, branche="descendants", generations=depth)
 
     assert len(everything["events"]) == Event.objects.count()
@@ -318,3 +318,23 @@ def test_queries_constant_or_bounded_by_generation(client, django_assert_max_num
     descendants = 1 + width + width**2 + width**3
     unions = width**0 + width + width**2
     assert len(branch["events"]) == 2 * descendants + unions
+
+
+def test_filiations_of_the_people_born_on_the_map(client):
+    """Les parents d'une personne née sur la carte sont donnés, même sans événement ; une
+    filiation sans naissance ni baptême localisé ne l'est pas."""
+    brest = Place.objects.create(
+        name="Brest", latitude=48.39, longitude=-4.49, coordinates_source="manual"
+    )
+    mother, child, unborn = (Person.objects.create(given_names=n) for n in ("Marie", "Paul", "Luc"))
+    union = Union.objects.create(partner1=None, partner2=mother)
+    Filiation.objects.create(child=child, union=union, kind="adopted")
+    Filiation.objects.create(child=unborn, union=union)
+    Event.objects.create(person=child, kind="baptism", date="1900", place=brest)
+
+    result = get_map(client)
+
+    assert result["filiations"] == [
+        {"child": child.pk, "union": union.pk, "kind": "adopted", "parents": [mother.pk]}
+    ]
+    assert [p["id"] for p in result["persons"]] == [mother.pk, child.pk]

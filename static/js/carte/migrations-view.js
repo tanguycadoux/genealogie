@@ -17,6 +17,11 @@ const SELECTED_CLASS = ["outline-3", "outline-offset-2", "outline-on-surface"];
 const TOOLTIP_LINES = 8;
 /** Courbure d'un trajet : écart de son milieu, en part de sa longueur. */
 const CURVE = 0.15;
+/** Celle d'un lien parents → enfants, plus forte : il ne recouvre pas un trajet. */
+const BIRTH_CURVE = 0.3;
+// En toutes lettres : Tailwind ne génère que les classes qu'il lit.
+const ARROW_CLASSES = { primary: "text-primary", tertiary: "text-tertiary", filiation: "text-filiation" };
+const PARENTS = { M: "père", F: "mère" };
 
 function plural(count, word) {
   return `${count} ${word}${count > 1 ? "s" : ""}`;
@@ -56,15 +61,15 @@ export function createView(container, { tiles, onSelect, onBackground, onTilesEr
 
   const position = (place) => [place.latitude, place.longitude];
 
-  function tooltip(move) {
+  function tooltip(move, lineOf) {
     const box = document.createElement("div");
     const title = document.createElement("strong");
     title.textContent = `${move.from.name} → ${move.to.name}`;
     box.append(title);
     const sorted = [...move.list].sort((a, b) => a.year - b.year);
-    for (const { person, year } of sorted.slice(0, TOOLTIP_LINES)) {
+    for (const item of sorted.slice(0, TOOLTIP_LINES)) {
       const line = document.createElement("div");
-      line.textContent = `${year} · ${person.display_name}`;
+      line.textContent = `${item.year} · ${lineOf(item)}`;
       box.append(line);
     }
     if (sorted.length > TOOLTIP_LINES) {
@@ -76,12 +81,12 @@ export function createView(container, { tiles, onSelect, onBackground, onTilesEr
   }
 
   /** Courbe de Bézier du trajet, et la direction en son milieu (projection de la carte). */
-  function curve(move) {
+  function curve(move, bend = CURVE) {
     const a = map.project(position(move.from), 0);
     const b = map.project(position(move.to), 0);
     const d = b.subtract(a);
     // Toujours du même côté du sens de marche : l'aller et le retour se séparent.
-    const control = a.add(b).divideBy(2).add(L.point(-d.y, d.x).multiplyBy(2 * CURVE));
+    const control = a.add(b).divideBy(2).add(L.point(-d.y, d.x).multiplyBy(2 * bend));
     const at = (t) =>
       a
         .multiplyBy((1 - t) ** 2)
@@ -93,7 +98,7 @@ export function createView(container, { tiles, onSelect, onBackground, onTilesEr
 
   function arrow(middle, angle, { color, opacity }) {
     const element = document.createElement("span");
-    element.className = `material-symbols-rounded block select-none text-2xl/none ${color === "tertiary" ? "text-tertiary" : "text-primary"}`;
+    element.className = `material-symbols-rounded block select-none text-2xl/none ${ARROW_CLASSES[color]}`;
     element.textContent = "arrow_right";
     element.style.transform = `rotate(${angle}rad) scale(1.4)`;
     element.style.opacity = opacity;
@@ -102,11 +107,29 @@ export function createView(container, { tiles, onSelect, onBackground, onTilesEr
     return L.marker(middle, { icon, interactive: false, keyboard: false, zIndexOffset: -1000 });
   }
 
-  /** Dessine `{ places, moves }` (voir journeys.js) pour l'année `year` (ou null). */
-  function render({ places, moves }, year) {
+  /** Lien parents → enfants : en tirets, d'une autre couleur que les trajets. */
+  function drawBirth(link, year) {
+    const { points, middle, angle } = curve(link, BIRTH_CURVE);
+    const opacity = year === null || link.recent || link.root ? 0.9 : 0.25;
+    L.polyline(points, { className: "stroke-filiation", opacity, weight: 2, dashArray: "6 6" })
+      .bindTooltip(
+        tooltip(link, ({ child, parent }) => {
+          const role = PARENTS[parent.sex] ?? "parent";
+          return `naissance de ${child.display_name} (${role} : ${parent.display_name})`;
+        }),
+        { sticky: true },
+      )
+      .on("click", (event) => L.DomEvent.stopPropagation(event))
+      .addTo(lines);
+    arrow(middle, angle, { color: "filiation", opacity }).addTo(lines);
+  }
+
+  /** Dessine `{ places, moves, births }` (voir journeys.js) pour l'année `year` (ou null). */
+  function render({ places, moves, births }, year) {
     lines.clearLayers();
     markerLayer.clearLayers();
     markers.clear();
+    for (const link of births) drawBirth(link, year);
     // Les trajets mis en évidence sont dessinés en dernier, au-dessus.
     const rank = (move) => (move.root ? 2 : move.recent ? 1 : 0);
     for (const move of [...moves].sort((a, b) => rank(a) - rank(b))) {
@@ -117,7 +140,7 @@ export function createView(container, { tiles, onSelect, onBackground, onTilesEr
         opacity: style.opacity,
         weight: Math.min(2 + Math.log2(move.list.length) * 2, 10),
       })
-        .bindTooltip(tooltip(move), { sticky: true })
+        .bindTooltip(tooltip(move, ({ person }) => person.display_name), { sticky: true })
         // Un clic sur un trajet montre son info-bulle, sans fermer le panneau.
         .on("click", (event) => L.DomEvent.stopPropagation(event))
         .addTo(lines);

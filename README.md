@@ -109,6 +109,7 @@ Le menu « Cartes » › « Migrations » de l'en-tête montre les **déplacemen
 
 - `/carte/migrations/` : toute la famille. `/carte/migrations/<id>/` : la lignée d'une personne, avec les mêmes réglages que la carte des lieux ; « Générations » à 0 pour suivre la personne (et, pour ses unions, ses conjoints).
 - Chaque flèche relie deux lieux successifs d'une personne, d'après ses événements datés et localisés (naissance, mariage, résidences, décès… ; l'inhumation n'est pas un déplacement). Elle est plus épaisse quand les déplacements sont nombreux ; la survoler dit qui et quand. Les trajets de la personne choisie ont leur couleur.
+- **Liens parents → enfants**, en tirets : du dernier lieu connu de chaque parent au lieu de naissance (ou de baptême) de l'enfant, quand il diffère ; les filiations adoptives et d'accueil n'en ont pas. La case sous le curseur les masque (`?filiations=non`).
 - **Curseur « Année »** (`?annee=1930`) : chaque marqueur compte les personnes en vie qui se trouvent alors dans ce lieu (le dernier connu), et les déplacements des dix années précédentes sont mis en évidence. Sans décès connu, une personne est montrée jusqu'à ses 100 ans. « Toute la période » revient à l'ensemble des trajets.
 - Cliquer sur un marqueur liste les événements et les personnes du lieu. Un événement sans date ou à la date non interprétée n'est pas pris en compte.
 

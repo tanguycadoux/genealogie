@@ -17,7 +17,7 @@
   {% comment %}
   Point de montage des migrations (module static/js/carte/migrations.js) : les mêmes
   attributs data-* et éléments data-role que la carte des lieux (core/map.html), plus la
-  barre des années (year, year-value, all-years).
+  barre des années (year, year-value, all-years) et la case des liens parents → enfants (filiations).
   {% endcomment %}
   <section class="flex min-h-0 flex-1 flex-col"
            data-carte
@@ -62,6 +62,10 @@
                    class="h-10 min-w-40 flex-1 accent-primary">
             <span data-role="all-years">{% include "components/button.html" with label="Toute la période" icon="all_inclusive" variant="text" only %}</span>
           </div>
+          <label class="flex items-center gap-2">
+            <input type="checkbox" checked data-role="filiations" class="size-4 accent-primary">
+            Liens parents → enfants (en tirets)
+          </label>
           <div class="flex items-center gap-1">
             <div class="min-w-0 flex-1">
               <p data-role="status" role="status" aria-live="polite"></p>
@@ -82,7 +86,8 @@
                 dit qui et quand. Sans année choisie, chaque marqueur compte les personnes passées par ce
                 lieu. Avec une année, il compte les personnes en vie qui s'y trouvent alors (dernier lieu
                 connu), et les déplacements des dix années précédentes sont mis en évidence. Sans décès
-                connu, une personne est montrée jusqu'à ses 100 ans.
+                connu, une personne est montrée jusqu'à ses 100 ans. Une flèche en tirets va du dernier lieu
+                connu d'un parent au lieu de naissance de son enfant.
               </p>
             </div>
           </div>

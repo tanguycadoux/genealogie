@@ -44,6 +44,8 @@
 
   /* Trajets de la personne choisie sur la carte des migrations. */
   --color-tertiary: #8a5100;
+  /* Liens parents → enfants de la carte des migrations. */
+  --color-filiation: #9a4065;
 
   /* Verre dépoli des éléments flottants (voir @utility glass) : la surface du thème,
      laissée transparente à 30 %, et le flou de ce qu'elle recouvre. */

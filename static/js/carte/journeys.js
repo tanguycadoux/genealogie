@@ -45,6 +45,40 @@ export function journeys(places, thisYear) {
   });
 }
 
+// Filiations qui disent d'où venaient les parents : pas les adoptions ni les accueils.
+const BIRTH_KINDS = ["biological", "unknown"];
+
+/**
+ * Les liens parents → enfants : `[{ from, to, child, parent, year }]`, du dernier lieu
+ * connu d'un parent à la naissance (ou au baptême) de son enfant, quand il diffère du
+ * lieu de naissance. `filiations` : celles de la réponse de l'API.
+ */
+export function births(list, filiations) {
+  const byPerson = new Map(list.map((journey) => [journey.person.id, journey]));
+  const links = [];
+  for (const { child: childId, parents, kind } of filiations) {
+    const child = byPerson.get(childId);
+    if (!child || !BIRTH_KINDS.includes(kind)) continue;
+    const birth =
+      child.steps.find((step) => step.event.kind === "birth") ??
+      child.steps.find((step) => step.event.kind === "baptism");
+    if (!birth) continue;
+    for (const parentId of parents) {
+      const parent = byPerson.get(parentId);
+      const last = parent?.steps.findLast((step) => step.year <= birth.year);
+      if (!last || last.place.id === birth.place.id) continue;
+      links.push({
+        from: last.place,
+        to: birth.place,
+        child: child.person,
+        parent: parent.person,
+        year: birth.year,
+      });
+    }
+  }
+  return links;
+}
+
 /** Années couvertes par les parcours : `{ min, max }` ; null sans parcours. */
 export function yearRange(list) {
   if (!list.length) return null;
@@ -61,9 +95,10 @@ export function yearRange(list) {
  * `places` : `[{ place, events, people }]` ; `people` compte les personnes passées par le
  * lieu, ou présentes l'année donnée, et `events` sont leurs événements à montrer.
  * `moves` : les trajets, réunis par couple de lieux (`{ from, to, list, recent, root }`,
- * `list` : `{ person, year }`).
+ * `list` : `{ person, year }`). `births` : les liens de `links` (voir births), réunis de
+ * même (`list` : `{ child, parent, year }`).
  */
-export function snapshot(list, year, rootId = null) {
+export function snapshot(list, year, rootId = null, links = []) {
   const places = new Map();
   const moves = new Map();
   let people = 0;
@@ -113,7 +148,21 @@ export function snapshot(list, year, rootId = null) {
     }
   }
 
+  const born = new Map();
+  for (const { from, to, child, parent, year: birth } of links) {
+    if (year !== null && birth > year) continue;
+    const key = `${from.id}-${to.id}`;
+    if (!born.has(key)) born.set(key, { from, to, list: [], recent: false, root: false });
+    const link = born.get(key);
+    link.list.push({ child, parent, year: birth });
+    if (year !== null && year - birth <= RECENT_YEARS) link.recent = true;
+    if (child.id === rootId || parent.id === rootId) link.root = true;
+    entry(from);
+    entry(to);
+  }
+
   return {
+    births: [...born.values()],
     places: [...places.values()].map(({ place, events, people: there }) => ({
       place,
       people: there.size,

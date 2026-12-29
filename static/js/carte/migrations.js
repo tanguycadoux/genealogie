@@ -7,7 +7,7 @@
 
 import { ApiError, getJSON, urlFor } from "../shared/api.js";
 import { setUpSearch } from "../shared/search.js";
-import { journeys, snapshot, yearRange } from "./journeys.js";
+import { births, journeys, snapshot, yearRange } from "./journeys.js";
 import { createView } from "./migrations-view.js";
 import { createPanel } from "./panel.js";
 import { placesWithEvents } from "./places.js";
@@ -62,6 +62,7 @@ function start(mount) {
     year: role("year"),
     yearValue: role("year-value"),
     allYears: role("all-years")?.querySelector("button"),
+    filiations: role("filiations"),
   };
   if (!ui.map) return;
 
@@ -76,11 +77,13 @@ function start(mount) {
     generations: integer(mount.dataset.generations),
     place: integer(new URLSearchParams(location.search).get("lieu")),
     year: integer(new URLSearchParams(location.search).get("annee")),
+    filiations: new URLSearchParams(location.search).get("filiations") !== "non",
   };
   let request = null;
   let places = new Map();
   let list = [];
   let summary = null;
+  let links = [];
   // Noms connus des personnes choisies (titre d'une carte sans événement localisé).
   const names = new Map();
   if (state.person !== null) names.set(state.person, mount.dataset.personName);
@@ -102,13 +105,14 @@ function start(mount) {
     onClose: () => select(null),
   });
 
-  function pageUrl({ person, branch, generations, place, year }) {
+  function pageUrl({ person, branch, generations, place, year, filiations }) {
     const params = new URLSearchParams();
     if (person !== null) {
       if (branch !== null) params.set("branche", branch);
       if (generations !== null) params.set("generations", generations);
     }
     if (year !== null) params.set("annee", year);
+    if (!filiations) params.set("filiations", "non");
     if (place !== null) params.set("lieu", place);
     const url = person === null ? config.wholeUrl : urlFor(config.pageUrl, person);
     return params.size ? `${url}?${params}` : url;
@@ -195,7 +199,8 @@ function start(mount) {
     }
     if (ui.yearValue) ui.yearValue.textContent = state.year ?? "toutes";
     if (ui.allYears) ui.allYears.disabled = state.year === null;
-    const shown = snapshot(list, state.year, state.person);
+    const shown = snapshot(list, state.year, state.person, state.filiations ? links : []);
+    if (ui.filiations) ui.filiations.checked = state.filiations;
     places = new Map(shown.places.map((entry) => [entry.place.id, entry]));
     view.render(shown, state.year);
     // Un lieu sélectionné absent de ce qui est montré est oublié.
@@ -223,6 +228,7 @@ function start(mount) {
       );
       list = journeys(placesWithEvents(data), new Date().getFullYear());
       summary = data.summary;
+      links = births(list, data.filiations);
       showHeader(data);
       view.frame(snapshot(list, null).places);
       draw();
@@ -231,7 +237,7 @@ function start(mount) {
       list = [];
       places = new Map();
       if (ui.timebar) ui.timebar.hidden = true;
-      view.render({ places: [], moves: [] }, null);
+      view.render({ places: [], moves: [], births: [] }, null);
       showSelection(false);
       showHeader(null);
       setStatus(error instanceof ApiError ? error.message : "Les migrations n'ont pas pu être affichées.", true);
@@ -244,7 +250,7 @@ function start(mount) {
   // Précédent et suivant du navigateur.
   window.addEventListener("popstate", (event) => {
     if (!event.state || !("person" in event.state)) return;
-    state = { place: null, year: null, ...event.state };
+    state = { place: null, year: null, filiations: true, ...event.state };
     load();
   });
 
@@ -273,6 +279,10 @@ function start(mount) {
 
   ui.year?.addEventListener("input", () => {
     state = { ...state, year: integer(ui.year.value) };
+    draw();
+  });
+  ui.filiations?.addEventListener("change", () => {
+    state = { ...state, filiations: ui.filiations.checked };
     draw();
   });
   ui.allYears?.addEventListener("click", () => {
