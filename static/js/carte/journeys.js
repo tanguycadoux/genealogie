@@ -13,36 +13,74 @@ function yearOf(date) {
   return year ? Number(year) : null;
 }
 
+const BIRTHS = ["birth", "baptism"];
+
 /**
- * Les parcours : `[{ person, steps, from, to }]`. `steps` : ses événements datés et
- * localisés, en ordre chronologique (`{ place, year, event }`), sans l'inhumation, qui
- * n'est pas un déplacement de son vivant. `from` et `to` : les années pendant lesquelles
- * elle est placée sur la carte.
+ * Les parcours : `[{ person, steps, loose, from, to }]`, un par personne qui a au moins
+ * un événement localisé, daté ou non, hors inhumation (ce n'est pas un déplacement de
+ * son vivant).
+ *
+ * `steps` : ses étapes dans l'ordre (`{ place, year, at, event }`). Les événements datés
+ * sont en ordre chronologique ; sans date, une naissance ou un baptême vient en premier
+ * et un décès en dernier. `year` est l'année de l'événement (null si inconnue), `at`
+ * celle à partir de laquelle l'étape compte quand on choisit une année. `loose` : les
+ * autres événements sans date, qu'on ne sait pas ordonner. `from` et `to` : les années
+ * pendant lesquelles elle est placée sur la carte ; null si rien ne permet de la dater.
  */
 export function journeys(places, thisYear) {
   const byPerson = new Map();
   const events = places.flatMap(({ place, events: list }) => list.map((event) => ({ place, event })));
   for (const { place, event } of events) {
+    if (event.kind === "burial") continue;
     const year = yearOf(event.date);
-    if (year === null || event.kind === "burial") continue;
     for (const person of event.subjects) {
-      if (!byPerson.has(person.id)) byPerson.set(person.id, { person, steps: [] });
-      byPerson.get(person.id).steps.push({ place, year, event });
+      if (!byPerson.has(person.id)) byPerson.set(person.id, { person, all: [] });
+      byPerson.get(person.id).all.push({ place, year, event });
     }
   }
-  return [...byPerson.values()].map(({ person, steps }) => {
+  return [...byPerson.values()].map(({ person, all }) => {
     // La réponse est en ordre chronologique, que le classement par lieu a mélangé.
-    steps.sort((a, b) => a.event.date.sort - b.event.date.sort || a.event.id - b.event.id);
+    const dated = all.filter((step) => step.year !== null);
+    dated.sort((a, b) => a.event.date.sort - b.event.date.sort || a.event.id - b.event.id);
+    const undated = all.filter((step) => step.year === null).sort((a, b) => a.event.id - b.event.id);
+    const has = (kinds) => dated.some((step) => kinds.includes(step.event.kind));
+    const birth = has(BIRTHS)
+      ? undefined
+      : (undated.find((step) => step.event.kind === "birth") ??
+        undated.find((step) => step.event.kind === "baptism"));
+    const death = has(["death"]) ? undefined : undated.find((step) => step.event.kind === "death");
+
     const born = yearOf(person.birth?.date);
     const died = yearOf(person.death?.date);
-    const first = steps[0].year;
-    const last = steps.at(-1).year;
-    const from = born === null ? first : Math.min(born, first);
-    // Décès connu mais sans date : on s'arrête au dernier événement.
-    let to = died ?? (person.death ? last : Math.max(last, from + MAX_AGE));
-    to = Math.min(to, thisYear);
-    return { person, steps, from, to };
+    const known = [born, died, ...dated.map((step) => step.year)].filter((year) => year !== null);
+    let from = null;
+    let to = null;
+    if (known.length) {
+      from = Math.min(...known);
+      const last = Math.max(...known);
+      // Décès connu mais sans date : on s'arrête à la dernière année connue.
+      to = died ?? (person.death ? last : Math.max(last, from + MAX_AGE));
+      to = Math.min(to, thisYear);
+    }
+
+    const steps = [
+      ...(birth ? [{ ...birth, at: from }] : []),
+      ...dated.map((step) => ({ ...step, at: step.year })),
+      ...(death ? [{ ...death, at: to }] : []),
+    ];
+    const loose = undated.filter((step) => step !== birth && step !== death);
+    return { person, steps, loose, from, to };
   });
+}
+
+/** Années couvertes par les parcours datables : `{ min, max }` ; null s'il n'y en a pas. */
+export function yearRange(list) {
+  const dated = list.filter((journey) => journey.from !== null);
+  if (!dated.length) return null;
+  return {
+    min: Math.min(...dated.map((journey) => journey.from)),
+    max: Math.max(...dated.map((journey) => journey.to)),
+  };
 }
 
 // Filiations qui disent d'où venaient les parents : pas les adoptions ni les accueils.
@@ -62,10 +100,11 @@ export function births(list, filiations) {
     const birth =
       child.steps.find((step) => step.event.kind === "birth") ??
       child.steps.find((step) => step.event.kind === "baptism");
-    if (!birth) continue;
+    // Sans date de naissance, on ne sait pas où étaient les parents à ce moment-là.
+    if (!birth || birth.year === null) continue;
     for (const parentId of parents) {
       const parent = byPerson.get(parentId);
-      const last = parent?.steps.findLast((step) => step.year <= birth.year);
+      const last = parent?.steps.findLast((step) => step.year !== null && step.year <= birth.year);
       if (!last || last.place.id === birth.place.id) continue;
       links.push({
         from: last.place,
@@ -77,15 +116,6 @@ export function births(list, filiations) {
     }
   }
   return links;
-}
-
-/** Années couvertes par les parcours : `{ min, max }` ; null sans parcours. */
-export function yearRange(list) {
-  if (!list.length) return null;
-  return {
-    min: Math.min(...list.map((journey) => journey.from)),
-    max: Math.max(...list.map((journey) => journey.to)),
-  };
 }
 
 /**
@@ -119,8 +149,8 @@ export function snapshot(list, year, rootId = null, links = []) {
     target.events.get(event.id).subjects.push(person);
   }
 
-  for (const { person, steps, from, to } of list) {
-    const past = year === null ? steps : steps.filter((step) => step.year <= year);
+  for (const { person, steps, loose, from, to } of list) {
+    const past = year === null ? steps : steps.filter((step) => step.at !== null && step.at <= year);
     for (let i = 1; i < past.length; i += 1) {
       const start = past[i - 1].place;
       const end = past[i].place;
@@ -131,7 +161,8 @@ export function snapshot(list, year, rootId = null, links = []) {
       }
       const move = moves.get(key);
       move.list.push({ person, year: past[i].year });
-      if (year !== null && year - past[i].year <= RECENT_YEARS) move.recent = true;
+      const when = past[i].year;
+      if (year !== null && when !== null && year - when <= RECENT_YEARS) move.recent = true;
       if (person.id === rootId) move.root = true;
       // Les lieux d'un trajet restent marqués, même quittés.
       entry(start);
@@ -139,7 +170,7 @@ export function snapshot(list, year, rootId = null, links = []) {
       moveCount += 1;
     }
     if (year === null) {
-      for (const step of steps) add(step.place, step.event, person);
+      for (const step of [...steps, ...loose]) add(step.place, step.event, person);
       people += 1;
     } else if (past.length && year >= from && year <= to) {
       const here = past.at(-1);
@@ -166,10 +197,13 @@ export function snapshot(list, year, rootId = null, links = []) {
     places: [...places.values()].map(({ place, events, people: there }) => ({
       place,
       people: there.size,
-      events: [...events.values()].sort((a, b) => a.date.sort - b.date.sort || a.id - b.id),
+      events: [...events.values()].sort(
+        (a, b) => (a.date?.sort ?? Infinity) - (b.date?.sort ?? Infinity) || a.id - b.id,
+      ),
     })),
     moves: [...moves.values()],
     people,
     moveCount,
+    undated: list.filter((journey) => journey.from === null).length,
   };
 }

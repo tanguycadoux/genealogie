@@ -171,12 +171,15 @@ function start(mount) {
     if (ui.generationsValue && ui.generations) ui.generationsValue.textContent = ui.generations.value;
   }
 
-  function statusText({ people, moveCount }) {
+  function statusText({ people, moveCount, undated }) {
     let text =
       state.year === null
         ? `${plural(people, "personne")}, ${plural(moveCount, "déplacement")}.`
         : `En ${state.year} : ${plural(people, "personne")} sur la carte, ${plural(moveCount, "déplacement")} depuis le début.`;
-    if (!list.length) text = "Aucun événement daté et localisé : rien à montrer.";
+    if (state.year !== null && undated) {
+      text += ` ${plural(undated, "personne")} sans aucune date : visible${undated > 1 ? "s" : ""} seulement sur toute la période.`;
+    }
+    if (!list.length) text = "Aucun événement localisé : rien à montrer.";
     if (summary?.truncated) {
       text += ` Seuls les ${summary.limit} événements les plus anciens ayant un lieu sont examinés.`;
     }

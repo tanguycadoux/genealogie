@@ -66,10 +66,10 @@ export function createView(container, { tiles, onSelect, onBackground, onTilesEr
     const title = document.createElement("strong");
     title.textContent = `${move.from.name} → ${move.to.name}`;
     box.append(title);
-    const sorted = [...move.list].sort((a, b) => a.year - b.year);
+    const sorted = [...move.list].sort((a, b) => (a.year ?? Infinity) - (b.year ?? Infinity));
     for (const item of sorted.slice(0, TOOLTIP_LINES)) {
       const line = document.createElement("div");
-      line.textContent = `${item.year} · ${lineOf(item)}`;
+      line.textContent = `${item.year ?? "date inconnue"} · ${lineOf(item)}`;
       box.append(line);
     }
     if (sorted.length > TOOLTIP_LINES) {
