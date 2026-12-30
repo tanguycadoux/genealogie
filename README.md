@@ -115,6 +115,8 @@ Le menu « Cartes » › « Migrations » de l'en-tête montre les **déplacemen
 
 Les données s'importent d'un fichier GEDCOM (voir [Import d'un fichier GEDCOM](#import-dun-fichier-gedcom)) ou se saisissent dans l'administration, avec le compte créé par `createsuperuser` : personnes, unions (partenaires et enfants), événements, lieux, sources et citations. Les dates s'écrivent en français, y compris incertaines : « 12/03/1901 », « mars 1901 », « v. 1850 », « avant 1900 », « entre 1820 et 1825 », « 1900-1909 » (pour « de 1900 à 1909 »)…
 
+Chaque document a une vignette (l'image réduite, ou la première page du PDF), créée à son enregistrement. `python manage.py generate_thumbnails` crée celles qui manquent (documents ajoutés avant les vignettes, dossier copié sans elles) ; avec `--refresh`, il les refait toutes. Un fichier illisible montre une image de remplacement.
+
 Après une mise à jour du dépôt (`git pull`, changement de branche), relancer `pip install -r requirements-dev.txt` (qui comprend `requirements.txt` ; sans les outils de développement : `pip install -r requirements.txt`), car les dépendances changent (django-ninja depuis M4), puis `python manage.py migrate` (qui remplit par exemple le nom de recherche des personnes déjà en base, M5, ou crée la table de la disposition du graphe en réseau, #53) et `python scripts/tailwind.py build`.
 
 ## Import d'un fichier GEDCOM
