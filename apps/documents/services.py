@@ -21,10 +21,38 @@ _SUBJECT = (
 )
 
 
+# Où trouver l'original : des champs de la source, saisis sur le document.
+REFERENCE_FIELDS = ("repository", "call_number", "url")
+
+
 @dataclass(frozen=True)
 class PersonDocument:
     document: Document
     roles: tuple[str, ...]  # valeurs de DocumentPerson.Role
+
+
+def set_reference(
+    document: Document, values: dict[str, str], *, previous_title: str | None = None
+) -> None:
+    """Porte sur la source du document les valeurs de ``REFERENCE_FIELDS`` modifiées.
+
+    Sans source, en crée une d'après le titre s'il y a quelque chose à y noter. Une source
+    qui portait le titre du document (``previous_title``) et ne sert qu'à lui le suit quand
+    il change. Le document lui-même reste à enregistrer.
+    """
+    source = document.source
+    if source is None:
+        if any(values.values()):
+            document.source = Source.objects.create(title=document.title, **values)
+        return
+    changes = dict(values)
+    renamed = previous_title not in (None, document.title) and source.title == previous_title
+    if renamed and not source.documents.exclude(pk=document.pk).exists():
+        changes["title"] = document.title
+    if changes:
+        for name, value in changes.items():
+            setattr(source, name, value)
+        source.save(update_fields=list(changes))
 
 
 def add_evidence(

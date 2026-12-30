@@ -328,6 +328,72 @@ def test_link_a_citation_of_the_same_source_entered_elsewhere(admin_client, clie
     assert services.unlinked_citations(document) == []
 
 
+REFERENCE = {"repository": "AD fictives", "call_number": "3 E 1", "url": "https://example.org/a"}
+
+
+def edit(client, document, **fields):
+    url = reverse("admin:documents_document_change", args=[document.pk])
+    return client.post(url, payload() | {"title": document.title} | fields)
+
+
+def test_the_reference_typed_on_the_document_makes_its_source(admin_client):
+    data = payload() | REFERENCE | {"file": SimpleUploadedFile("acte", PDF)}
+    admin_client.post(reverse("admin:documents_document_add"), data)
+
+    document, source = Document.objects.get(), Source.objects.get()
+    assert document.source == source
+    assert (source.title, source.call_number, source.url) == (
+        "Acte de mariage",
+        "3 E 1",
+        "https://example.org/a",
+    )
+    page = admin_client.get(reverse("admin:documents_document_change", args=[document.pk]))
+    assert 'value="3 E 1"' in page.content.decode()
+
+    # Le titre et la cote corrigés sur le document le sont sur sa source.
+    changed = REFERENCE | {"call_number": "3 E 2", "title": "Mariage", "source": source.pk}
+    assert edit(admin_client, document, **changed).status_code == 302
+    source.refresh_from_db()
+    assert (source.title, source.call_number, source.repository) == (
+        "Mariage",
+        "3 E 2",
+        "AD fictives",
+    )
+    assert Source.objects.count() == 1
+
+
+def test_a_document_without_reference_has_no_source(admin_client):
+    add(admin_client)
+
+    assert not Source.objects.exists()
+
+
+def test_a_shared_source_keeps_its_title(admin_client):
+    source = Source.objects.create(title="Acte de mariage")
+    document = make_document(source=source)
+    make_document(source=source, title="Autre page")
+
+    edit(admin_client, document, title="Page 1", source=source.pk)
+
+    source.refresh_from_db()
+    assert source.title == "Acte de mariage"
+
+
+def test_choosing_an_existing_source_never_overwrites_it(admin_client):
+    old = Source.objects.create(title="Ancienne", **REFERENCE)
+    register = Source.objects.create(title="Registre", call_number="9 Z 9")
+    document = make_document(source=old)
+
+    refused = edit(admin_client, document, source=register.pk, **REFERENCE | {"call_number": "X"})
+    assert "indique déjà « 9 Z 9 »" in refused.content.decode()
+
+    assert edit(admin_client, document, source=register.pk, **REFERENCE).status_code == 302
+    register.refresh_from_db()
+    document.refresh_from_db()
+    assert document.source == register
+    assert (register.call_number, register.repository) == ("9 Z 9", "")
+
+
 def test_merge_sources_by_hand(admin_client, family):
     *_, wedding = family
     keep = imported(wedding, "", page="f. 1").source
