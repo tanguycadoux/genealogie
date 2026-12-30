@@ -21,7 +21,7 @@ from django.urls import reverse
 from apps.core.html_validation import ValidatorNotFound, find_vnu, validate_html
 from apps.core.views import SEARCH_LIMIT
 from apps.documents import services
-from apps.documents.models import Document
+from apps.documents.models import Document, DocumentPerson
 from apps.genealogy.models import (
     Citation,
     Event,
@@ -209,6 +209,23 @@ def test_admin_document_page_is_valid_html(admin_client, family, vnu, settings, 
 
     assert "Ajouter les participants" in html
     assert_valid(html, vnu, "saisie d'un document", ignored=DJANGO_ADMIN_MESSAGES)
+
+    Citation.objects.create(source=Source.objects.create(title="Ancien"), person_id=PAUL)
+    DocumentPerson.objects.create(document=document, person_id=PAUL)
+    pages = {
+        "preuves d'un document": admin_client.get(
+            reverse("admin:documents_document_proofs", args=[document.pk])
+        ),
+        "fusion de sources": admin_client.post(
+            reverse("admin:genealogy_source_changelist"),
+            {
+                "action": "merge_selected",
+                "_selected_action": list(Source.objects.values_list("pk", flat=True)),
+            },
+        ),
+    }
+    for label, response in pages.items():
+        assert_valid(response.content.decode(), vnu, label, ignored=DJANGO_ADMIN_MESSAGES)
 
 
 def test_validator_reports_errors(vnu):

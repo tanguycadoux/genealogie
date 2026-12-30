@@ -4,26 +4,33 @@ Le domaine ne connaît pas les documents : comme pour le géocodage des lieux, c
 application qui étend ses pages d'administration.
 
 Sur un document, les preuves se saisissent sans passer par les sources ni les citations :
-on choisit ce que le document prouve et la page, et :func:`services.add_evidence` fait le
-reste. Le fichier n'est jamais lié par son URL de stockage (qui n'est pas servie), mais par
+la page « preuves » (:mod:`apps.documents.forms`) propose ce que ses personnes ont à
+prouver. Le fichier n'est jamais lié par son URL de stockage (qui n'est pas servie), mais par
 la vue ``core:document_file``.
 """
 
 from django import forms
 from django.contrib import admin, messages
-from django.contrib.admin.widgets import AutocompleteSelect
+from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+from django.core.exceptions import PermissionDenied
 from django.db.models import Q
 from django.forms.models import BaseInlineFormSet
 from django.shortcuts import get_object_or_404, redirect
+from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
 
 from apps.documents import services
+from apps.documents.forms import ProofsForm, new_event_formset, save_proofs
 from apps.documents.models import Document, DocumentPerson, Evidence
-from apps.genealogy.admin import CITATION_LABEL, EventAdmin, InlineForm, PersonAdmin
-from apps.genealogy.models import Citation, Event, Person, Union
-
-SUBJECTS = ("event", "union", "person")
+from apps.genealogy.admin import (
+    CITATION_LABEL,
+    EventAdmin,
+    InlineForm,
+    PersonAdmin,
+    SourceAdmin,
+)
+from apps.genealogy.models import Event, Person, Source
 
 
 def _document_link(document):
@@ -76,87 +83,6 @@ class EvidenceInline(admin.TabularInline):
         return evidence.citation.subject
 
 
-def _subject_field(name, model, label):
-    # L'autocomplétion de l'administration, sur la clé étrangère correspondante de Citation.
-    widget = AutocompleteSelect(Citation._meta.get_field(name), admin.site)
-    return forms.ModelChoiceField(model.objects.all(), label=label, required=False, widget=widget)
-
-
-class NewEvidenceForm(InlineForm):
-    event = _subject_field("event", Event, "événement")
-    union = _subject_field("union", Union, "ou union")
-    person = _subject_field("person", Person, "ou personne")
-    confidence = forms.TypedChoiceField(
-        label="confiance",
-        required=False,
-        coerce=int,
-        empty_value=None,
-        choices=[("", "---------"), *Citation.Confidence.choices],
-    )
-
-    class Meta:
-        model = Evidence
-        fields = ["page"]
-
-    def clean(self):
-        data = super().clean()
-        if sum(bool(data.get(name)) for name in SUBJECTS) != 1:
-            raise forms.ValidationError("Choisir un événement, une union ou une personne.")
-        return data
-
-
-class NewEvidenceFormSet(BaseInlineFormSet):
-    def clean(self):
-        """Refuse de prouver deux fois la même chose à la même page."""
-        super().clean()
-        seen = set()
-        for form in self.forms:
-            data = getattr(form, "cleaned_data", {})
-            subject = {name: data[name] for name in SUBJECTS if data.get(name)}
-            if len(subject) != 1 or data.get("DELETE"):
-                continue
-            page = data.get("page")
-            key = (*((name, value.pk) for name, value in subject.items()), page)
-            if page is not None and not self.instance.is_pdf:
-                form.add_error("page", "Seul un PDF a des pages.")
-                continue
-            exists = self.instance.pk is not None and Evidence.objects.filter(
-                document=self.instance,
-                page=page,
-                **{f"citation__{name}": value for name, value in subject.items()},
-            )
-            if key in seen or (exists and exists.exists()):
-                form.add_error(None, "Cette preuve est déjà enregistrée.")
-            seen.add(key)
-
-    def save_new(self, form, commit=True):
-        data = form.cleaned_data
-        return services.add_evidence(
-            self.instance,
-            page=data["page"],
-            confidence=data["confidence"],
-            **{name: data[name] for name in SUBJECTS},
-        )
-
-
-class NewEvidenceInline(admin.TabularInline):
-    """Ajout de preuves : ce que le document prouve et la page."""
-
-    model = Evidence
-    form = NewEvidenceForm
-    formset = NewEvidenceFormSet
-    extra = 0
-    fields = ["event", "union", "person", "page", "confidence"]
-    verbose_name = "nouvelle preuve"
-    verbose_name_plural = "ajouter des preuves (un seul sujet par ligne)"
-
-    def get_queryset(self, request):
-        return super().get_queryset(request).none()
-
-    def has_change_permission(self, request, obj=None):
-        return self.has_add_permission(request, obj)
-
-
 class DocumentForm(forms.ModelForm):
     class Meta:
         # FileInput et non ClearableFileInput, qui lierait l'URL de stockage, non servie.
@@ -176,22 +102,20 @@ class DocumentAdmin(admin.ModelAdmin):
         "person_links__person__surname",
         "person_links__person__given_names",
     ]
-    fields = [
-        "file",
-        "preview",
-        "title",
-        "kind",
-        "date",
-        "source",
-        "description",
-        "transcription",
-        "events",
-        "unions",
+    fieldsets = [
+        (None, {"fields": ["file", "preview", "title", "kind", "date"]}),
+        (
+            "Source, description et transcription",
+            {"classes": ["collapse"], "fields": ["source", "description", "transcription"]},
+        ),
+        (
+            "Illustration (sans valeur de preuve)",
+            {"classes": ["collapse"], "fields": ["events", "unions"]},
+        ),
     ]
     readonly_fields = ["preview"]
     autocomplete_fields = ["source", "events", "unions"]
-    # Les personnes d'abord : une preuve n'ajoute que celles qui manquent encore.
-    inlines = [DocumentPersonInline, EvidenceInline, NewEvidenceInline]
+    inlines = [DocumentPersonInline, EvidenceInline]
 
     @admin.display(description="aperçu")
     def thumbnail(self, document):
@@ -231,8 +155,45 @@ class DocumentAdmin(admin.ModelAdmin):
             }
         return super().change_view(request, object_id, form_url, extra_context)
 
+    def response_add(self, request, obj, post_url_continue=None):
+        # Un nouveau document avec ses personnes : on passe à ce qu'il prouve.
+        if "_save" in request.POST and "_popup" not in request.POST and obj.person_links.exists():
+            self.message_user(
+                request, f"« {obj} » est enregistré. Cocher ce qu'il prouve.", messages.SUCCESS
+            )
+            return redirect("admin:documents_document_proofs", obj.pk)
+        return super().response_add(request, obj, post_url_continue)
+
+    def proofs_view(self, request, object_id):
+        """La page « preuves » : ce que le document prouve, parmi ses personnes."""
+        document = get_object_or_404(Document.objects.select_related("source"), pk=object_id)
+        if not self.has_change_permission(request, document):
+            raise PermissionDenied
+        data = request.POST if request.method == "POST" else None
+        form = ProofsForm(document, data)
+        events = new_event_formset(form, data)
+        if data is not None and all([form.is_valid(), events.is_valid()]):
+            count = save_proofs(form, events)
+            self.message_user(request, f"{count} preuve(s) ajoutée(s).", messages.SUCCESS)
+            return redirect("admin:documents_document_change", document.pk)
+        context = {
+            **self.admin_site.each_context(request),
+            "title": f"Ce que prouve « {document} »",
+            "opts": self.opts,
+            "original": document,
+            "form": form,
+            "events": events,
+            "media": self.media + form.media + events.media,
+        }
+        return TemplateResponse(request, "documents/proofs.html", context)
+
     def get_urls(self):
         return [
+            path(
+                "<path:object_id>/preuves/",
+                self.admin_site.admin_view(self.proofs_view),
+                name="documents_document_proofs",
+            ),
             path(
                 "<path:object_id>/participants/",
                 self.admin_site.admin_view(self.participants_view),
@@ -258,6 +219,7 @@ def _documents_list(documents):
 
 admin.site.unregister(Person)
 admin.site.unregister(Event)
+admin.site.unregister(Source)
 
 
 @admin.register(Person)
@@ -285,3 +247,34 @@ class DocumentsEventAdmin(EventAdmin):
             Q(events=event) | Q(evidences__citation__event=event)
         ).distinct()
         return _documents_list(list(found))
+
+
+@admin.register(Source)
+class DocumentsSourceAdmin(SourceAdmin):
+    actions = [*(SourceAdmin.actions or ()), "merge_selected"]
+
+    @admin.action(
+        description="Fusionner les sources sélectionnées (même acte)",
+        permissions=["change", "delete"],
+    )
+    def merge_selected(self, request, queryset):
+        """Demande laquelle garder, puis y réunit les autres."""
+        sources = list(queryset.order_by("pk"))
+        if len(sources) < 2:
+            self.message_user(request, "Sélectionner au moins deux sources.", messages.WARNING)
+            return None
+        target = next((s for s in sources if str(s.pk) == request.POST.get("target")), None)
+        if target is not None:
+            services.merge_sources(target, sources)
+            self.message_user(
+                request, f"{len(sources)} sources réunies dans « {target} ».", messages.SUCCESS
+            )
+            return None
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "Fusionner des sources",
+            "opts": self.opts,
+            "sources": sources,
+            "action_checkbox_name": ACTION_CHECKBOX_NAME,
+        }
+        return TemplateResponse(request, "documents/merge_sources.html", context)

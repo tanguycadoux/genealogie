@@ -87,9 +87,10 @@ def test_attach_citation_gives_the_document_its_source(family):
     services.attach_citation(document, citation, page=4)
 
     assert document.source == citation.source
+    # Une citation d'une autre source se rattache aussi, en gardant la sienne.
     other = Citation.objects.create(source=Source.objects.create(title="Autre"), event=birth)
-    with pytest.raises(ValidationError, match="même source"):
-        services.attach_citation(document, other)
+    services.attach_citation(document, other)
+    assert other.source != document.source
 
 
 def test_refused_evidence_saves_nothing(family):
@@ -107,16 +108,11 @@ def test_refused_evidence_saves_nothing(family):
     assert not Citation.objects.exists()
 
 
-def test_proved_document_keeps_its_source_and_its_pdf(family):
+def test_proved_pdf_stays_a_pdf(family):
     *_, wedding, _ = family
     document = make_document()
     services.add_evidence(document, event=wedding, page=1)
 
-    document.source = Source.objects.create(title="Autre")
-    with pytest.raises(ValidationError, match="autre source"):
-        document.full_clean()
-
-    document.refresh_from_db()
     document.file = SimpleUploadedFile("photo.png", b"\x89PNG\r\n\x1a\n")
     with pytest.raises(ValidationError, match="rester un PDF"):
         document.full_clean()

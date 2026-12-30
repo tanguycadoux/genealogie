@@ -92,13 +92,10 @@ class Document(models.Model):
         return self.file.name.lower().endswith(".pdf")
 
     def clean(self):
-        """Les preuves d'un document citent sa source : on ne peut pas en changer sous elles,
-        ni remplacer un PDF dont des preuves désignent une page par une image."""
+        """Un PDF dont des preuves désignent une page ne devient pas une image."""
         super().clean()
         if self.pk is None:
             return
-        if self.evidences.exclude(citation__source_id=self.source_id).exists():
-            raise ValidationError({"source": "Des preuves de ce document citent une autre source."})
         if not self.is_pdf and self.evidences.filter(page__isnull=False).exists():
             raise ValidationError(
                 {"file": "Des preuves désignent une page : le fichier doit rester un PDF."}
@@ -158,6 +155,12 @@ class Evidence(models.Model):
         "page du PDF", null=True, blank=True, help_text="Page du fichier, à partir de 1."
     )
 
+    # Faux pour une citation saisie ou importée avant d'avoir un document : retirer la
+    # preuve ne la supprime pas.
+    created_citation = models.BooleanField(
+        "citation créée par la preuve", default=False, editable=False
+    )
+
     class Meta:
         verbose_name = "preuve"
         verbose_name_plural = "preuves"
@@ -180,7 +183,3 @@ class Evidence(models.Model):
             return
         if self.page is not None and not self.document.is_pdf:
             raise ValidationError({"page": "Seul un PDF a des pages."})
-        if self.citation_id is not None and self.citation.source_id != self.document.source_id:
-            raise ValidationError(
-                {"citation": "La citation et le document n'ont pas la même source."}
-            )
