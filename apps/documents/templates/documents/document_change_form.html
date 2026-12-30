@@ -1,0 +1,24 @@
+{% extends "admin/change_form.html" %}
+
+{% block after_related_objects %}
+{{ block.super }}
+{% if participants %}
+<div class="module">
+  <h2>Participants des événements</h2>
+  <p>Ils ne figurent pas encore sur ce document :
+    {% for participant in participants %}{{ participant.person }} ({{ participant.get_role_display|lower }}){% if not forloop.last %}, {% endif %}{% endfor %}.
+  </p>
+  {# Le formulaire de la page entoure ce bloc : le bouton vise le sien, placé hors de lui. #}
+  <p><button type="submit" form="participants-form">Ajouter les participants</button></p>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+{{ block.super }}
+{% if participants %}
+<form id="participants-form" method="post" action="{% url 'admin:documents_document_participants' original.pk %}">
+  {% csrf_token %}
+</form>
+{% endif %}
+{% endblock %}

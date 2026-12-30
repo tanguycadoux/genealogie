@@ -84,7 +84,12 @@ class Document(models.Model):
 
     @property
     def is_pdf(self) -> bool:
-        return self.file.name.lower().endswith(".pdf") if self.file else False
+        if not self.file:
+            return False
+        # Un nouveau fichier n'a pas encore son nom définitif : on regarde son contenu.
+        if not self.file._committed:
+            return files.detect_extension(self.file) == "pdf"
+        return self.file.name.lower().endswith(".pdf")
 
     def clean(self):
         """Les preuves d'un document citent sa source : on ne peut pas en changer sous elles,
@@ -94,10 +99,7 @@ class Document(models.Model):
             return
         if self.evidences.exclude(citation__source_id=self.source_id).exists():
             raise ValidationError({"source": "Des preuves de ce document citent une autre source."})
-        # Un nouveau fichier n'a pas encore son nom définitif : on regarde son contenu.
-        new_file = self.file and not self.file._committed
-        is_pdf = files.detect_extension(self.file) == "pdf" if new_file else self.is_pdf
-        if not is_pdf and self.evidences.filter(page__isnull=False).exists():
+        if not self.is_pdf and self.evidences.filter(page__isnull=False).exists():
             raise ValidationError(
                 {"file": "Des preuves désignent une page : le fichier doit rester un PDF."}
             )
