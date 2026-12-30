@@ -6,9 +6,10 @@ Les lectures font un nombre de requêtes fixe, quel que soit le nombre de liens.
 from dataclasses import dataclass
 
 from django.db import transaction
+from django.db.models import Q
 
 from apps.documents.models import Document, DocumentPerson, Evidence
-from apps.genealogy.models import Citation, Event, Person, Source, Union
+from apps.genealogy.models import Citation, Event, EventParticipant, Person, Source, Union
 
 _UNION = ("union__partner1", "union__partner2")
 _SUBJECT = (
@@ -82,6 +83,48 @@ def attach_citation(document: Document, citation: Citation, page: int | None = N
     except Exception:
         document.source = previous_source
         raise
+
+
+def remove_evidence(evidence: Evidence) -> None:
+    """Retire une preuve : « ce document ne prouve plus cela ».
+
+    La citation est supprimée avec elle, sauf si elle porte autre chose (localisation,
+    détail ou notes, saisis à la main ou importés) : elle reste alors, sans document.
+    """
+    with transaction.atomic():
+        citation = evidence.citation
+        evidence.delete()
+        if not (citation.page or citation.text or citation.notes):
+            citation.delete()
+
+
+def participants_to_add(document: Document) -> list[EventParticipant]:
+    """Les participants des événements du document (illustrés ou prouvés) qui n'y
+    figurent pas encore, une fois chacun."""
+    events = Event.objects.filter(Q(documents=document) | Q(citations__evidence__document=document))
+    participants = (
+        EventParticipant.objects.filter(event__in=events)
+        .exclude(person__in=document.person_links.values("person"))
+        .select_related("person")
+        .order_by("pk")
+    )
+    return list({participant.person_id: participant for participant in participants}.values())
+
+
+def add_participants(document: Document) -> int:
+    """Ajoute au document les participants de ses événements ; renvoie leur nombre."""
+    witness = EventParticipant.Role.WITNESS
+    links = DocumentPerson.objects.bulk_create(
+        DocumentPerson(
+            document=document,
+            person=participant.person,
+            role=DocumentPerson.Role.WITNESS
+            if participant.role == witness
+            else DocumentPerson.Role.MENTIONED,
+        )
+        for participant in participants_to_add(document)
+    )
+    return len(links)
 
 
 def _link(document: Document, citation: Citation, page: int | None) -> Evidence:

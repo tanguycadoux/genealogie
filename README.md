@@ -113,13 +113,24 @@ Le menu « Cartes » › « Migrations » de l'en-tête montre les **déplacemen
 - **Curseur « Année »** (`?annee=1930`) : chaque marqueur compte les personnes en vie qui se trouvent alors dans ce lieu (le dernier connu), et les déplacements des dix années précédentes sont mis en évidence. Sans décès connu, une personne est montrée jusqu'à ses 100 ans. « Toute la période » revient à l'ensemble des trajets.
 - Cliquer sur un marqueur liste les événements et les personnes du lieu. Sur toute la période, toute personne qui a un lieu connu est montrée, même sans date : une naissance non datée commence son parcours, un décès non daté le termine. Avec une année, il faut au moins une date (sinon la personne est comptée à part). Une personne dont aucun lieu n'a de coordonnées n'apparaît pas (voir [Géocodage](#géocodage)).
 
-Les données s'importent d'un fichier GEDCOM (voir [Import d'un fichier GEDCOM](#import-dun-fichier-gedcom)) ou se saisissent dans l'administration, avec le compte créé par `createsuperuser` : personnes, unions (partenaires et enfants), événements, lieux, sources et citations. Les dates s'écrivent en français, y compris incertaines : « 12/03/1901 », « mars 1901 », « v. 1850 », « avant 1900 », « entre 1820 et 1825 », « 1900-1909 » (pour « de 1900 à 1909 »)…
+Les données s'importent d'un fichier GEDCOM (voir [Import d'un fichier GEDCOM](#import-dun-fichier-gedcom)) ou se saisissent dans l'administration, avec le compte créé par `createsuperuser` : personnes, unions (partenaires et enfants), événements, lieux, sources et citations, et les documents (voir [Documents](#documents)). Les dates s'écrivent en français, y compris incertaines : « 12/03/1901 », « mars 1901 », « v. 1850 », « avant 1900 », « entre 1820 et 1825 », « 1900-1909 » (pour « de 1900 à 1909 »)…
 
 La fiche montre les **documents** d'une personne (vignette, titre, date, rôle). La page d'un document (`/documents/<id>/`) l'affiche (PDF intégré ; image à zoomer par les boutons, Ctrl + molette ou deux doigts), avec sa transcription, les personnes liées et ce qu'il prouve ; une source de la fiche qui a un document y mène, et pour un PDF l'ouvre à la bonne page.
 
 Chaque document a une vignette (l'image réduite, ou la première page du PDF), créée à son enregistrement. `python manage.py generate_thumbnails` crée celles qui manquent (documents ajoutés avant les vignettes, dossier copié sans elles) ; avec `--refresh`, il les refait toutes. Un fichier illisible montre une image de remplacement.
 
 Après une mise à jour du dépôt (`git pull`, changement de branche), relancer `pip install -r requirements-dev.txt` (qui comprend `requirements.txt` ; sans les outils de développement : `pip install -r requirements.txt`), car les dépendances changent (django-ninja depuis M4), puis `python manage.py migrate` (qui remplit par exemple le nom de recherche des personnes déjà en base, M5, ou crée la table de la disposition du graphe en réseau, #53) et `python scripts/tailwind.py build`.
+
+## Documents
+
+Dans l'administration, « Documents » ajoute un scan ou une photo (PDF, JPEG, PNG ou WebP, 50 Mo au plus) : de préférence le PDF complet plutôt qu'une capture d'une page. Sur la page d'un document :
+
+- **Personnes** : toutes celles qui y figurent, chacune avec son rôle.
+- **Preuves** : « ajouter des preuves » demande ce que le document prouve (un événement, une union ou une personne) et, pour un PDF, la page. La source et la citation sont créées d'elles-mêmes.
+- **Illustration** : « événements illustrés » et « unions illustrées » relient sans rien prouver (une photo de mariage).
+- Les participants des événements (témoins, parrain…) sont proposés par un bouton.
+
+Les pages d'une personne et d'un événement listent leurs documents.
 
 ## Import d'un fichier GEDCOM
 

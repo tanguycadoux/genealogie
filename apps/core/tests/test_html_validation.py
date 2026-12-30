@@ -20,8 +20,8 @@ from django.urls import reverse
 
 from apps.core.html_validation import ValidatorNotFound, find_vnu, validate_html
 from apps.core.views import SEARCH_LIMIT
+from apps.documents import services
 from apps.documents.models import Document
-from apps.documents.services import add_evidence
 from apps.genealogy.models import (
     Citation,
     Event,
@@ -140,7 +140,7 @@ def family(settings, tmp_path):
         description="Description.",
         transcription="Transcription.",
     )
-    add_evidence(pdf, event=birth, page=1, confidence=2)
+    services.add_evidence(pdf, event=birth, page=1, confidence=2)
     pdf.unions.add(couple)
     Document.objects.create(
         pk=IMAGE, title="Portrait", file=SimpleUploadedFile("photo", b"\x89PNG\r\n\x1a\n")
@@ -194,6 +194,21 @@ def test_place_change_form_is_valid_html(admin_client, vnu):
     html = response.content.decode()
     assert "Géocoder</button>" in html
     assert_valid(html, vnu, f"fiche d'un lieu ({url})", ignored=DJANGO_ADMIN_MESSAGES)
+
+
+def test_admin_document_page_is_valid_html(admin_client, family, vnu, settings, tmp_path):
+    """La saisie d'un document a un gabarit à nous (aperçu et participants)."""
+    settings.MEDIA_ROOT = tmp_path
+    wedding = Event.objects.filter(union__isnull=False).first()
+    EventParticipant.objects.create(event=wedding, person_id=SEUL, role="witness")
+    document = Document.objects.create(title="Acte", file=SimpleUploadedFile("a", b"%PDF-1.7\n"))
+    services.add_evidence(document, event=wedding, page=1)
+    url = reverse("admin:documents_document_change", args=[document.pk])
+
+    html = admin_client.get(url).content.decode()
+
+    assert "Ajouter les participants" in html
+    assert_valid(html, vnu, "saisie d'un document", ignored=DJANGO_ADMIN_MESSAGES)
 
 
 def test_validator_reports_errors(vnu):

@@ -62,6 +62,7 @@ def test_document_page_shows_viewer_people_and_proofs(client, couple):
     for person in (jean, marie):
         assert reverse("core:person", args=[person.pk]) in html
     assert "Mariage" in html
+    assert reverse("admin:documents_document_change", args=[document.pk]) in html
     assert 'href="?page=2#visionneuse"' in html
 
 
