@@ -126,7 +126,8 @@ Après une mise à jour du dépôt (`git pull`, changement de branche), relancer
 Dans l'administration, « Documents » ajoute un scan ou une photo (PDF, JPEG, PNG ou WebP, 50 Mo au plus) : de préférence le PDF complet plutôt qu'une capture d'une page. Sur la page d'un document :
 
 - **Personnes** : toutes celles qui y figurent, chacune avec son rôle.
-- **Preuves** : « ajouter des preuves » demande ce que le document prouve (un événement, une union ou une personne) et, pour un PDF, la page. La source et la citation sont créées d'elles-mêmes.
+- **Preuves** : « Ajouter des preuves » (où mène aussi l'enregistrement d'un nouveau document qui a des personnes) propose les événements de ces personnes et de leurs unions à cocher, avec la page pour un PDF, et de créer ceux qui manquent. La source et la citation sont créées d'elles-mêmes. Si un événement a déjà une source sans fichier (import GEDCOM, par exemple), la page demande si c'est le même acte : si oui, le fichier s'y rattache ; sinon, une deuxième preuve s'ajoute.
+- **Doublons de sources** : dans « Sources », l'action « Fusionner les sources sélectionnées » réunit celles qui désignent le même acte.
 - **Illustration** : « événements illustrés » et « unions illustrées » relient sans rien prouver (une photo de mariage).
 - Les participants des événements (témoins, parrain…) sont proposés par un bouton.
 

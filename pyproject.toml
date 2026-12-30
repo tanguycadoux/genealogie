@@ -112,11 +112,12 @@ source_modules = ["apps.api.schemas"]
 forbidden_modules = ["apps.genealogy", "apps.layouts"]
 
 [[tool.importlinter.contracts]]
-name = "Niveaux internes des documents : admin, puis services, puis modèles, puis fichiers"
+name = "Niveaux internes des documents : admin, puis formulaires, puis services, puis modèles, puis fichiers"
 type = "layers"
 containers = ["apps.documents"]
 layers = [
     "admin",
+    "forms",
     "services",
     "models",
     "files",

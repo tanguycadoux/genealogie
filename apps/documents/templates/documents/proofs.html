@@ -1,0 +1,81 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrahead %}
+{{ block.super }}
+<script src="{% url 'admin:jsi18n' %}"></script>
+{{ media }}
+{% endblock %}
+
+{% block extrastyle %}
+{{ block.super }}
+<link rel="stylesheet" href="{% static 'admin/css/forms.css' %}">
+<style>
+  .proofs .row { padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--hairline-color); }
+  .proofs .row label { display: inline; float: none; width: auto; }
+  .proofs .row input[type=number] { width: 5em; }
+  .proofs .new-event { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: flex-end; }
+  .proofs .same { margin: 0.25rem 0 0 1.75rem; }
+  .proofs .same legend { padding: 0; }
+</style>
+{% endblock %}
+
+{% block breadcrumbs %}
+<ol class="breadcrumbs">
+  <li><a href="{% url 'admin:index' %}">Accueil</a></li>
+  <li><a href="{% url 'admin:documents_document_changelist' %}">Documents</a></li>
+  <li><a href="{% url 'admin:documents_document_change' original.pk %}">{{ original }}</a></li>
+  <li aria-current="page">Preuves</li>
+</ol>
+{% endblock %}
+
+{% block content %}
+<p><a href="{% url 'core:document_file' original.pk %}" target="_blank">Ouvrir le fichier</a> dans un autre onglet, pour l'avoir sous les yeux.</p>
+{% if not form.persons %}
+  <p>Ce document n'a encore aucune personne : <a href="{% url 'admin:documents_document_change' original.pk %}">ajouter les personnes qui y figurent</a>, puis revenir ici.</p>
+{% else %}
+<form method="post" class="proofs" novalidate>
+  {% csrf_token %}
+  {% if form.errors or events.total_error_count %}
+    <p class="errornote">Rien n'est enregistré : corriger les erreurs ci-dessous.</p>
+  {% endif %}
+  {% for title, rows in form.groups %}
+    <div class="module">
+      <h2>{{ title }}</h2>
+      {% for row in rows %}
+        <div class="row">
+          {% if row.proven %}
+            {{ row.label }} : <em>déjà prouvé par ce document{% for evidence in row.proven %}{% if evidence.page %}, page {{ evidence.page }}{% endif %}{% endfor %}</em>
+          {% else %}
+            {{ row.check.errors }}{{ row.page.errors }}
+            {{ row.check }} {{ row.check.label_tag }}
+            {% if row.page %} &nbsp; {{ row.page.label_tag }} {{ row.page }}{% endif %}
+            {% if row.same %}
+              <fieldset class="same">
+                <legend>{{ row.same.label }}</legend>
+                {{ row.same.errors }}{{ row.same }}
+              </fieldset>
+            {% endif %}
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  {% endfor %}
+
+  <div class="module">
+    <h2>Créer un événement qui manque (laisser vide sinon)</h2>
+    {{ events.management_form }}
+    {{ events.non_form_errors }}
+    {% for event in events %}
+      <div class="row new-event">
+        {{ event.non_field_errors }}
+        {% for field in event %}<div>{{ field.errors }}{{ field.label_tag }} {{ field }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+
+  <p>{{ form.confidence.label_tag }} {{ form.confidence }}</p>
+  <div class="submit-row"><input type="submit" class="default" value="Enregistrer les preuves"></div>
+</form>
+{% endif %}
+{% endblock %}

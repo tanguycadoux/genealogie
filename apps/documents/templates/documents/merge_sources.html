@@ -1,0 +1,25 @@
+{% extends "admin/base_site.html" %}
+
+{% block content %}
+<p>Leurs citations et leurs documents passeront à la source gardée, qui complétera ses
+champs vides et recueillera leurs notes. Les autres sources seront <strong>supprimées</strong> :
+à ne faire que si elles désignent le même acte.</p>
+<form method="post">
+  {% csrf_token %}
+  <fieldset class="module aligned">
+    <h2>Source à garder</h2>
+    {% for source in sources %}
+      <div class="form-row">
+        <input type="radio" name="target" value="{{ source.pk }}" id="target-{{ source.pk }}" {% if forloop.first %}checked{% endif %}>
+        <label for="target-{{ source.pk }}">{{ source }}</label>
+        <input type="hidden" name="{{ action_checkbox_name }}" value="{{ source.pk }}">
+      </div>
+    {% endfor %}
+  </fieldset>
+  <input type="hidden" name="action" value="merge_selected">
+  <div class="submit-row">
+    <input type="submit" class="default" value="Fusionner">
+    <a href="{% url 'admin:genealogy_source_changelist' %}" class="button cancel-link">Annuler</a>
+  </div>
+</form>
+{% endblock %}

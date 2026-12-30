@@ -57,7 +57,8 @@ def add_evidence(
                 .order_by("pk")
                 .first()
             )
-            if citation is None:
+            created = citation is None
+            if created:
                 citation = Citation(source=document.source, confidence=confidence, **subject)
                 citation.full_clean()
                 citation.save()
@@ -65,18 +66,23 @@ def add_evidence(
                 citation.confidence = confidence
                 citation.full_clean()
                 citation.save(update_fields=["confidence"])
-            return _link(document, citation, page)
+            return _link(document, citation, page, created=created)
     except Exception:
         document.source = previous_source  # la transaction annulée l'a aussi annulée en base
         raise
 
 
-def attach_citation(document: Document, citation: Citation, page: int | None = None) -> Evidence:
-    """Donne un document à une citation existante. Un document sans source prend la sienne."""
+def attach_citation(
+    document: Document, citation: Citation, page: int | None = None, *, adopt_source: bool = True
+) -> Evidence:
+    """Donne un document à une citation existante, qui garde sa source.
+
+    Un document sans source prend celle de la citation, sauf si ``adopt_source`` est faux.
+    """
     previous_source = document.source
     try:
         with transaction.atomic():
-            if document.source is None:
+            if adopt_source and document.source is None:
                 document.source = citation.source
                 document.save(update_fields=["source"])
             return _link(document, citation, page)
@@ -88,14 +94,51 @@ def attach_citation(document: Document, citation: Citation, page: int | None = N
 def remove_evidence(evidence: Evidence) -> None:
     """Retire une preuve : « ce document ne prouve plus cela ».
 
-    La citation est supprimée avec elle, sauf si elle porte autre chose (localisation,
-    détail ou notes, saisis à la main ou importés) : elle reste alors, sans document.
+    Une citation créée par la preuve est supprimée avec elle, sauf si elle porte depuis autre
+    chose (localisation, détail ou notes). Les autres restent, sans document.
     """
     with transaction.atomic():
         citation = evidence.citation
         evidence.delete()
-        if not (citation.page or citation.text or citation.notes):
+        if evidence.created_citation and _is_bare(citation):
             citation.delete()
+
+
+def _is_bare(citation: Citation) -> bool:
+    return not (citation.page or citation.text or citation.notes)
+
+
+@transaction.atomic
+def merge_sources(target: Source, others: list[Source]) -> None:
+    """Réunit dans ``target`` des sources qui désignent la même chose (le même acte).
+
+    Leurs citations et leurs documents passent à ``target``, qui complète ses champs vides
+    et recueille leurs notes ; une citation devenue un doublon vide est supprimée.
+    """
+    others = [source for source in others if source.pk != target.pk]
+    Citation.objects.filter(source__in=others).update(source=target)
+    Document.objects.filter(source__in=others).update(source=target)
+    for name in ("title", "author", "repository", "call_number", "url", "gedcom_id"):
+        if not getattr(target, name):
+            found = next((getattr(o, name) for o in others if getattr(o, name)), "")
+            setattr(target, name, found)
+    target.notes = "\n\n".join(
+        dict.fromkeys(source.notes for source in [target, *others] if source.notes)
+    )
+    Source.objects.filter(pk__in=[source.pk for source in others]).delete()
+    target.save()
+    citations = target.citations.select_related("evidence").order_by("pk")
+    # Gardées d'abord : celles qui disent quelque chose ou ont un document.
+    kept = set()
+    for citation in sorted(
+        citations,
+        key=lambda c: _is_bare(c) and c.confidence is None and not hasattr(c, "evidence"),
+    ):
+        subject = (citation.event_id, citation.person_id, citation.union_id)
+        empty = _is_bare(citation) and citation.confidence is None
+        if subject in kept and empty and not hasattr(citation, "evidence"):
+            citation.delete()
+        kept.add(subject)
 
 
 def participants_to_add(document: Document) -> list[EventParticipant]:
@@ -127,8 +170,10 @@ def add_participants(document: Document) -> int:
     return len(links)
 
 
-def _link(document: Document, citation: Citation, page: int | None) -> Evidence:
-    evidence = Evidence(document=document, citation=citation, page=page)
+def _link(
+    document: Document, citation: Citation, page: int | None, *, created: bool = False
+) -> Evidence:
+    evidence = Evidence(document=document, citation=citation, page=page, created_citation=created)
     evidence.full_clean()
     evidence.save()
     _add_concerned_persons(document, citation)

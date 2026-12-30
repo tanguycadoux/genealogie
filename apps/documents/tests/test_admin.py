@@ -12,7 +12,7 @@ pytestmark = pytest.mark.django_db
 
 PDF = b"%PDF-1.7\n"
 PNG = b"\x89PNG\r\n\x1a\n"
-PREFIXES = ("person_links", "evidences", "evidences-2")
+PREFIXES = ("person_links", "evidences")
 
 
 @pytest.fixture(autouse=True)
@@ -43,8 +43,26 @@ def payload(**inlines):
     return data
 
 
+def make_document(content=PDF, *persons, **fields):
+    fields = {"title": "Acte de mariage"} | fields
+    document = Document.objects.create(file=SimpleUploadedFile("acte", content), **fields)
+    for person in persons:
+        DocumentPerson.objects.create(document=document, person=person)
+    return document
+
+
+def proofs(client, document, checked=(), new=(), **fields):
+    """Envoie la page « preuves » ; ``checked`` : clés des lignes cochées."""
+    data = {f"check-{key}": "on" for key in checked} | fields
+    data |= {"new-TOTAL_FORMS": len(new), "new-INITIAL_FORMS": 0}
+    for index, row in enumerate(new):
+        data |= {f"new-{index}-{name}": value for name, value in row.items()}
+    url = reverse("admin:documents_document_proofs", args=[document.pk])
+    return client.post(url, data)
+
+
 def add(client, content=PDF, **inlines):
-    data = payload(**inlines) | {"file": SimpleUploadedFile("acte", content)}
+    data = payload(**inlines) | {"file": SimpleUploadedFile("acte", content), "_save": ""}
     return client.post(reverse("admin:documents_document_add"), data)
 
 
@@ -52,51 +70,6 @@ def change(client, document, **inlines):
     url = reverse("admin:documents_document_change", args=[document.pk])
     data = payload(**inlines) | ({"source": document.source_id} if document.source_id else {})
     return client.post(url, data)
-
-
-def test_upload_with_persons_and_proofs(admin_client, family):
-    jean, marie, paul, wedding = family
-
-    response = add(
-        admin_client,
-        person_links=[{"person": jean.pk, "role": "subject"}],
-        evidences_2=[{"event": wedding.pk, "page": "2", "confidence": "3"}],
-    )
-
-    assert response.status_code == 302
-    document = Document.objects.get()
-    assert document.source.title == "Acte de mariage"
-    evidence = Evidence.objects.get()
-    assert (evidence.citation.event, evidence.page, evidence.citation.confidence) == (
-        wedding,
-        2,
-        3,
-    )
-    # La personne saisie garde son rôle ; la preuve n'ajoute que l'autre conjoint.
-    assert set(document.person_links.values_list("person", "role")) == {
-        (jean.pk, "subject"),
-        (marie.pk, "spouse"),
-    }
-
-
-@pytest.mark.parametrize(
-    ("content", "rows", "message"),
-    [
-        (PNG, [{"page": "1"}], "Seul un PDF a des pages."),
-        (PDF, [{"page": "1"}, {"page": "1"}], "Cette preuve est déjà enregistrée."),
-        (PDF, [{"event": "", "page": "1"}], "Choisir un événement, une union ou une personne."),
-        (PDF, [{"page": "0"}], "Les pages se comptent à partir de 1."),
-    ],
-)
-def test_refused_proofs_are_explained(admin_client, family, content, rows, message):
-    *_, wedding = family
-
-    response = add(admin_client, content, evidences_2=[{"event": wedding.pk} | r for r in rows])
-
-    assert response.status_code == 200
-    assert message in response.content.decode()
-    assert not Document.objects.exists()
-    assert not Source.objects.exists()
 
 
 def test_refused_file_is_explained(admin_client):
@@ -107,18 +80,13 @@ def test_refused_file_is_explained(admin_client):
 
 def test_edit_the_page_then_remove_the_proof(admin_client, family):
     *_, wedding = family
-    add(admin_client, evidences_2=[{"event": wedding.pk, "page": "2"}])
-    document = Document.objects.get()
-    evidence = Evidence.objects.get()
+    document = make_document()
+    evidence = services.add_evidence(document, event=wedding, page=2)
     row = {"id": evidence.pk, "document": document.pk, "page": "5"}
 
     assert change(admin_client, document, evidences=[row]).status_code == 302
     evidence.refresh_from_db()
     assert evidence.page == 5
-
-    repeated = [{"event": wedding.pk, "page": "5"}]
-    response = change(admin_client, document, evidences=[row], evidences_2=repeated)
-    assert "Cette preuve est déjà enregistrée." in response.content.decode()
 
     assert change(admin_client, document, evidences=[row | {"DELETE": "on"}]).status_code == 302
     assert not Evidence.objects.exists()
@@ -128,8 +96,8 @@ def test_edit_the_page_then_remove_the_proof(admin_client, family):
 def test_removing_a_proof_keeps_a_citation_that_says_more(family):
     *_, wedding = family
     source = Source.objects.create(title="Registre fictif")
-    citation = Citation.objects.create(source=source, event=wedding, page="f. 12")
-    document = Document.objects.create(title="x", file=SimpleUploadedFile("a", PDF))
+    citation = Citation.objects.create(source=source, event=wedding)
+    document = make_document()
 
     services.remove_evidence(services.attach_citation(document, citation))
 
@@ -138,8 +106,8 @@ def test_removing_a_proof_keeps_a_citation_that_says_more(family):
 
 def test_add_the_participants_in_one_click(admin_client, family):
     jean, marie, paul, wedding = family
-    add(admin_client, evidences_2=[{"event": wedding.pk}])
-    document = Document.objects.get()
+    document = make_document()
+    services.add_evidence(document, event=wedding)
     change_url = reverse("admin:documents_document_change", args=[document.pk])
     url = reverse("admin:documents_document_participants", args=[document.pk])
     assert "Ajouter les participants" in admin_client.get(change_url).content.decode()
@@ -174,8 +142,8 @@ def test_search_by_title_or_person(admin_client, family):
 
 def test_person_and_event_pages_list_their_documents(admin_client, family):
     jean, *_, wedding = family
-    add(admin_client, evidences_2=[{"event": wedding.pk}])
-    document = Document.objects.get()
+    document = make_document()
+    services.add_evidence(document, event=wedding)
     link = reverse("admin:documents_document_change", args=[document.pk])
 
     for name, pk in [("person", jean.pk), ("event", wedding.pk)]:
@@ -183,3 +151,147 @@ def test_person_and_event_pages_list_their_documents(admin_client, family):
         assert link in response.content.decode()
     for name in ["person", "event"]:
         assert admin_client.get(reverse(f"admin:genealogy_{name}_add")).status_code == 200
+
+
+def test_a_new_document_leads_to_its_proofs(admin_client, family):
+    jean, *_ = family
+
+    response = add(admin_client, person_links=[{"person": jean.pk, "role": "subject"}])
+
+    document = Document.objects.get()
+    url = reverse("admin:documents_document_proofs", args=[document.pk])
+    assert response.url == url
+    page = admin_client.get(url).content.decode()
+    assert "Mariage, 1901" in page
+    assert "Créer un événement qui manque" in page
+    assert (
+        "aucune personne"
+        in admin_client.get(
+            reverse("admin:documents_document_proofs", args=[make_document().pk])
+        ).content.decode()
+    )
+
+
+def test_check_several_events_and_create_the_missing_ones(admin_client, family):
+    jean, marie, paul, wedding = family
+    birth = Event.objects.create(kind="birth", person=jean, date="1875")
+    document = make_document(PDF, jean, marie)
+
+    response = proofs(
+        admin_client,
+        document,
+        checked=[f"event-{wedding.pk}", f"event-{birth.pk}"],
+        new=[{"subject": f"person-{marie.pk}", "kind": "birth", "date": "1880", "page": "2"}],
+        confidence="3",
+        **{f"page-event-{wedding.pk}": "1"},
+    )
+
+    assert response.status_code == 302
+    created = Event.objects.get(kind="birth", person=marie)
+    assert str(created.date) == "1880"
+    found = {(e.citation.event, e.page) for e in Evidence.objects.all()}
+    assert found == {(wedding, 1), (birth, None), (created, 2)}
+    assert set(Citation.objects.values_list("confidence", flat=True)) == {3}
+    assert Source.objects.get().title == "Acte de mariage"
+    page = admin_client.get(response.url.replace("/change/", "/preuves/")).content.decode()
+    assert "déjà prouvé par ce document, page 1" in page
+
+
+@pytest.mark.parametrize(
+    ("row", "message"),
+    [
+        ({"kind": "birth"}, "Choisir l&#x27;événement et la personne"),
+        ({"subject": "person", "kind": "marriage"}, "Ce type d&#x27;événement concerne une union"),
+        ({"subject": "person", "kind": "birth"}, "Cet événement est déjà saisi"),
+    ],
+)
+def test_refused_new_event_saves_nothing(admin_client, family, row, message):
+    jean, *_, wedding = family
+    Event.objects.create(kind="birth", person=jean)
+    document = make_document(PDF, jean)
+    if "subject" in row:
+        row = row | {"subject": f"person-{jean.pk}"}
+
+    response = proofs(admin_client, document, checked=[f"event-{wedding.pk}"], new=[row])
+
+    assert response.status_code == 200
+    assert message in response.content.decode()
+    assert not Evidence.objects.exists()
+    assert Event.objects.count() == 2
+
+
+def imported(event, title, **fields):
+    source = Source.objects.create(title=title)
+    return Citation.objects.create(source=source, event=event, **fields)
+
+
+def test_same_act_attaches_the_file_to_the_existing_citation(admin_client, family):
+    jean, *_ = family
+    death = Event.objects.create(kind="death", person=jean)
+    old = imported(death, "Décès Fictif Jean", page="f. 3")
+    document = make_document(PDF, jean)
+    key = f"event-{death.pk}"
+
+    unanswered = proofs(admin_client, document, checked=[key])
+    assert "Dire si c&#x27;est le même acte." in unanswered.content.decode()
+
+    proofs(admin_client, document, checked=[key], **{f"same-{key}": old.pk})
+
+    document.refresh_from_db()
+    assert Evidence.objects.get().citation == old
+    assert document.source == old.source
+    assert Citation.objects.count() == Source.objects.count() == 1
+    # Retirer la preuve garde ce qui existait avant le fichier.
+    services.remove_evidence(Evidence.objects.get())
+    assert Citation.objects.get() == old
+
+
+def test_another_act_adds_a_second_proof_and_two_sources_can_both_be_attached(admin_client, family):
+    jean, marie, *_, wedding = family
+    birth = Event.objects.create(kind="birth", person=jean)
+    first, second = imported(wedding, "Mariage fictif"), imported(birth, "Naissance fictive")
+    document = make_document(PDF, jean, marie)
+    keys = [f"event-{wedding.pk}", f"event-{birth.pk}"]
+
+    proofs(
+        admin_client,
+        document,
+        checked=keys,
+        **{f"same-{keys[0]}": first.pk, f"same-{keys[1]}": "new"},
+    )
+
+    assert Citation.objects.filter(event=birth).count() == 2
+    assert Citation.objects.get(evidence__isnull=True) == second
+
+    other = make_document(PDF, jean)
+    third = imported(wedding, "Contrat fictif")
+    proofs(
+        admin_client,
+        other,
+        checked=keys,
+        **{f"same-{keys[0]}": third.pk, f"same-{keys[1]}": second.pk},
+    )
+    other.refresh_from_db()
+    assert other.source is None  # deux sources différentes : aucune n'est choisie
+    assert {e.citation for e in other.evidences.all()} == {second, third}
+
+
+def test_merge_sources_by_hand(admin_client, family):
+    *_, wedding = family
+    keep = imported(wedding, "", page="f. 1").source
+    duplicate = imported(wedding, "Mariage fictif").source
+    duplicate.notes = "note"
+    duplicate.save()
+    document = make_document(source=duplicate)
+    url = reverse("admin:genealogy_source_changelist")
+    data = {"action": "merge_selected", "_selected_action": [keep.pk, duplicate.pk]}
+
+    assert "Source à garder" in admin_client.post(url, data).content.decode()
+    assert Source.objects.count() == 2
+    admin_client.post(url, data | {"target": keep.pk})
+
+    source = Source.objects.get()
+    document.refresh_from_db()
+    assert (source, source.title, source.notes) == (keep, "Mariage fictif", "note")
+    assert document.source == source
+    assert Citation.objects.get().page == "f. 1"
