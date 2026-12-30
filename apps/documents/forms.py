@@ -243,11 +243,8 @@ def save_proofs(proofs: ProofsForm, new_events) -> int:
     document = proofs.document
     checked = list(proofs.checked())
     attached = [(citation, page) for _, page, citation in checked if citation is not None]
-    # Un document sans source prend celle de l'acte reconnu, s'il n'y en a qu'une.
-    sources = {citation.source_id: citation.source for citation, _ in attached}
-    if document.source is None and len(sources) == 1:
-        (document.source,) = sources.values()
-        document.save(update_fields=["source"])
+    # Le document ne prend pas la source d'un acte rattaché : les autres preuves du même PDF
+    # (une seconde naissance, par exemple) la citeraient alors à tort.
     for citation, page in attached:
         services.attach_citation(document, citation, page, adopt_source=False)
     confidence = proofs.cleaned_data["confidence"]

@@ -239,11 +239,25 @@ def test_same_act_attaches_the_file_to_the_existing_citation(admin_client, famil
 
     document.refresh_from_db()
     assert Evidence.objects.get().citation == old
-    assert document.source == old.source
+    assert document.source is None
     assert Citation.objects.count() == Source.objects.count() == 1
     # Retirer la preuve garde ce qui existait avant le fichier.
     services.remove_evidence(Evidence.objects.get())
     assert Citation.objects.get() == old
+
+
+def test_a_new_proof_does_not_cite_the_source_of_an_attached_act(admin_client, family):
+    jean, marie, *_ = family
+    first = Event.objects.create(kind="birth", person=jean)
+    second = Event.objects.create(kind="birth", person=marie)
+    old = imported(first, "Naissance Fictif Jean")
+    document = make_document(PDF, jean, marie, title="Naissances 1900-1909")
+    keys = [f"event-{first.pk}", f"event-{second.pk}"]
+
+    proofs(admin_client, document, checked=keys, **{f"same-{keys[0]}": old.pk})
+
+    assert Citation.objects.get(event=first) == old
+    assert Citation.objects.get(event=second).source.title == "Naissances 1900-1909"
 
 
 def test_another_act_adds_a_second_proof_and_two_sources_can_both_be_attached(admin_client, family):
@@ -272,7 +286,7 @@ def test_another_act_adds_a_second_proof_and_two_sources_can_both_be_attached(ad
         **{f"same-{keys[0]}": third.pk, f"same-{keys[1]}": second.pk},
     )
     other.refresh_from_db()
-    assert other.source is None  # deux sources différentes : aucune n'est choisie
+    assert other.source is None
     assert {e.citation for e in other.evidences.all()} == {second, third}
 
 
