@@ -29,7 +29,7 @@ def test_format_groups_warnings_and_limits_examples():
     text = report.format(examples=2)
     assert text.endswith(
         "Ignorés :\n"
-        "  enregistrements média (OBJE), repris par #20 : 45\n"
+        "  enregistrements média (OBJE), à ajouter comme documents : 45\n"
         "Avertissements (5) :\n"
         "  Balises non prises en charge, ignorées : 4\n"
         "    - ligne 10, @I1@ : ASSO\n"

@@ -20,8 +20,8 @@ CITATIONS = "citations"
 CREATED_ORDER = (PERSONS, UNIONS, FILIATIONS, PLACES, EVENTS, SOURCES, CITATIONS)
 
 # Éléments volontairement laissés de côté.
-IGNORED_MEDIA_RECORDS = "enregistrements média (OBJE), repris par #20"
-IGNORED_MEDIA_LINKS = "renvois vers un média (OBJE), repris par #20"
+IGNORED_MEDIA_RECORDS = "enregistrements média (OBJE), à ajouter comme documents"
+IGNORED_MEDIA_LINKS = "renvois vers un média (OBJE), à ajouter comme documents"
 IGNORED_PLACE_CODES = "codes de lieux (code postal…)"
 
 # Catégories d'avertissements.

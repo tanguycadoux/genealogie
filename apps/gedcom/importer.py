@@ -16,8 +16,8 @@ Déroulement, sans requête par personne (pas de N+1) :
 
 Ce que le domaine ne sait pas représenter est conservé dans les notes (heure de
 naissance, cause de décès, autres noms…) ou signalé dans le rapport. Les médias
-(``OBJE``) ne sont pas importés : c'est l'objet de #20, qui pourra relire le fichier et
-retrouver personnes et sources par leur ``gedcom_id``.
+(``OBJE``) ne sont pas importés : ils s'ajoutent à la main comme documents
+(``apps.documents``).
 """
 
 from __future__ import annotations

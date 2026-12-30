@@ -41,7 +41,7 @@ python manage.py migrate
 python manage.py createsuperuser
 ```
 
-La base (`db.sqlite3`) et `.env` ne sont pas dans le dépôt : chaque machine a les siens. Pour retrouver les mêmes données sur une autre machine, arrêter l'application puis y copier `db.sqlite3` ; le fichier est le même sous Linux et sous Windows, mais les modifications faites ensuite de chaque côté ne se synchronisent pas.
+La base (`db.sqlite3`), les documents (dossier `media/`, ou celui de `MEDIA_ROOT` dans `.env`) et `.env` ne sont pas dans le dépôt : chaque machine a les siens. Pour retrouver les mêmes données sur une autre machine, arrêter l'application puis y copier `db.sqlite3` **et le dossier des documents** ; les fichiers sont les mêmes sous Linux et sous Windows, mais les modifications faites ensuite de chaque côté ne se synchronisent pas.
 
 ## Lancement
 
@@ -113,7 +113,7 @@ Le menu « Cartes » › « Migrations » de l'en-tête montre les **déplacemen
 - **Curseur « Année »** (`?annee=1930`) : chaque marqueur compte les personnes en vie qui se trouvent alors dans ce lieu (le dernier connu), et les déplacements des dix années précédentes sont mis en évidence. Sans décès connu, une personne est montrée jusqu'à ses 100 ans. « Toute la période » revient à l'ensemble des trajets.
 - Cliquer sur un marqueur liste les événements et les personnes du lieu. Sur toute la période, toute personne qui a un lieu connu est montrée, même sans date : une naissance non datée commence son parcours, un décès non daté le termine. Avec une année, il faut au moins une date (sinon la personne est comptée à part). Une personne dont aucun lieu n'a de coordonnées n'apparaît pas (voir [Géocodage](#géocodage)).
 
-Les données s'importent d'un fichier GEDCOM (voir [Import d'un fichier GEDCOM](#import-dun-fichier-gedcom)) ou se saisissent dans l'administration, avec le compte créé par `createsuperuser` : personnes, unions (partenaires et enfants), événements, lieux, sources et citations. Les dates s'écrivent en français, y compris incertaines : « 12/03/1901 », « mars 1901 », « v. 1850 », « avant 1900 », « entre 1820 et 1825 »…
+Les données s'importent d'un fichier GEDCOM (voir [Import d'un fichier GEDCOM](#import-dun-fichier-gedcom)) ou se saisissent dans l'administration, avec le compte créé par `createsuperuser` : personnes, unions (partenaires et enfants), événements, lieux, sources et citations. Les dates s'écrivent en français, y compris incertaines : « 12/03/1901 », « mars 1901 », « v. 1850 », « avant 1900 », « entre 1820 et 1825 », « 1900-1909 » (pour « de 1900 à 1909 »)…
 
 Après une mise à jour du dépôt (`git pull`, changement de branche), relancer `pip install -r requirements-dev.txt` (qui comprend `requirements.txt` ; sans les outils de développement : `pip install -r requirements.txt`), car les dépendances changent (django-ninja depuis M4), puis `python manage.py migrate` (qui remplit par exemple le nom de recherche des personnes déjà en base, M5, ou crée la table de la disposition du graphe en réseau, #53) et `python scripts/tailwind.py build`.
 
@@ -215,7 +215,7 @@ Ce script d'entretien est en Bash : sous Windows, le lancer dans Git Bash (`pyth
 ## Organisation du code
 
 - `config/` : réglages et routes du projet.
-- `apps/` : les applications Django (`apps/genealogy` : le domaine et sa saisie par l'administration ; `apps/core` : pages générales ; `apps/gedcom` : import GEDCOM ; `apps/geocoding` : géocodage des lieux ; `apps/api` : l'API JSON des affichages ; `apps/layouts` : la disposition enregistrée des affichages, aujourd'hui les positions du graphe en réseau).
+- `apps/` : les applications Django (`apps/genealogy` : le domaine et sa saisie par l'administration ; `apps/core` : pages générales ; `apps/gedcom` : import GEDCOM ; `apps/geocoding` : géocodage des lieux ; `apps/api` : l'API JSON des affichages ; `apps/documents` : les documents, scans et PDF, et leurs fichiers ; `apps/layouts` : la disposition enregistrée des affichages, aujourd'hui les positions du graphe en réseau).
 - `templates/`, `static/` : gabarits et fichiers statiques communs ; `static/js/` : les modules JavaScript des affichages (`reseau/`, `arbre/`, `frise/`, `carte/`) et leur code commun (`shared/`) ; `static/vendor/` : D3.js et Leaflet.
 
 Les couches, les règles de dépendances et leur vérification sont décrites dans [docs/architecture.md](docs/architecture.md).

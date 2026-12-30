@@ -107,6 +107,8 @@ def test_between_accepts_same_year():
         ("après 1820", gd(Q.AFTER, P(1820))),
         ("entre 1820 et 1825", gd(Q.BETWEEN, P(1820), P(1825))),
         ("de 1820 à 1825", gd(Q.FROM_TO, P(1820), P(1825))),
+        ("1900-1909", gd(Q.FROM_TO, P(1900), P(1909))),
+        ("1900 – 1909", gd(Q.FROM_TO, P(1900), P(1909))),
         ("à partir de 1820", gd(Q.FROM, P(1820))),
         ("jusqu'en 1825", gd(Q.TO, P(1825))),
         ("estimé 1850", gd(Q.ESTIMATED, P(1850))),
