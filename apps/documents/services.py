@@ -1,0 +1,139 @@
+"""Porte d'entrée des documents : ajouter des preuves et lire les liens avec l'arbre.
+
+Les lectures font un nombre de requêtes fixe, quel que soit le nombre de liens.
+"""
+
+from dataclasses import dataclass
+
+from django.db import transaction
+
+from apps.documents.models import Document, DocumentPerson, Evidence
+from apps.genealogy.models import Citation, Event, Person, Source, Union
+
+_UNION = ("union__partner1", "union__partner2")
+_SUBJECT = (
+    "citation__person",
+    *(f"citation__{path}" for path in _UNION),
+    "citation__event__person",
+    "citation__event__place",
+    *(f"citation__event__{path}" for path in _UNION),
+)
+
+
+@dataclass(frozen=True)
+class PersonDocument:
+    document: Document
+    roles: tuple[str, ...]  # valeurs de DocumentPerson.Role
+
+
+def add_evidence(
+    document: Document,
+    *,
+    event: Event | None = None,
+    union: Union | None = None,
+    person: Person | None = None,
+    page: int | None = None,
+    confidence: int | None = None,
+) -> Evidence:
+    """« Ce document, page ``page``, prouve ``event`` » (ou ``union``, ou ``person``).
+
+    Crée la citation avec la source du document, elle-même créée d'après son titre s'il
+    n'en a pas. Une citation de ce sujet par cette source encore sans document (venue d'un
+    import GEDCOM, par exemple) est reprise. Les personnes concernées sont ajoutées au
+    document. Lève ``ValidationError`` sans rien enregistrer.
+    """
+    subject = {"event": event, "union": union, "person": person}
+    if sum(value is not None for value in subject.values()) != 1:
+        raise ValueError("Donner un seul sujet : event, union ou person.")
+    previous_source = document.source
+    try:
+        with transaction.atomic():
+            if document.source is None:
+                document.source = Source.objects.create(title=document.title)
+                document.save(update_fields=["source"])
+            citation = (
+                Citation.objects.filter(source=document.source, evidence__isnull=True, **subject)
+                .order_by("pk")
+                .first()
+            )
+            if citation is None:
+                citation = Citation(source=document.source, confidence=confidence, **subject)
+                citation.full_clean()
+                citation.save()
+            elif confidence is not None:
+                citation.confidence = confidence
+                citation.full_clean()
+                citation.save(update_fields=["confidence"])
+            return _link(document, citation, page)
+    except Exception:
+        document.source = previous_source  # la transaction annulée l'a aussi annulée en base
+        raise
+
+
+def attach_citation(document: Document, citation: Citation, page: int | None = None) -> Evidence:
+    """Donne un document à une citation existante. Un document sans source prend la sienne."""
+    previous_source = document.source
+    try:
+        with transaction.atomic():
+            if document.source is None:
+                document.source = citation.source
+                document.save(update_fields=["source"])
+            return _link(document, citation, page)
+    except Exception:
+        document.source = previous_source
+        raise
+
+
+def _link(document: Document, citation: Citation, page: int | None) -> Evidence:
+    evidence = Evidence(document=document, citation=citation, page=page)
+    evidence.full_clean()
+    evidence.save()
+    _add_concerned_persons(document, citation)
+    return evidence
+
+
+def _add_concerned_persons(document: Document, citation: Citation) -> None:
+    """Ajoute au document les personnes du sujet qui n'y figurent pas encore.
+
+    Les partenaires d'une union sont « conjoints » ; les autres sont « mentionnés », rôle
+    à préciser ensuite : un acte de mariage prouve aussi la naissance des parents, qui
+    n'en sont pas le sujet. Les participants d'un événement ne sont pas ajoutés d'office.
+    """
+    subject = citation.event or citation
+    if subject.union is not None:
+        role = DocumentPerson.Role.SPOUSE
+        persons = [subject.union.partner1, subject.union.partner2]
+    else:
+        role = DocumentPerson.Role.MENTIONED
+        persons = [subject.person]
+    linked = set(document.person_links.values_list("person_id", flat=True))
+    DocumentPerson.objects.bulk_create(
+        DocumentPerson(document=document, person=person, role=role)
+        for person in persons
+        if person is not None and person.pk not in linked
+    )
+
+
+def person_documents(person: Person) -> list[PersonDocument]:
+    """Les documents où figure une personne, avec ses rôles, dans l'ordre des documents."""
+    links = (
+        DocumentPerson.objects.filter(person=person)
+        .select_related("document")
+        .order_by("document__date_sort", "document__title", "document_id", "pk")
+    )
+    documents: dict[int, tuple[Document, list[str]]] = {}
+    for link in links:
+        documents.setdefault(link.document_id, (link.document, []))[1].append(link.role)
+    # Les documents non datés en dernier, comme partout.
+    found = sorted(documents.values(), key=lambda item: item[0].date_sort is None)
+    return [PersonDocument(document, tuple(roles)) for document, roles in found]
+
+
+def document_persons(document: Document) -> list[DocumentPerson]:
+    """Les personnes d'un document et leurs rôles."""
+    return list(document.person_links.select_related("person"))
+
+
+def document_evidences(document: Document) -> list[Evidence]:
+    """Ce que prouve un document, par page, avec le sujet de chaque citation chargé."""
+    return list(document.evidences.select_related("citation__source", "citation__event", *_SUBJECT))
