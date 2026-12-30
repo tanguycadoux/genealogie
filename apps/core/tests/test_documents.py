@@ -112,6 +112,7 @@ def test_document_page_query_count_is_fixed(client, couple, django_assert_num_qu
         birth = Event.objects.create(kind=Event.Kind.BIRTH, person=person)
         services.add_evidence(document, event=birth)
 
-    # document, personnes, leurs dates, preuves, événements et unions illustrés
-    with django_assert_num_queries(6):
+    # document, personnes, leurs dates, preuves, événements et unions illustrés,
+    # citations non reliées
+    with django_assert_num_queries(7):
         get(client, "core:document", document.pk)

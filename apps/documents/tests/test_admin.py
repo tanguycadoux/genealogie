@@ -181,17 +181,31 @@ def test_check_several_events_and_create_the_missing_ones(admin_client, family):
         admin_client,
         document,
         checked=[f"event-{wedding.pk}", f"event-{birth.pk}"],
-        new=[{"subject": f"person-{marie.pk}", "kind": "birth", "date": "1880", "page": "2"}],
-        confidence="3",
-        **{f"page-event-{wedding.pk}": "1"},
+        new=[
+            {"subject": f"person-{marie.pk}", "kind": "birth", "date": "1880", "page": "2"},
+            {
+                "subject": f"person-{jean.pk}",
+                "kind": "occupation",
+                "description": "Laboureur",
+                "confidence": "2",
+            },
+        ],
+        **{
+            f"page-event-{wedding.pk}": "1",
+            f"confidence-event-{wedding.pk}": "2",
+            f"confidence-event-{birth.pk}": "3",
+        },
     )
 
     assert response.status_code == 302
     created = Event.objects.get(kind="birth", person=marie)
     assert str(created.date) == "1880"
     found = {(e.citation.event, e.page) for e in Evidence.objects.all()}
-    assert found == {(wedding, 1), (birth, None), (created, 2)}
-    assert set(Citation.objects.values_list("confidence", flat=True)) == {3}
+    job = Event.objects.get(kind="occupation")
+    assert job.description == "Laboureur"
+    assert found == {(wedding, 1), (birth, None), (created, 2), (job, None)}
+    confidences = {c.event: c.confidence for c in Citation.objects.all()}
+    assert confidences == {wedding: 2, birth: 3, created: None, job: 2}
     assert Source.objects.get().title == "Acte de mariage"
     page = admin_client.get(response.url.replace("/change/", "/preuves/")).content.decode()
     assert "déjà prouvé par ce document, page 1" in page
@@ -288,6 +302,30 @@ def test_another_act_adds_a_second_proof_and_two_sources_can_both_be_attached(ad
     other.refresh_from_db()
     assert other.source is None
     assert {e.citation for e in other.evidences.all()} == {second, third}
+
+
+def test_link_a_citation_of_the_same_source_entered_elsewhere(admin_client, client, family):
+    jean, marie, paul, wedding = family
+    birth = Event.objects.create(kind="birth", person=jean)
+    document = make_document(PDF, jean)
+    services.add_evidence(document, event=birth)
+    typed = Citation.objects.create(source=document.source, event=wedding)
+    # Ni une autre source, ni les personnes hors du document, ni ce qui est déjà prouvé.
+    imported(wedding, "Autre acte")
+    Citation.objects.create(source=document.source, person=paul)
+    Citation.objects.create(source=document.source, event=birth)
+    assert services.unlinked_citations(document) == [typed]
+
+    link_url = reverse("admin:documents_document_link", args=[document.pk])
+    public = client.get(reverse("core:document", args=[document.pk])).content.decode()
+    assert "Les relier à ce document" in public
+    change_url = reverse("admin:documents_document_change", args=[document.pk])
+    assert link_url in admin_client.get(change_url).content.decode()
+
+    admin_client.post(link_url, {"citation": [typed.pk]})
+
+    assert typed.evidence.document == document
+    assert services.unlinked_citations(document) == []
 
 
 def test_merge_sources_by_hand(admin_client, family):

@@ -73,11 +73,17 @@ def add_evidence(
 
 
 def attach_citation(
-    document: Document, citation: Citation, page: int | None = None, *, adopt_source: bool = True
+    document: Document,
+    citation: Citation,
+    page: int | None = None,
+    *,
+    confidence: int | None = None,
+    adopt_source: bool = True,
 ) -> Evidence:
     """Donne un document à une citation existante, qui garde sa source.
 
     Un document sans source prend celle de la citation, sauf si ``adopt_source`` est faux.
+    La confiance de la citation ne change que si ``confidence`` est donnée.
     """
     previous_source = document.source
     try:
@@ -85,10 +91,52 @@ def attach_citation(
             if adopt_source and document.source is None:
                 document.source = citation.source
                 document.save(update_fields=["source"])
+            if confidence is not None:
+                citation.confidence = confidence
+                citation.full_clean()
+                citation.save(update_fields=["confidence"])
             return _link(document, citation, page)
     except Exception:
         document.source = previous_source
         raise
+
+
+def unlinked_citations(
+    document: Document, evidences: list[Evidence] | None = None
+) -> list[Citation]:
+    """Les citations qui viennent sans doute de ce document mais ne lui sont pas reliées.
+
+    Saisies hors de sa page « preuves » (sur un événement, par exemple) : même source que
+    le document ou que l'une de ses preuves, sujet lié à ses personnes, pas encore prouvé
+    par lui. Une source peut couvrir plusieurs actes (un registre) : c'est à l'utilisateur
+    de dire lesquelles relier. ``evidences`` : celles du document, si déjà chargées.
+    Nombre de requêtes fixe.
+    """
+    if evidences is None:
+        evidences = list(document.evidences.select_related("citation"))
+    sources = {e.citation.source_id for e in evidences} | {document.source_id}
+    sources.discard(None)
+    if not sources:
+        return []
+    persons = document.person_links.values("person")
+    unions = Union.objects.filter(Q(partner1__in=persons) | Q(partner2__in=persons))
+    citations = (
+        Citation.objects.filter(source__in=sources, evidence__isnull=True)
+        .filter(
+            Q(person__in=persons)
+            | Q(union__in=unions)
+            | Q(event__person__in=persons)
+            | Q(event__union__in=unions)
+        )
+        .select_related(*(path.removeprefix("citation__") for path in _SUBJECT))
+        .order_by("pk")
+    )
+
+    def subject(citation):
+        return citation.event_id, citation.union_id, citation.person_id
+
+    proven = {subject(e.citation) for e in evidences}
+    return [citation for citation in citations if subject(citation) not in proven]
 
 
 def remove_evidence(evidence: Evidence) -> None:

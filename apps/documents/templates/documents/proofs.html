@@ -50,6 +50,7 @@
             {{ row.check.errors }}{{ row.page.errors }}
             {{ row.check }} {{ row.check.label_tag }}
             {% if row.page %} &nbsp; {{ row.page.label_tag }} {{ row.page }}{% endif %}
+            &nbsp; {{ row.confidence.label_tag }} {{ row.confidence }}
             {% if row.same %}
               <fieldset class="same">
                 <legend>{{ row.same.label }}</legend>
@@ -64,6 +65,7 @@
 
   <div class="module">
     <h2>Créer un événement qui manque (laisser vide sinon)</h2>
+    <p class="row">Si l'acte montre qu'un fait a déjà eu lieu sans le dater (des parents dits mariés, par exemple), dater l'événement « avant » la date de l'acte.</p>
     {{ events.management_form }}
     {{ events.non_form_errors }}
     {% for event in events %}
@@ -74,7 +76,6 @@
     {% endfor %}
   </div>
 
-  <p>{{ form.confidence.label_tag }} {{ form.confidence }}</p>
   <div class="submit-row"><input type="submit" class="default" value="Enregistrer les preuves"></div>
 </form>
 {% endif %}
