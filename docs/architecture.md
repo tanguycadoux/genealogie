@@ -42,7 +42,7 @@ Le cœur : personnes, unions, filiations, événements, lieux, sources et citati
 
 Elles dépendent du domaine ; le domaine ne les connaît pas. Indépendantes entre elles, elles servent aux applications utilisatrices.
 
-- **`apps.documents`** : les documents (M9), scans d'actes, photos, courriers. `Document` (#20) : un seul fichier (PDF, JPEG, PNG ou WebP, reconnu au contenu, 50 Mo au plus par défaut), titre, type, date ou période, description, transcription, et une source facultative. Les fichiers sont sous `MEDIA_ROOT` avec un nom généré, supprimés avec leur document ou quand ils sont remplacés. **Aucune URL ne sert `MEDIA_ROOT`** : seule la vue `/documents/<id>/fichier/` d'`apps.core` les donne, pour qu'une future page de connexion les protège aussi.
+- **`apps.documents`** : les documents (M9), scans d'actes, photos, courriers. `Document` (#20) : un seul fichier (PDF, JPEG, PNG ou WebP, reconnu au contenu, 50 Mo au plus par défaut), titre, type, date ou période, description, transcription, et une source facultative. Les fichiers sont sous `MEDIA_ROOT` avec un nom généré, supprimés avec leur document ou quand ils sont remplacés. **Aucune URL ne sert `MEDIA_ROOT`** : seule la vue `/documents/<id>/fichier/` d'`apps.core` les donne, pour qu'une future page de connexion les protège aussi. Ses liens avec l'arbre (#21) sont dans la même application, le domaine ignorant ses extensions : `DocumentPerson` (personne et rôle), des liens d'illustration vers des événements et des unions, et `Evidence`, qui donne à une citation son document et sa page (PDF). Trois niveaux : `files`, `models`, puis `services`, la porte d'entrée (`add_evidence`, qui crée au besoin la source et la citation et ajoute les personnes concernées ; `attach_citation` ; lectures en un nombre de requêtes fixe).
 - **`apps.layouts`** : la **disposition des affichages** (#53), un état d'affichage et non une donnée généalogique : l'effacer ne perd rien de l'arbre. Aujourd'hui, la place de chaque personne dans le graphe en réseau (`NetworkPosition` : `x`, `y`, date de mise à jour), un seul plan pour tous les réseaux, quelle que soit la personne centrale ; une position par personne au plus, effacée avec elle. Deux niveaux : `models`, puis `services`, la porte d'entrée (lecture des positions d'un ensemble de personnes, écriture groupée, réinitialisation), en un nombre de requêtes fixe quel que soit le nombre de positions (vérifié par les tests). Pas d'administration : la page du réseau suffit.
 
 ### Applications utilisatrices
@@ -190,7 +190,8 @@ La CI lance cette commande à chaque PR. Contrats actuels :
 8. **Niveaux internes du géocodage** : `admin` et `management` au-dessus de `geocoder`, au-dessus de `models` et `providers`, au-dessus de `http` ; deux modules d'un même niveau sont indépendants entre eux (#12).
 9. **Contrat de l'API sans le domaine** : `apps.api.schemas` n'importe ni `apps.genealogy` (#13) ni `apps.layouts` (#53). Le contrat ne bouge pas quand le domaine change ; seule la conversion (`serializers`) s'adapte. Les bornes communes (taille d'un lot de positions, coordonnée la plus grande) y sont recopiées, et un test vérifie qu'elles restent égales.
 10. **Niveaux internes des dispositions** : `services` au-dessus de `models` (#53).
-11. **Niveaux internes de l'API** : `api` au-dessus de `serializers`, au-dessus de `schemas` (#13).
+11. **Niveaux internes des documents** : `services` au-dessus de `models`, au-dessus de `files` (#21).
+12. **Niveaux internes de l'API** : `api` au-dessus de `serializers`, au-dessus de `schemas` (#13).
 
 Les modules JavaScript des affichages ont leur propre vérification, un test pytest (`apps/core/tests/test_js_architecture.py`, lancé avec les autres) qui lit les `import` de chaque fichier de `static/js/` :
 
