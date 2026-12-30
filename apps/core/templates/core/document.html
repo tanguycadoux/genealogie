@@ -91,7 +91,7 @@
         {% endif %}
         {% if unlinked %}
           <div class="flex flex-col gap-1 rounded-lg border border-outline-variant p-3 text-sm">
-            <p>Citations de la même source, non reliées à ce fichier :</p>
+            <p>Preuves du même acte ou registre, non reliées à ce fichier :</p>
             <ul class="flex list-disc flex-col gap-1 pl-5">
               {% for citation in unlinked %}<li>{{ citation.subject }}</li>{% endfor %}
             </ul>
@@ -107,7 +107,7 @@
       </section>
     </div>
 
-    {% if document.description or document.source %}
+    {% if has_details %}
       <section aria-labelledby="details" class="flex flex-col gap-2">
         <h2 id="details" class="flex items-center gap-2 text-xl font-medium">
           {% include "components/icon.html" with name="info" class="text-primary" only %}
@@ -116,8 +116,9 @@
         {% if document.description %}<p>{{ document.description|linebreaksbr }}</p>{% endif %}
         {% with source=document.source %}
           {% if source %}
-            <p class="text-sm text-on-surface-variant">Source : {{ source }}{% if source.repository %}, {{ source.repository }}{% endif %}{% if source.call_number %}, cote {{ source.call_number }}{% endif %}</p>
-            {% if source.url %}<div>{% include "components/button.html" with label="Consulter la source" href=source.url variant="text" icon="link" only %}</div>{% endif %}
+            {% if source.title != document.title %}<p class="text-sm text-on-surface-variant">Extrait de : {{ source }}</p>{% endif %}
+            {% if source.repository or source.call_number %}<p class="text-sm text-on-surface-variant">Original : {{ source.repository }}{% if source.repository and source.call_number %}, {% endif %}{% if source.call_number %}cote {{ source.call_number }}{% endif %}</p>{% endif %}
+            {% if source.url %}<div>{% include "components/button.html" with label="Voir l'original en ligne" href=source.url variant="text" icon="link" only %}</div>{% endif %}
           {% endif %}
         {% endwith %}
       </section>

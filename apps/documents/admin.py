@@ -84,16 +84,61 @@ class EvidenceInline(admin.TabularInline):
 
 
 class DocumentForm(forms.ModelForm):
+    """Le document et, dans les mêmes champs, où trouver l'original (dépôt, cote, lien).
+
+    Ces trois valeurs sont celles de sa source, que l'on n'a ainsi pas à connaître : elle
+    est créée au besoin (:func:`services.set_reference`).
+    """
+
+    repository = Source._meta.get_field("repository").formfield()
+    call_number = Source._meta.get_field("call_number").formfield()
+    url = Source._meta.get_field("url").formfield(
+        help_text="Page du dépôt en ligne où l'acte se consulte."
+    )
+
     class Meta:
         # FileInput et non ClearableFileInput, qui lierait l'URL de stockage, non servie.
         widgets = {"file": forms.FileInput}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        source = self.instance.source
+        if source is None or "repository" not in self.fields:
+            return
+        for name in services.REFERENCE_FIELDS:
+            self.initial.setdefault(name, getattr(source, name))
+        others = source.documents.exclude(pk=self.instance.pk).count()
+        if others:
+            self.fields["repository"].help_text += (
+                f" Dépôt, cote et lien sont partagés avec {others} autre(s) document(s) :"
+                " les modifier ici les modifie partout."
+            )
+
+    def reference(self):
+        """Les valeurs modifiées parmi dépôt, cote et lien."""
+        return {
+            name: self.cleaned_data[name]
+            for name in services.REFERENCE_FIELDS
+            if name in self.changed_data
+        }
+
+    def clean(self):
+        data = super().clean()
+        source = data.get("source")
+        # Une source que l'on vient de choisir garde ses valeurs : ne pas les écraser.
+        if source is not None and "source" in self.changed_data:
+            for name in services.REFERENCE_FIELDS:
+                known, typed = getattr(source, name), data.get(name)
+                if name in self.changed_data and typed and known and typed != known:
+                    self.add_error(name, f"La source choisie indique déjà « {known} ».")
+        return data
 
 
 @admin.register(Document)
 class DocumentAdmin(admin.ModelAdmin):
     form = DocumentForm
     change_form_template = "documents/document_change_form.html"
-    list_display = ["thumbnail", "title", "kind", "date_display", "source"]
+    list_display = ["thumbnail", "title", "kind", "date_display", "call_number"]
     list_display_links = ["thumbnail", "title"]
     list_filter = ["kind"]
     list_select_related = ["source"]
@@ -104,9 +149,20 @@ class DocumentAdmin(admin.ModelAdmin):
     ]
     fieldsets = [
         (None, {"fields": ["file", "preview", "title", "kind", "date"]}),
+        ("Où trouver l'original", {"fields": ["repository", "call_number", "url"]}),
         (
-            "Source, description et transcription",
-            {"classes": ["collapse"], "fields": ["source", "description", "transcription"]},
+            "Description et transcription",
+            {"classes": ["collapse"], "fields": ["description", "transcription"]},
+        ),
+        (
+            "Rattacher à une source existante",
+            {
+                "classes": ["collapse"],
+                "fields": ["source"],
+                "description": "Inutile en général : la source est créée d'après le document. "
+                "Utile quand plusieurs fichiers viennent du même registre, ou quand l'acte "
+                "est déjà cité par un import GEDCOM.",
+            },
         ),
         (
             "Illustration (sans valeur de preuve)",
@@ -121,6 +177,10 @@ class DocumentAdmin(admin.ModelAdmin):
     def thumbnail(self, document):
         url = reverse("core:document_thumbnail", args=[document.pk])
         return format_html('<img src="{}" alt="" style="max-height: 60px; max-width: 60px">', url)
+
+    @admin.display(description="cote", ordering="source__call_number")
+    def call_number(self, document):
+        return document.source.call_number if document.source else ""
 
     @admin.display(description="date", ordering="date_sort")
     def date_display(self, document):
@@ -155,6 +215,10 @@ class DocumentAdmin(admin.ModelAdmin):
                 "unlinked": services.unlinked_citations(document),
             }
         return super().change_view(request, object_id, form_url, extra_context)
+
+    def save_model(self, request, obj, form, change):
+        services.set_reference(obj, form.reference(), previous_title=form.initial.get("title"))
+        super().save_model(request, obj, form, change)
 
     def response_add(self, request, obj, post_url_continue=None):
         # Un nouveau document avec ses personnes : on passe à ce qu'il prouve.

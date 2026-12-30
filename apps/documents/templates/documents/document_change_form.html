@@ -14,7 +14,7 @@
 {% endif %}
 {% if unlinked %}
 <div class="module" id="citations-sans-fichier">
-  <h2>Citations de la même source, non reliées à ce fichier</h2>
+  <h2>Preuves du même acte ou registre, non reliées à ce fichier</h2>
   <p>Cocher celles que ce document prouve : elles s'ajouteront à ses preuves, sans rien ressaisir.</p>
   {% for citation in unlinked %}
     <p><label><input type="checkbox" name="citation" value="{{ citation.pk }}" form="link-form"> {{ citation.subject }}{% if citation.page %} ({{ citation.page }}){% endif %}</label></p>

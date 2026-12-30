@@ -138,6 +138,14 @@ def _fact(*, event=None, union=None, person=None, **details) -> Fact:
     return Fact(event, [p for p in persons if p is not None], union is not None, **details)
 
 
+def _shows_source(document) -> bool:
+    """La source du document dit-elle plus que son titre ?"""
+    source = document.source
+    return source is not None and bool(
+        source.title != document.title or source.repository or source.call_number or source.url
+    )
+
+
 def document_page(request, document_id):
     """Page d'un document : visionneuse (image zoomable ou PDF intégré, ouvert à la page
     ``?page=``), métadonnées, transcription, personnes liées, ce qu'il prouve et illustre.
@@ -182,6 +190,7 @@ def document_page(request, document_id):
             "has_file": bool(document.file) and document.file.storage.exists(document.file.name),
             "people": [(person, _role_labels(roles)) for person, roles in people.values()],
             "proofs": proofs,
+            "has_details": bool(document.description or _shows_source(document)),
             "unlinked": document_services.unlinked_citations(document, evidences),
             "illustrations": illustrations,
         },
