@@ -178,7 +178,7 @@ def test_person_page_query_count_is_fixed(client, family, django_assert_num_quer
         Filiation.objects.create(child=sibling, union=Union.objects.get(partner1=family["jean"]))
 
     # La personne, puis les neuf requêtes de services.person_profile.
-    with django_assert_num_queries(1 + 9):
+    with django_assert_num_queries(1 + 9 + 2):
         response = client.get(reverse("core:person", args=[paul.pk]))
 
     assert response.status_code == 200

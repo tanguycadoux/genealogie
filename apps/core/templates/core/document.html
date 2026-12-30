@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% load static fiche %}
+
+{% block title %}{{ document.title }} · Généalogie{% endblock %}
+
+{% block head %}
+  {% if not document.is_pdf %}<script type="module" src="{% static 'js/document/main.js' %}"></script>{% endif %}
+{% endblock %}
+
+{% block content %}
+  <article class="flex flex-col gap-6">
+    <header class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div class="flex flex-col gap-1">
+        <h1 class="text-3xl font-normal">{{ document.title }}</h1>
+        <p class="text-lg text-on-surface-variant">{{ document.get_kind_display }}{% if document.date %} · {{ document.date }}{% endif %}</p>
+      </div>
+      {% url "admin:documents_document_change" document.pk as change_url %}
+      {% include "components/button.html" with label="Modifier" icon="edit" href=change_url variant="outlined" class="self-start" %}
+    </header>
+
+    <section id="visionneuse" aria-label="Visionneuse" class="flex flex-col gap-3" data-viewer>
+      {% if not has_file %}
+        <p class="rounded-xl border border-outline-variant bg-surface-container-low p-5">Le fichier de ce document est introuvable sur cette machine.</p>
+      {% else %}
+        <div class="flex flex-wrap items-center gap-2">
+          {# Zoom : sans JavaScript, l'image reste ajustée à la largeur. #}
+          {% if not document.is_pdf %}
+            <div class="flex flex-wrap gap-2" data-role="zoom" hidden>
+              {% include "components/button.html" with label="Zoomer" icon="zoom_in" variant="tonal" only %}
+              {% include "components/button.html" with label="Dézoomer" icon="zoom_out" variant="tonal" only %}
+              {% include "components/button.html" with label="Ajuster" icon="fit_screen" variant="tonal" only %}
+            </div>
+          {% endif %}
+          <a href="{{ viewer_url }}" target="_blank" class="inline-flex h-10 items-center gap-2 rounded-full border border-outline px-[calc(0.6875rem-1px)] text-sm font-medium text-primary hover:bg-primary/10">
+            {% include "components/icon.html" with name="open_in_new" class="text-lg/none" only %}
+            {% if document.is_pdf %}Ouvrir le PDF{% if page %} à la page {{ page }}{% endif %}{% else %}Ouvrir l'image{% endif %} (nouvel onglet)
+          </a>
+        </div>
+        {% if document.is_pdf %}
+          <iframe src="{{ viewer_url }}" title="Document : {{ document.title }}" class="h-[80vh] w-full rounded-xl border border-outline-variant bg-surface-container"></iframe>
+        {% else %}
+          <div class="max-h-[80vh] overflow-auto rounded-xl border border-outline-variant bg-surface-container" data-role="stage" tabindex="0">
+            <img src="{{ file_url }}" alt="{{ document.title }}" class="mx-auto block w-full max-w-none" data-role="image">
+          </div>
+        {% endif %}
+      {% endif %}
+    </section>
+
+    <div class="grid gap-4 md:grid-cols-2">
+      <section aria-labelledby="personnes" class="flex flex-col gap-3 rounded-xl border border-outline-variant bg-surface-container-low p-5">
+        <h2 id="personnes" class="flex items-center gap-2 text-lg font-medium">
+          {% include "components/icon.html" with name="groups" class="text-primary" only %}
+          Personnes
+        </h2>
+        {% if people %}
+          <ul class="flex flex-col gap-1">
+            {% for person, roles in people %}
+              <li>
+                <span class="text-sm text-on-surface-variant">{{ roles }} :</span>
+                {% include "core/includes/person_link.html" with person=person only %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-on-surface-variant">Aucune personne liée.</p>
+        {% endif %}
+      </section>
+
+      <section aria-labelledby="preuves" class="flex flex-col gap-3 rounded-xl border border-outline-variant bg-surface-container-low p-5">
+        <h2 id="preuves" class="flex items-center gap-2 text-lg font-medium">
+          {% include "components/icon.html" with name="fact_check" class="text-primary" only %}
+          Ce document prouve
+        </h2>
+        {% if proofs %}
+          <ul class="flex flex-col gap-2">
+            {% for fact in proofs %}
+              <li>
+                <p>{% include "core/includes/fact.html" with fact=fact only %}</p>
+                {% if fact.page or fact.confidence %}
+                  <p class="text-sm text-on-surface-variant">
+                    {% if fact.page %}<a href="?page={{ fact.page }}#visionneuse" class="text-primary underline underline-offset-2"{% if fact.page == page %} aria-current="true"{% endif %}>Page {{ fact.page }}</a>{% endif %}
+                    {% if fact.page and fact.confidence %}·{% endif %}
+                    {{ fact.confidence }}
+                  </p>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="text-on-surface-variant">Aucune preuve enregistrée.</p>
+        {% endif %}
+        {% if illustrations %}
+          <h3 class="text-sm font-medium text-on-surface-variant">Illustre aussi</h3>
+          <ul class="flex flex-col gap-1">
+            {% for fact in illustrations %}<li>{% include "core/includes/fact.html" with fact=fact only %}</li>{% endfor %}
+          </ul>
+        {% endif %}
+      </section>
+    </div>
+
+    {% if document.description or document.source %}
+      <section aria-labelledby="details" class="flex flex-col gap-2">
+        <h2 id="details" class="flex items-center gap-2 text-xl font-medium">
+          {% include "components/icon.html" with name="info" class="text-primary" only %}
+          Détails
+        </h2>
+        {% if document.description %}<p>{{ document.description|linebreaksbr }}</p>{% endif %}
+        {% with source=document.source %}
+          {% if source %}
+            <p class="text-sm text-on-surface-variant">Source : {{ source }}{% if source.repository %}, {{ source.repository }}{% endif %}{% if source.call_number %}, cote {{ source.call_number }}{% endif %}</p>
+            {% if source.url %}<div>{% include "components/button.html" with label="Consulter la source" href=source.url variant="text" icon="link" only %}</div>{% endif %}
+          {% endif %}
+        {% endwith %}
+      </section>
+    {% endif %}
+
+    {% if document.transcription %}
+      <section aria-labelledby="transcription" class="flex flex-col gap-2">
+        <h2 id="transcription" class="flex items-center gap-2 text-xl font-medium">
+          {% include "components/icon.html" with name="notes" class="text-primary" only %}
+          Transcription
+        </h2>
+        <p class="rounded-xl border border-outline-variant bg-surface-container-low p-5">{{ document.transcription|linebreaksbr }}</p>
+      </section>
+    {% endif %}
+  </article>
+{% endblock %}

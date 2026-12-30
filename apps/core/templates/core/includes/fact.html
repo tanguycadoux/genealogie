@@ -1,0 +1,7 @@
+{% comment %}
+Un fait lié à un document : « Naissance, 1875 : Jean Dupont ».
+
+Paramètres :
+  fact (obligatoire) un views.Fact (événement, union ou personne).
+{% endcomment %}{% load fiche %}<span class="font-medium">{% if fact.event %}{{ fact.event|event_label }}{% elif fact.is_union %}Union{% else %}Personne{% endif %}</span>{% if fact.event.date %}<span class="text-on-surface-variant">, {{ fact.event.date }}</span>{% endif %} :
+{% for person in fact.persons %}<a href="{% url 'core:person' person.pk %}" class="text-primary underline-offset-2 hover:underline">{{ person }}</a>{% if not forloop.last %} et {% endif %}{% empty %}<span class="text-on-surface-variant">personne inconnue</span>{% endfor %}

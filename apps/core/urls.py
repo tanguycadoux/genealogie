@@ -7,6 +7,7 @@ app_name = "core"
 urlpatterns = [
     path("", views.home, name="home"),
     path("personnes/<int:person_id>/", views.person, name="person"),
+    path("documents/<int:document_id>/", views.document_page, name="document"),
     path("documents/<int:document_id>/fichier/", views.document_file, name="document_file"),
     path(
         "documents/<int:document_id>/vignette/",

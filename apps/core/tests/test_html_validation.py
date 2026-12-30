@@ -41,6 +41,9 @@ from apps.genealogy.models import (
 # afficher une recherche limitée.
 PAUL = 1
 SEUL = 1000
+# Documents (fictifs) : un PDF qui prouve la naissance de Paul, et une image sans lien.
+PDF = 1
+IMAGE = 2
 PAGES = [
     pytest.param("core:home", {}, {}, id="accueil"),
     pytest.param("core:home", {}, {"q": "kerivel"}, id="accueil-resultats"),
@@ -48,6 +51,8 @@ PAGES = [
     pytest.param("core:home", {}, {"q": "personne"}, id="accueil-sans-resultat"),
     pytest.param("core:person", {"person_id": PAUL}, {}, id="fiche"),
     pytest.param("core:person", {"person_id": SEUL}, {}, id="fiche-sans-proches"),
+    pytest.param("core:document", {"document_id": PDF}, {"page": "1"}, id="document-pdf"),
+    pytest.param("core:document", {"document_id": IMAGE}, {}, id="document-image-sans-lien"),
     pytest.param("core:network", {}, {}, id="reseau-entier"),
     pytest.param("core:network_person", {"person_id": PAUL}, {"degres": "3"}, id="reseau"),
     pytest.param("core:network_person", {"person_id": SEUL}, {}, id="reseau-sans-dates"),
@@ -108,8 +113,9 @@ def assert_valid(html, vnu, label, ignored=()):
 
 
 @pytest.fixture
-def family():
+def family(settings, tmp_path):
     """Petite famille fictive, pour que les pages montrent toutes leurs rubriques."""
+    settings.MEDIA_ROOT = tmp_path
     paul = Person.objects.create(pk=PAUL, given_names="Paul", surname="Kerivel", sex="M")
     jean = Person.objects.create(given_names="Jean", surname="Kerivel", sex="M")
     anne = Person.objects.create(given_names="Anne", surname="Kerivel", sex="F")
@@ -127,6 +133,18 @@ def family():
     source = Source.objects.create(title="État civil", url="https://example.org/acte")
     Citation.objects.create(source=source, event=birth, page="acte 12", text="Extrait.")
     Citation.objects.create(source=source, union=couple, confidence=2)
+    pdf = Document.objects.create(
+        pk=PDF,
+        title="Acte de naissance",
+        file=SimpleUploadedFile("acte", b"%PDF-1.7\n"),
+        description="Description.",
+        transcription="Transcription.",
+    )
+    services.add_evidence(pdf, event=birth, page=1, confidence=2)
+    pdf.unions.add(couple)
+    Document.objects.create(
+        pk=IMAGE, title="Portrait", file=SimpleUploadedFile("photo", b"\x89PNG\r\n\x1a\n")
+    )
     Person.objects.create(pk=SEUL, given_names="Seul")
     Person.objects.bulk_create(
         Person(given_names=f"Homonyme {i}", surname="Le Goff") for i in range(SEARCH_LIMIT + 1)
