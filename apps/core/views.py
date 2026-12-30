@@ -8,12 +8,14 @@ liste simple (la recherche par le nom).
 from dataclasses import dataclass
 
 from django.http import FileResponse, Http404
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.templatetags.static import static
 from django.urls import reverse
 from django.utils.text import slugify
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 
-from apps.documents.files import CONTENT_TYPES
+from apps.documents import thumbnails
+from apps.documents.files import CONTENT_TYPES, thumbnail_name
 from apps.documents.models import Document
 from apps.genealogy import services
 from apps.genealogy.models import Person
@@ -294,3 +296,18 @@ def document_file(request, document_id):
         content_type=CONTENT_TYPES.get(extension, "application/octet-stream"),
         filename=f"{slugify(document.title) or 'document'}.{extension}",
     )
+
+
+# Image montrée à la place d'une vignette qui manque (dans static/).
+THUMBNAIL_FALLBACK = "img/document-sans-vignette.svg"
+
+
+def document_thumbnail(request, document_id):
+    """La vignette d'un document, ou une redirection vers l'image de repli (génération
+    impossible, ou pas encore faite : ``manage.py generate_thumbnails``)."""
+    document = get_object_or_404(Document, pk=document_id)
+    try:
+        content = document.file.storage.open(thumbnail_name(document.file.name), "rb")
+    except FileNotFoundError:
+        return redirect(static(THUMBNAIL_FALLBACK))
+    return FileResponse(content, content_type=thumbnails.CONTENT_TYPE)
