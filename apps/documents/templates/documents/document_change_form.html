@@ -12,6 +12,16 @@
 {% if original and has_change_permission %}
 <p><a class="button" href="{% url 'admin:documents_document_proofs' original.pk %}">Ajouter des preuves</a></p>
 {% endif %}
+{% if unlinked %}
+<div class="module" id="citations-sans-fichier">
+  <h2>Citations de la même source, non reliées à ce fichier</h2>
+  <p>Cocher celles que ce document prouve : elles s'ajouteront à ses preuves, sans rien ressaisir.</p>
+  {% for citation in unlinked %}
+    <p><label><input type="checkbox" name="citation" value="{{ citation.pk }}" form="link-form"> {{ citation.subject }}{% if citation.page %} ({{ citation.page }}){% endif %}</label></p>
+  {% endfor %}
+  <p><button type="submit" form="link-form">Relier à ce document</button></p>
+</div>
+{% endif %}
 {% if participants %}
 <div class="module">
   <h2>Participants des événements</h2>
@@ -26,6 +36,11 @@
 
 {% block content %}
 {{ block.super }}
+{% if unlinked %}
+<form id="link-form" method="post" action="{% url 'admin:documents_document_link' original.pk %}">
+  {% csrf_token %}
+</form>
+{% endif %}
 {% if participants %}
 <form id="participants-form" method="post" action="{% url 'admin:documents_document_participants' original.pk %}">
   {% csrf_token %}

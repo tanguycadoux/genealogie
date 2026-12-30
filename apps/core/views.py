@@ -150,7 +150,8 @@ def document_page(request, document_id):
     services.load_main_events(person for person, _ in people.values())
 
     proofs = []
-    for evidence in document_services.document_evidences(document):
+    evidences = document_services.document_evidences(document)
+    for evidence in evidences:
         citation = evidence.citation
         proofs.append(
             _fact(
@@ -181,6 +182,7 @@ def document_page(request, document_id):
             "has_file": bool(document.file) and document.file.storage.exists(document.file.name),
             "people": [(person, _role_labels(roles)) for person, roles in people.values()],
             "proofs": proofs,
+            "unlinked": document_services.unlinked_citations(document, evidences),
             "illustrations": illustrations,
         },
     )

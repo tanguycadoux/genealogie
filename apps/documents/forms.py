@@ -37,7 +37,7 @@ class Row:
     proven: list  # preuves de ce sujet déjà apportées par ce document
 
     def __post_init__(self):
-        self.check = self.page = self.same = None
+        self.check = self.page = self.confidence = self.same = None
 
 
 def _key(citation):
@@ -53,15 +53,17 @@ def _citation_label(citation):
     return ", ".join(parts)
 
 
-class ProofsForm(forms.Form):
-    confidence = forms.TypedChoiceField(
-        label="Confiance des nouvelles preuves",
+def _confidence_field():
+    return forms.TypedChoiceField(
+        label="confiance",
         required=False,
         coerce=int,
         empty_value=None,
         choices=[("", "Non évaluée"), *Citation.Confidence.choices],
     )
 
+
+class ProofsForm(forms.Form):
     def __init__(self, document: Document, *args, **kwargs):
         super().__init__(*args, label_suffix="", **kwargs)
         self.document = document
@@ -113,7 +115,8 @@ class ProofsForm(forms.Form):
             groups.append((str(person), rows))
         for union in self.unions:
             rows = [row("event", e, event_label(e)) for e in events if e.union_id == union.pk]
-            rows.append(row("union", union, "L'union elle-même"))
+            label = "L'union elle-même (un couple, sans que l'acte le dise marié)"
+            rows.append(row("union", union, label))
             groups.append((f"Union : {union}", rows))
         return groups
 
@@ -125,6 +128,8 @@ class ProofsForm(forms.Form):
                 label="page", required=False, min_value=1
             )
             row.page = self[f"page-{row.key}"]
+        self.fields[f"confidence-{row.key}"] = _confidence_field()
+        row.confidence = self[f"confidence-{row.key}"]
         if row.candidates:
             choices = [(str(c.pk), _citation_label(c)) for c in row.candidates]
             self.fields[f"same-{row.key}"] = forms.ChoiceField(
@@ -136,14 +141,15 @@ class ProofsForm(forms.Form):
             row.same = self[f"same-{row.key}"]
 
     def checked(self):
-        """Les lignes cochées : (ligne, page, citation à rattacher ou ``None``)."""
+        """Les lignes cochées : (ligne, page, confiance, citation à rattacher ou ``None``)."""
         for _, rows in self.groups:
             for row in rows:
                 if not self.cleaned_data.get(f"check-{row.key}"):
                     continue
                 same = self.cleaned_data.get(f"same-{row.key}")
                 citation = next((c for c in row.candidates if str(c.pk) == same), None)
-                yield row, self.cleaned_data.get(f"page-{row.key}"), citation
+                page = self.cleaned_data.get(f"page-{row.key}")
+                yield row, page, self.cleaned_data.get(f"confidence-{row.key}"), citation
 
     def clean(self):
         data = super().clean()
@@ -163,6 +169,11 @@ class NewEventForm(forms.Form):
     kind = forms.ChoiceField(
         label="événement", required=False, choices=[("", "---------"), *Event.Kind.choices]
     )
+    description = forms.CharField(
+        label="précision (métier…)",
+        required=False,
+        max_length=Event._meta.get_field("description").max_length,
+    )
     date = Event._meta.get_field("date").formfield(required=False, help_text="")
     place = forms.ModelChoiceField(
         Event._meta.get_field("place").related_model.objects.all(),
@@ -170,6 +181,7 @@ class NewEventForm(forms.Form):
         required=False,
     )
     page = forms.IntegerField(label="page", required=False, min_value=1)
+    confidence = _confidence_field()
 
     def __init__(self, *args, subjects, is_pdf, **kwargs):
         super().__init__(*args, **kwargs)
@@ -197,7 +209,8 @@ class NewEventForm(forms.Form):
         if not (data.get("subject") and data.get("kind")):
             raise ValidationError("Choisir l'événement et la personne ou l'union.")
         name, instance = self.subjects[data["subject"]]
-        event = Event(kind=data["kind"], date=data["date"], place=data["place"], **{name: instance})
+        fields = {key: data[key] for key in ("kind", "description", "date", "place")}
+        event = Event(**fields, **{name: instance})
         event.full_clean()
         if (
             event.kind in SINGLE_KINDS
@@ -242,17 +255,19 @@ def save_proofs(proofs: ProofsForm, new_events) -> int:
     """Enregistre les preuves cochées et les événements créés ; renvoie leur nombre."""
     document = proofs.document
     checked = list(proofs.checked())
-    attached = [(citation, page) for _, page, citation in checked if citation is not None]
+    attached = [row for row in checked if row[3] is not None]
     # Le document ne prend pas la source d'un acte rattaché : les autres preuves du même PDF
     # (une seconde naissance, par exemple) la citeraient alors à tort.
-    for citation, page in attached:
-        services.attach_citation(document, citation, page, adopt_source=False)
-    confidence = proofs.cleaned_data["confidence"]
-    added = [(row.subject, page) for row, page, citation in checked if citation is None]
+    for _, page, confidence, citation in attached:
+        services.attach_citation(
+            document, citation, page, confidence=confidence, adopt_source=False
+        )
+    added = [(row.subject, page, conf) for row, page, conf, citation in checked if citation is None]
     for form in new_events.forms:
         if event := getattr(form, "event", None):
             event.save()
-            added.append(({"event": event}, form.cleaned_data.get("page")))
-    for subject, page in added:
+            data = form.cleaned_data
+            added.append(({"event": event}, data.get("page"), data["confidence"]))
+    for subject, page, confidence in added:
         services.add_evidence(document, page=page, confidence=confidence, **subject)
     return len(attached) + len(added)

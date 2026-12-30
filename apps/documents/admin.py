@@ -152,6 +152,7 @@ class DocumentAdmin(admin.ModelAdmin):
             extra_context = {
                 **(extra_context or {}),
                 "participants": services.participants_to_add(document),
+                "unlinked": services.unlinked_citations(document),
             }
         return super().change_view(request, object_id, form_url, extra_context)
 
@@ -195,12 +196,31 @@ class DocumentAdmin(admin.ModelAdmin):
                 name="documents_document_proofs",
             ),
             path(
+                "<path:object_id>/relier/",
+                self.admin_site.admin_view(self.link_view),
+                name="documents_document_link",
+            ),
+            path(
                 "<path:object_id>/participants/",
                 self.admin_site.admin_view(self.participants_view),
                 name="documents_document_participants",
             ),
             *super().get_urls(),
         ]
+
+    def link_view(self, request, object_id):
+        """Bouton « Relier à ce document » : POST seulement, puis retour au document."""
+        document = get_object_or_404(Document, pk=object_id)
+        if request.method == "POST" and self.has_change_permission(request, document):
+            chosen = set(request.POST.getlist("citation"))
+            count = 0
+            # Seules les citations proposées : une autre envoyée à la main est ignorée.
+            for citation in services.unlinked_citations(document):
+                if str(citation.pk) in chosen:
+                    services.attach_citation(document, citation, adopt_source=False)
+                    count += 1
+            self.message_user(request, f"{count} preuve(s) reliée(s).", messages.SUCCESS)
+        return redirect("admin:documents_document_change", document.pk)
 
     def participants_view(self, request, object_id):
         """Bouton « Ajouter les participants » : POST seulement, puis retour au document."""
