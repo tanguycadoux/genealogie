@@ -1,0 +1,8 @@
+{% comment %}
+Liens vers un document : sa page, et pour un PDF le fichier ouvert à la bonne page.
+
+Paramètres :
+  document (obligatoire) le document.
+  page (facultatif) page du PDF.
+{% endcomment %}<a href="{% url 'core:document' document.pk %}{% if page %}?page={{ page }}#visionneuse{% endif %}" class="font-medium text-primary underline-offset-2 hover:underline">{{ document.title }}</a>
+{% if page %}<a href="{% url 'core:document_file' document.pk %}#page={{ page }}" target="_blank" class="text-primary underline underline-offset-2">Ouvrir le PDF à la page {{ page }} (nouvel onglet)</a>{% endif %}

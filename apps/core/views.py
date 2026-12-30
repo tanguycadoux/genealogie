@@ -1,4 +1,5 @@
-"""Pages HTML : accueil (recherche de personnes), fiche personne et pages des affichages.
+"""Pages HTML : accueil (recherche de personnes), fiche personne, page d'un document et pages
+des affichages.
 
 Les pages lisent l'arbre par les services du domaine (`apps.genealogy.services`) ; elles
 ne lisent un modèle directement que pour un objet seul (une personne par sa clé) ou une
@@ -14,11 +15,12 @@ from django.urls import reverse
 from django.utils.text import slugify
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 
+from apps.documents import services as document_services
 from apps.documents import thumbnails
 from apps.documents.files import CONTENT_TYPES, thumbnail_name
-from apps.documents.models import Document
+from apps.documents.models import Document, DocumentPerson
 from apps.genealogy import services
-from apps.genealogy.models import Person
+from apps.genealogy.models import Event, Person
 
 # Nombre de résultats affichés par la recherche ; au-delà, on invite à préciser.
 SEARCH_LIMIT = 50
@@ -46,6 +48,8 @@ MAP_BRANCHES = ("ascendants", "descendants")
 # Fond de carte : les tuiles d'OpenStreetMap, seule ressource que le navigateur demande
 # à l'extérieur (voir docs/architecture.md, « Le fond de carte »).
 MAP_TILES_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+# Numéro de page maximal accepté par ``?page=`` sur la page d'un document.
+DOCUMENT_MAX_PAGE = 100_000
 
 
 def home(request):
@@ -88,14 +92,97 @@ def displays(person: Person) -> list[Display]:
     ]
 
 
+def _role_labels(roles) -> str:
+    return ", ".join(DocumentPerson.Role(role).label for role in roles)
+
+
 def person(request, person_id):
     """Fiche d'une personne : identité, événements, parents, fratrie, unions et enfants,
-    sources. Nombre de requêtes SQL fixe (voir :func:`services.person_profile`)."""
+    documents, sources. Nombre de requêtes SQL fixe (voir :func:`services.person_profile`,
+    plus deux pour les documents)."""
     subject = get_object_or_404(Person, pk=person_id)
+    profile = services.person_profile(subject)
+    documents = [
+        (entry.document, _role_labels(entry.roles))
+        for entry in document_services.person_documents(subject)
+    ]
+    found = document_services.citation_documents(profile.citations)
+    citations = [(citation, found.get(citation.pk)) for citation in profile.citations]
     return render(
         request,
         "core/person.html",
-        {"profile": services.person_profile(subject), "displays": displays(subject)},
+        {
+            "profile": profile,
+            "displays": displays(subject),
+            "documents": documents,
+            "citations": citations,
+        },
+    )
+
+
+@dataclass(frozen=True)
+class Fact:
+    """Ce qu'un document prouve ou illustre : un événement, une union ou une personne."""
+
+    event: Event | None
+    persons: list[Person]  # le sujet, ou les partenaires connus de l'union
+    is_union: bool
+    page: int | None = None
+    confidence: str = ""
+
+
+def _fact(*, event=None, union=None, person=None, **details) -> Fact:
+    if event is not None:
+        union, person = event.union, event.person
+    persons = [union.partner1, union.partner2] if union is not None else [person]
+    return Fact(event, [p for p in persons if p is not None], union is not None, **details)
+
+
+def document_page(request, document_id):
+    """Page d'un document : visionneuse (image zoomable ou PDF intégré, ouvert à la page
+    ``?page=``), métadonnées, transcription, personnes liées, ce qu'il prouve et illustre.
+    Nombre de requêtes SQL fixe."""
+    document = get_object_or_404(Document.objects.select_related("source"), pk=document_id)
+
+    people: dict[int, tuple[Person, list[str]]] = {}
+    for link in document_services.document_persons(document):
+        people.setdefault(link.person_id, (link.person, []))[1].append(link.role)
+    services.load_main_events(person for person, _ in people.values())
+
+    proofs = []
+    for evidence in document_services.document_evidences(document):
+        citation = evidence.citation
+        proofs.append(
+            _fact(
+                event=citation.event,
+                union=citation.union,
+                person=citation.person,
+                page=evidence.page,
+                confidence=(
+                    "" if citation.confidence is None else citation.get_confidence_display()
+                ),
+            )
+        )
+    events, unions = document_services.document_illustrations(document)
+    illustrations = [_fact(event=e) for e in events] + [_fact(union=u) for u in unions]
+
+    file_url = reverse("core:document_file", args=[document.pk])
+    page = None
+    if document.is_pdf:
+        page = _bounded_int(request.GET.get("page", ""), 1, DOCUMENT_MAX_PAGE)
+    return render(
+        request,
+        "core/document.html",
+        {
+            "document": document,
+            "file_url": file_url,
+            "viewer_url": f"{file_url}#page={page}" if page else file_url,
+            "page": page,
+            "has_file": bool(document.file) and document.file.storage.exists(document.file.name),
+            "people": [(person, _role_labels(roles)) for person, roles in people.values()],
+            "proofs": proofs,
+            "illustrations": illustrations,
+        },
     )
 
 
@@ -278,7 +365,7 @@ def migrations(request, person_id=None):
     return render(request, "core/migrations.html", context)
 
 
-@xframe_options_sameorigin  # la page du document l'affichera dans un cadre (#24)
+@xframe_options_sameorigin  # la page du document l'affiche dans un cadre
 def document_file(request, document_id):
     """Le fichier d'un document.
 

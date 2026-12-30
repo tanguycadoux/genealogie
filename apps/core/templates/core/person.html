@@ -132,14 +132,37 @@
       </section>
     {% endif %}
 
+    <section aria-labelledby="documents" class="flex flex-col gap-3">
+      <h2 id="documents" class="flex items-center gap-2 text-xl font-medium">
+        {% include "components/icon.html" with name="description" class="text-primary" only %}
+        Documents
+      </h2>
+      {% if documents %}
+        <ul class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+          {% for document, roles in documents %}
+            <li class="flex">
+              <a href="{% url 'core:document' document.pk %}" class="flex w-full flex-col gap-2 rounded-xl border border-outline-variant bg-surface-container-low p-3 hover:bg-surface-container-high">
+                <img src="{% url 'core:document_thumbnail' document.pk %}" alt="" loading="lazy" class="h-40 w-full rounded-lg bg-surface-container object-contain">
+                <span class="font-medium text-primary">{{ document.title }}</span>
+                {% if document.date %}<span class="text-sm text-on-surface-variant">{{ document.date }}</span>{% endif %}
+                <span class="text-sm text-on-surface-variant">{{ roles }}</span>
+              </a>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-on-surface-variant">Aucun document.</p>
+      {% endif %}
+    </section>
+
     <section aria-labelledby="sources" class="flex flex-col gap-3">
       <h2 id="sources" class="flex items-center gap-2 text-xl font-medium">
         {% include "components/icon.html" with name="menu_book" class="text-primary" only %}
         Sources
       </h2>
-      {% if profile.citations %}
+      {% if citations %}
         <ul class="flex flex-col gap-3">
-          {% for citation in profile.citations %}
+          {% for citation, proof in citations %}
             <li class="flex flex-col gap-1 rounded-xl border border-outline-variant bg-surface-container-low px-4 py-3">
               <p class="font-medium">{{ citation.source }}{% if citation.page %}, <span class="font-normal">{{ citation.page }}</span>{% endif %}</p>
               <p class="text-sm text-on-surface-variant">
@@ -150,6 +173,11 @@
                 <p class="text-sm text-on-surface-variant">{{ citation.source.repository }}{% if citation.source.repository and citation.source.call_number %}, {% endif %}{% if citation.source.call_number %}cote {{ citation.source.call_number }}{% endif %}</p>
               {% endif %}
               {% if citation.text %}<blockquote class="border-l-2 border-outline-variant pl-3 text-sm">{{ citation.text|linebreaksbr }}</blockquote>{% endif %}
+              {% if proof %}
+                <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                  {% include "core/includes/document_link.html" with document=proof.document page=proof.page only %}
+                </p>
+              {% endif %}
               {% if citation.source.url %}
                 <div>{% include "components/button.html" with label="Consulter la source" href=citation.source.url variant="text" icon="link" only %}</div>
               {% endif %}

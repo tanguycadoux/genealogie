@@ -137,3 +137,28 @@ def document_persons(document: Document) -> list[DocumentPerson]:
 def document_evidences(document: Document) -> list[Evidence]:
     """Ce que prouve un document, par page, avec le sujet de chaque citation chargé."""
     return list(document.evidences.select_related("citation__source", "citation__event", *_SUBJECT))
+
+
+@dataclass(frozen=True)
+class CitationDocument:
+    document: Document
+    page: int | None  # page du PDF
+
+
+def citation_documents(citations: list[Citation]) -> dict[int, CitationDocument]:
+    """Le document et la page de chaque citation qui en a un, par identifiant de citation.
+
+    Une requête, aucune sans citation.
+    """
+    if not citations:
+        return {}
+    evidences = Evidence.objects.filter(citation__in=citations).select_related("document")
+    return {e.citation_id: CitationDocument(e.document, e.page) for e in evidences}
+
+
+def document_illustrations(document: Document) -> tuple[list[Event], list[Union]]:
+    """Les événements et les unions qu'un document illustre (sans les prouver), leurs
+    personnes chargées. Deux requêtes."""
+    events = document.events.select_related("person", *_UNION).order_by("date_sort", "pk")
+    unions = document.unions.select_related("partner1", "partner2").order_by("pk")
+    return list(events), list(unions)
