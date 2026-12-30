@@ -15,6 +15,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 env = environ.Env(
     DEBUG=(bool, False),
     ALLOWED_HOSTS=(list, ["localhost", "127.0.0.1", "[::1]"]),
+    MEDIA_ROOT=(str, ""),
+    DOCUMENT_MAX_SIZE_MB=(int, 50),
 )
 environ.Env.read_env(BASE_DIR / ".env")
 
@@ -40,6 +42,7 @@ INSTALLED_APPS = [
     "apps.gedcom",
     "apps.api",
     "apps.layouts",
+    "apps.documents",
     # Après apps.genealogy : son admin étend celle des lieux.
     "apps.geocoding",
 ]
@@ -111,6 +114,13 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 # déclarer « .js » en text/plain : le navigateur refuserait alors les modules JavaScript.
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
+
+
+# Documents (scans, PDF). Aucune URL publique : une vue de l'application sert les fichiers.
+# Un chemin relatif part de la racine du projet.
+
+MEDIA_ROOT = BASE_DIR / (env("MEDIA_ROOT") or "media")
+DOCUMENT_MAX_SIZE_MB = env("DOCUMENT_MAX_SIZE_MB")
 
 
 # Courriels : affichés dans la console (outil local, aucun envoi réel).

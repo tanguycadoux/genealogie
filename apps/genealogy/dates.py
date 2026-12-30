@@ -464,6 +464,8 @@ _PREFIX_RE = re.compile(
 
 _BETWEEN_RE = re.compile(r"entre (?P<a>.+) et (?P<b>.+)")
 _FROM_TO_RE = re.compile(r"(?:du |de |d')(?P<a>.+?) (?:au|a) (?P<b>.+)")
+# « 1900-1909 » : une période. Sans ambiguïté avec « 1901-03 », dont le mois a deux chiffres.
+_YEAR_SPAN_RE = re.compile(r"(?P<a>\d{4}) ?[-–] ?(?P<b>\d{4})")
 _FROM_RE = re.compile(r"(?:a partir (?:du |de |d')|depuis (?:le )?)(?P<a>.+)")
 _TO_RE = re.compile(r"jusqu' ?(?:au|a|en) (?P<a>.+)")
 
@@ -474,7 +476,7 @@ _ISO_RE = re.compile(r"(?P<year>\d{4})-(?P<month>\d{1,2})(?:-(?P<day>\d{1,2}))?"
 
 _EXAMPLES = (
     "12 mars 1901, mars 1901, 1901, 12/03/1901, 1901-03-12, vers 1850, avant 1900, "
-    "après 1820, entre 1820 et 1825, de 1820 à 1825"
+    "après 1820, entre 1820 et 1825, de 1820 à 1825 (ou 1820-1825)"
 )
 
 
@@ -497,7 +499,7 @@ def parse_date(text: str) -> GenealogicalDate:
 def _parse_normalized(s: str) -> GenealogicalDate:
     if m := _BETWEEN_RE.fullmatch(s):
         return GenealogicalDate(Qualifier.BETWEEN, _point(m["a"]), _point(m["b"]))
-    if m := _FROM_TO_RE.fullmatch(s):
+    if m := _FROM_TO_RE.fullmatch(s) or _YEAR_SPAN_RE.fullmatch(s):
         return GenealogicalDate(Qualifier.FROM_TO, _point(m["a"]), _point(m["b"]))
     if m := _FROM_RE.fullmatch(s):
         return GenealogicalDate(Qualifier.FROM, _point(m["a"]))

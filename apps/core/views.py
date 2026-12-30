@@ -7,9 +7,14 @@ liste simple (la recherche par le nom).
 
 from dataclasses import dataclass
 
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
+from django.utils.text import slugify
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 
+from apps.documents.files import CONTENT_TYPES
+from apps.documents.models import Document
 from apps.genealogy import services
 from apps.genealogy.models import Person
 
@@ -269,3 +274,23 @@ def migrations(request, person_id=None):
     """
     context = _map_context(request, person_id, "core:migrations_person", "core:migrations")
     return render(request, "core/migrations.html", context)
+
+
+@xframe_options_sameorigin  # la page du document l'affichera dans un cadre (#24)
+def document_file(request, document_id):
+    """Le fichier d'un document.
+
+    C'est le seul chemin vers les fichiers : rien n'est servi depuis MEDIA_ROOT, pour
+    qu'une future page de connexion les protège comme le reste.
+    """
+    document = get_object_or_404(Document, pk=document_id)
+    extension = document.file.name.rsplit(".", 1)[-1]
+    try:
+        content = document.file.open("rb")
+    except FileNotFoundError:
+        raise Http404("Le fichier de ce document est introuvable.") from None
+    return FileResponse(
+        content,
+        content_type=CONTENT_TYPES.get(extension, "application/octet-stream"),
+        filename=f"{slugify(document.title) or 'document'}.{extension}",
+    )

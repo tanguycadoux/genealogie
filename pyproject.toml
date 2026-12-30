@@ -32,8 +32,7 @@ testpaths = ["apps"]
 addopts = "--strict-markers"
 
 # Règles de dépendances entre applications, vérifiées par `lint-imports`
-# (voir docs/architecture.md). Une couche entre parenthèses est facultative :
-# la règle s'appliquera dès que l'application existera.
+# (voir docs/architecture.md).
 [tool.importlinter]
 root_packages = ["apps", "config"]
 # Nécessaire pour interdire un paquet externe (Django) à un module.
@@ -44,7 +43,7 @@ name = "Couches : domaine en bas, applications utilisatrices indépendantes entr
 type = "layers"
 layers = [
     "apps.core | apps.api | apps.gedcom | apps.geocoding",
-    "(apps.documents) | apps.layouts",
+    "apps.documents | apps.layouts",
     "apps.genealogy",
 ]
 
