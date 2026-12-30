@@ -6,6 +6,7 @@ type annoncé par le navigateur.
 
 import logging
 import uuid
+from pathlib import PurePosixPath
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -14,6 +15,8 @@ logger = logging.getLogger(__name__)
 
 # Dossier des documents, sous MEDIA_ROOT.
 FOLDER = "documents"
+# Dossier de leurs vignettes (voir apps.documents.thumbnails).
+THUMBNAIL_FOLDER = "thumbnails"
 
 # Extension donnée au fichier enregistré → type MIME servi.
 CONTENT_TYPES = {
@@ -67,13 +70,20 @@ def upload_to(document, filename: str) -> str:
     return f"{FOLDER}/{uuid.uuid4().hex}.{extension}"
 
 
+def thumbnail_name(name: str) -> str:
+    """Nom de la vignette du fichier ``name``."""
+    return f"{THUMBNAIL_FOLDER}/{PurePosixPath(name).stem}.jpg"
+
+
 def delete_file(storage, name: str) -> None:
-    """Supprime un fichier devenu inutile, sans faire échouer l'opération en cours.
+    """Supprime un fichier devenu inutile et sa vignette, sans faire échouer l'opération
+    en cours.
 
     Sous Windows, un fichier encore ouvert (en cours de lecture) ne peut pas être
     supprimé : il reste alors sur le disque, et le journal le signale.
     """
-    try:
-        storage.delete(name)
-    except OSError:
-        logger.warning("Fichier de document non supprimé : %s", name, exc_info=True)
+    for target in (name, thumbnail_name(name)):
+        try:
+            storage.delete(target)
+        except OSError:
+            logger.warning("Fichier de document non supprimé : %s", target, exc_info=True)
