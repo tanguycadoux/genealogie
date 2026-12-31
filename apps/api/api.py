@@ -67,6 +67,9 @@ WRITE_AUTH = CsrfProtected(AUTH)
 DEFAULT_ANCESTORS = 3
 DEFAULT_DESCENDANTS = 3
 MAX_GENERATIONS = 10
+#: Ascendants de l'arbre au plus : assez pour les demander tous (l'éventail, #69). Le
+#: parcours s'arrête à la dernière génération connue.
+MAX_ANCESTORS = 50
 
 #: Générations de descendants par défaut de la frise (au plus : MAX_GENERATIONS).
 DEFAULT_TIMELINE_DESCENDANTS = 3
@@ -295,7 +298,7 @@ def tree(
     ascendants: int = Query(
         DEFAULT_ANCESTORS,
         ge=0,
-        le=MAX_GENERATIONS,
+        le=MAX_ANCESTORS,
         description="Générations d'ascendants (0 : aucun).",
     ),
     descendants: int = Query(

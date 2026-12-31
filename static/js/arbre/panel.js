@@ -9,7 +9,7 @@
 // dessus (feuille) : c'est le gabarit qui en décide, par ses classes.
 
 import { urlFor } from "../shared/api.js";
-import { eventLine, sexLabel, siblingLabel } from "../shared/people.js";
+import { eventLine, filiationLabel, sexLabel, siblingLabel } from "../shared/people.js";
 
 /** « 1 génération au-dessus », « 2 générations au-dessous »… pour une génération du contrat. */
 function generationLabel(generation) {
@@ -47,8 +47,13 @@ export function createPanel(find, config, { onCenter, onClose, onKinship }) {
   ui.kinship?.addEventListener("click", () => current && onKinship(current));
 
   /** Lignes sur la place de la personne dans l'arbre affiché. */
-  function placeLines(person, central, places) {
-    if (central) return ["Personne centrale de l'arbre."];
+  function placeLines(person, central, places, others) {
+    // Éventail : les parents qui n'y ont pas de place (adoption, par exemple).
+    const extra = others.map(
+      ({ person: parent, kind }) =>
+        `Autre parent : ${parent.display_name} (filiation ${filiationLabel(kind)}).`,
+    );
+    if (central) return ["Personne centrale de l'arbre.", ...extra];
     const lines = [];
     const sibling = siblingLabel(person.sibling, person.sex);
     if (sibling) lines.push(`${sibling} de la personne centrale.`);
@@ -67,7 +72,7 @@ export function createPanel(find, config, { onCenter, onClose, onKinship }) {
     } else if (person.implex) {
       lines.push("Implexe : elle est atteinte par plusieurs chemins.");
     }
-    return lines;
+    return [...lines, ...extra];
   }
 
   function paragraphs(lines) {
@@ -83,7 +88,7 @@ export function createPanel(find, config, { onCenter, onClose, onKinship }) {
    * c'est la personne centrale ; `places` : nombre de cartes de la personne ; `focus` :
    * donner le focus au titre du panneau.
    */
-  function show(person, { central, places, focus }) {
+  function show(person, { central, places, others = [], focus }) {
     current = person;
     root.removeAttribute("data-blank");
     ui.name.textContent = person.display_name;
@@ -92,7 +97,7 @@ export function createPanel(find, config, { onCenter, onClose, onKinship }) {
       const rows = [eventLine(person.birth), eventLine(person.death)].filter(Boolean);
       ui.events.replaceChildren(...paragraphs(rows.length ? rows : ["Naissance et décès inconnus"]));
     }
-    if (ui.place) ui.place.replaceChildren(...paragraphs(placeLines(person, central, places)));
+    if (ui.place) ui.place.replaceChildren(...paragraphs(placeLines(person, central, places, others)));
     if (ui.link) ui.link.href = urlFor(config.personUrl, person.id);
     if (ui.map && config.mapUrl) ui.map.href = urlFor(config.mapUrl, person.id);
     if (ui.network && config.networkUrl) ui.network.href = urlFor(config.networkUrl, person.id);
