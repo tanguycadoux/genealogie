@@ -1,6 +1,7 @@
 // Panneau de l'arbre : le résumé de la personne sélectionnée (identité, naissance,
 // décès, place dans l'arbre) et ses actions : centrer l'arbre sur elle, ouvrir sa fiche,
-// voir son réseau.
+// voir son réseau, chercher son
+// lien de parenté.
 //
 // Le balisage du panneau est dans la page (éléments [data-role="panel…"], voir
 // apps/core/templates/core/tree.html) ; ce module le remplit et y branche les
@@ -20,10 +21,10 @@ function generationLabel(generation) {
 
 /**
  * Branche le panneau. `find(name)` trouve un élément [data-role=name] du point de
- * montage. Rappels : `onCenter(person)`, `onClose()`. Renvoie null s'il n'y a pas de
- * panneau.
+ * montage. Rappels : `onCenter(person)`, `onClose()`,
+ * `onKinship(person)` (lien de parenté). Renvoie null s'il n'y a pas de panneau.
  */
-export function createPanel(find, config, { onCenter, onClose }) {
+export function createPanel(find, config, { onCenter, onClose, onKinship }) {
   const root = find("panel");
   if (!root) return null;
   const ui = {
@@ -37,11 +38,13 @@ export function createPanel(find, config, { onCenter, onClose }) {
     map: find("panel-map")?.querySelector("a"),
     network: find("panel-network")?.querySelector("a"),
     timeline: find("panel-timeline")?.querySelector("a"),
+    kinship: find("panel-kinship")?.querySelector("button"),
   };
   let current = null;
 
   ui.close?.addEventListener("click", () => onClose());
   ui.center?.addEventListener("click", () => current && onCenter(current));
+  ui.kinship?.addEventListener("click", () => current && onKinship(current));
 
   /** Lignes sur la place de la personne dans l'arbre affiché. */
   function placeLines(person, central, places) {
@@ -82,6 +85,7 @@ export function createPanel(find, config, { onCenter, onClose }) {
    */
   function show(person, { central, places, focus }) {
     current = person;
+    root.removeAttribute("data-blank");
     ui.name.textContent = person.display_name;
     if (ui.sex) ui.sex.textContent = sexLabel(person.sex);
     if (ui.events) {
@@ -100,10 +104,17 @@ export function createPanel(find, config, { onCenter, onClose }) {
     if (focus) ui.name.focus();
   }
 
+  /** La carte sans personne de l'arbre : il n'en reste que le lien de parenté. */
+  function showBlank() {
+    current = null;
+    root.setAttribute("data-blank", "");
+    root.hidden = false;
+  }
+
   function hide() {
     current = null;
     root.hidden = true;
   }
 
-  return { show, hide };
+  return { show, showBlank, hide };
 }

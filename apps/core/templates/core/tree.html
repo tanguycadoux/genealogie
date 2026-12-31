@@ -26,6 +26,8 @@
     data-network-url    gabarit de l'URL du graphe en réseau d'une personne (/reseau/{id}/)
     data-timeline-url   gabarit de l'URL de la frise d'une personne (/frise/{id}/)
     data-map-url        gabarit de l'URL de la carte d'une personne (/carte/{id}/)
+    data-kinship        gabarit de l'URL de l'API du lien de parenté, avec {id} et {other}
+    data-person-api     gabarit de l'URL de l'API d'une personne (/api/v1/personnes/{id})
   Les éléments marqués data-role (titre, commandes, arbre…) sont facultatifs : le module
   les remplit ou les branche s'ils sont présents. Ceux qui n'ont de sens qu'avec
   JavaScript sont cachés (hidden) ; le module les montre.
@@ -45,7 +47,9 @@
            data-empty-url="{{ mount.empty_url }}"
            data-network-url="{{ mount.network_url }}"
            data-timeline-url="{{ mount.timeline_url }}"
-           data-map-url="{{ mount.map_url }}">
+           data-map-url="{{ mount.map_url }}"
+           data-kinship="{{ mount.kinship }}"
+           data-person-api="{{ mount.person_api }}">
     <header class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <div class="flex flex-col gap-0.5">
         <h1 class="text-2xl font-normal" data-role="title">{% if subject %}Arbre · {{ subject }}{% else %}Arbre{% endif %}</h1>
@@ -106,6 +110,7 @@
           Frères et sœurs
         </label>
         <span data-role="root">{% include "components/button.html" with label="Personne centrale" icon="center_focus_strong" variant="text" only %}</span>
+        <span data-role="kinship-open">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="outlined" only %}</span>
         <span data-role="fit">{% include "components/button.html" with label="Tout voir" icon="fit_screen" variant="text" only %}</span>
       </div>
     </div>
@@ -144,8 +149,8 @@
     sélection (au départ, l'accueil et le réseau entier : jamais de lien mort).
     {% endcomment %}
     <aside id="arbre-panneau" aria-labelledby="arbre-panneau-titre" data-role="panel" hidden
-           class="fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-4 overflow-y-auto rounded-t-2xl border-t border-outline-variant bg-surface-container-low p-4 shadow-lg lg:static lg:z-auto lg:max-h-none lg:w-80 lg:shrink-0 lg:rounded-xl lg:border lg:shadow-none lg:contain-size">
-      <div class="flex items-start justify-between gap-2">
+           class="[&[data-blank]_[data-person-part]]:hidden [&:not([data-blank])_[data-slot=de]]:hidden [&:not([data-blank])_[data-role=kinship-close]]:hidden fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-4 overflow-y-auto rounded-t-2xl border-t border-outline-variant bg-surface-container-low p-4 shadow-lg lg:static lg:z-auto lg:max-h-none lg:w-80 lg:shrink-0 lg:rounded-xl lg:border lg:shadow-none lg:contain-size">
+      <div class="flex items-start justify-between gap-2" data-person-part>
         <div class="flex flex-col gap-0.5">
           <h2 id="arbre-panneau-titre" tabindex="-1" data-role="panel-name" class="text-xl font-medium outline-none">Personne sélectionnée</h2>
           <p class="text-sm text-on-surface-variant" data-role="panel-sex"></p>
@@ -153,10 +158,10 @@
         <span data-role="panel-close">{% include "components/button.html" with label="Fermer" icon="close" variant="text" only %}</span>
       </div>
 
-      <div class="flex flex-col gap-0.5 text-sm" data-role="panel-events"></div>
-      <div class="flex flex-col gap-0.5 text-sm text-on-surface-variant" data-role="panel-place"></div>
+      <div class="flex flex-col gap-0.5 text-sm" data-role="panel-events" data-person-part></div>
+      <div class="flex flex-col gap-0.5 text-sm text-on-surface-variant" data-role="panel-place" data-person-part></div>
 
-      <div class="flex flex-wrap gap-2">
+      <div class="flex flex-wrap gap-2" data-person-part>
         <span data-role="panel-center">{% include "components/button.html" with label="Centrer l'arbre ici" icon="center_focus_strong" only %}</span>
         {% url "core:home" as placeholder_url %}
         <span data-role="panel-link">{% include "components/button.html" with label="Ouvrir la fiche" icon="person" href=placeholder_url variant="tonal" only %}</span>
@@ -166,6 +171,15 @@
         <span data-role="panel-timeline">{% include "components/button.html" with label="Frise" icon="timeline" href=timeline_url variant="outlined" only %}</span>
         {% url "core:map" as map_placeholder_url %}
         <span data-role="panel-map">{% include "components/button.html" with label="Carte" icon="map" href=map_placeholder_url variant="outlined" only %}</span>
+        <span data-role="panel-kinship">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="outlined" only %}</span>
+      </div>
+
+      {# Sous ce qui concerne la première personne : ce qui concerne les deux. #}
+      {% include "core/includes/kinship.html" only %}
+      {# Le chemin sort de l'arbre affiché : les personnes ne sont pas ajoutées au dessin. #}
+      <div class="flex shrink-0 flex-col items-start gap-2" data-role="kinship-missing" hidden>
+        <p class="text-sm text-on-surface-variant" data-role="kinship-missing-text" role="status"></p>
+        <span data-role="kinship-network">{% include "components/button.html" with label="Voir le chemin sur le réseau" icon="hub" href=network_url variant="tonal" only %}</span>
       </div>
     </aside>
     </div>
@@ -174,7 +188,9 @@
       Ascendants au-dessus, descendants au-dessous ; un point entre deux personnes marque leur
       union, d'où partent leurs enfants. Cliquez sur une personne (ou Entrée au clavier) pour
       afficher son résumé ; double-cliquez (ou « Centrer l'arbre ici ») pour centrer l'arbre
-      sur elle. Échap ou un clic sur le fond ferme le résumé. Molette ou pincement pour
+      sur elle. Échap ou un clic sur le fond ferme le résumé et le lien de parenté. Ctrl+clic
+      (Cmd sur Mac) sur deux personnes donne leur lien de parenté ; le lien ouvert, un clic change
+      la première personne, un Ctrl+clic la seconde. Molette ou pincement pour
       zoomer, glisser le fond pour se déplacer ; « Personne centrale » et « Tout voir »
       recentrent la vue.
     </p>
