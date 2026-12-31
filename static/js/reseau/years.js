@@ -1,30 +1,20 @@
 // Le temps dans le graphe en réseau : l'année en cours est au centre du plan (l'origine),
 // et chaque personne est à une distance proportionnelle aux années écoulées depuis sa
 // naissance. Ce module donne à chaque nœud cette distance, et une place de départ sur
-// son cercle. Aucune dépendance : fonctions pures, comme graph.js.
+// son cercle. Fonctions pures, comme graph.js.
+
+import { estimateBirthYears, GENERATION, mean } from "../shared/birth-years.js";
 
 /** Longueur d'une année, en unités du dessin. */
 export const YEAR_LENGTH = 4;
-/** Écart supposé entre un parent et son enfant, pour estimer une naissance inconnue. */
-const GENERATION = 30;
-/** Durée de vie supposée, quand seul le décès est connu. */
-const LIFESPAN = 60;
 /** Longueur d'arc prévue au départ pour chaque extrémité de branche. */
 const ARC = 120;
 /** Une union est en deçà de ses partenaires, du côté de leurs enfants. */
 const UNION_GAP = 25;
 
-const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
-
 /** Distance au centre d'une année ; une année à venir est au centre. */
 export function radiusOf(year, currentYear) {
   return Math.max(0, currentYear - year) * YEAR_LENGTH;
-}
-
-/** Année d'une date du contrat, au milieu de ses bornes ; null si elle n'en a pas. */
-function yearOf(date) {
-  const bounds = [date?.min, date?.max].filter(Boolean).map((bound) => Number.parseInt(bound, 10));
-  return bounds.length ? mean(bounds) : null;
 }
 
 /**
@@ -44,42 +34,10 @@ export function setRadii(nodes, links, currentYear) {
     else families.get(link.source).children.push(byId.get(link.target));
   }
 
-  const years = new Map(); // nœud de personne → année de naissance, connue ou estimée
-  for (const node of persons) {
-    const year = yearOf(node.person.birth?.date);
-    if (year !== null) years.set(node, year);
-  }
-  const known = (list) => list.filter((node) => years.has(node)).map((node) => years.get(node));
-  /** Année des partenaires d'une union, d'après eux et leurs enfants ; null sans repère. */
-  function partnersYear({ partners, children }) {
-    const hints = [...known(partners), ...known(children).map((year) => year - GENERATION)];
-    return hints.length ? mean(hints) : null;
-  }
-  function estimate() {
-    for (;;) {
-      const hints = new Map();
-      const hint = (node, year) => {
-        if (!years.has(node)) hints.set(node, [...(hints.get(node) ?? []), year]);
-      };
-      for (const family of families.values()) {
-        const year = partnersYear(family);
-        if (year === null) continue;
-        const siblings = known(family.children);
-        for (const node of family.partners) hint(node, year);
-        for (const node of family.children) {
-          hint(node, siblings.length ? mean(siblings) : year + GENERATION);
-        }
-      }
-      if (!hints.size) return;
-      for (const [node, values] of hints) years.set(node, mean(values));
-    }
-  }
-  estimate();
-  for (const node of persons) {
-    const death = yearOf(node.person.death?.date);
-    if (!years.has(node) && death !== null) years.set(node, death - LIFESPAN);
-  }
-  estimate();
+  const { years, partnersYear } = estimateBirthYears(
+    persons.map((node) => [node, node.person]),
+    [...families.values()],
+  );
 
   const oldest = Math.min(currentYear, ...years.values());
   for (const node of persons) {

@@ -38,6 +38,13 @@ TREE_MIN_GENERATIONS = 0
 TREE_MAX_GENERATIONS = 10
 # Valeurs de ``?fratrie=`` : la fratrie de la personne centrale est montrée par défaut.
 TREE_SIBLINGS = {"oui": True, "non": False}
+#: Vues de la page de l'arbre (``?vue=``) : la première par défaut.
+TREE_VIEWS = ("arbre", "eventail")
+#: Rayons de l'éventail (``?rayon=``) : le premier par défaut.
+FAN_RADII = ("generation", "naissance")
+#: Anneaux de l'éventail (``?generations=`` ; au plus : la limite des ascendants de l'API).
+FAN_MIN_GENERATIONS = 1
+FAN_MAX_GENERATIONS = 50
 # Générations d'ascendants et de descendants proposées par la frise (bornes de l'API).
 TIMELINE_MIN_GENERATIONS = 0
 TIMELINE_MAX_GENERATIONS = 10
@@ -348,7 +355,9 @@ def network(request, person_id=None):
 
 def tree(request, person_id=None):
     """Arbre classique centré sur une personne (``/arbre/<id>/?ascendants=N&descendants=N
-    &fratrie=oui|non``), ou choix de la personne (``/arbre/``).
+    &fratrie=oui|non``), ou choix de la personne (``/arbre/``). ``?vue=eventail`` montre
+    l'éventail des ancêtres, avec ``?generations=N`` (toutes par défaut) et
+    ``?rayon=generation|naissance``.
 
     Comme pour le réseau, la page ne fournit que le cadre et le point de montage
     (attributs ``data-*`` : URL de l'API et des pages, personne, réglages) ; l'arbre est
@@ -365,7 +374,15 @@ def tree(request, person_id=None):
         return "" if value is None else value
 
     siblings = TREE_SIBLINGS.get(request.GET.get("fratrie", ""), True)
+    view = request.GET.get("vue", "")
+    rings = _bounded_int(
+        request.GET.get("generations", ""), FAN_MIN_GENERATIONS, FAN_MAX_GENERATIONS
+    )
+    radius = request.GET.get("rayon", "")
     mount = {
+        "radius": radius if radius in FAN_RADII else FAN_RADII[0],
+        "view": view if view in TREE_VIEWS else TREE_VIEWS[0],
+        "generations": "" if rings is None else rings,
         "api": _url_template("api-v1:tree"),
         "search": reverse("api-v1:search"),
         "person": subject.pk if subject else "",

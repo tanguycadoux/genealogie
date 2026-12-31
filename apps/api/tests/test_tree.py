@@ -2,7 +2,7 @@
 
 import pytest
 
-from apps.api.api import MAX_GENERATIONS
+from apps.api.api import MAX_ANCESTORS, MAX_GENERATIONS
 from apps.genealogy.models import Event, Filiation, Person, Place, Union
 
 pytestmark = pytest.mark.django_db
@@ -202,13 +202,21 @@ def test_defaults_and_maximum(client):
     assert len(maximum["persons"]) == 2 * MAX_GENERATIONS + 1
 
 
+def test_all_ancestors_can_be_asked_for(client):
+    people = chain(MAX_GENERATIONS + 4)
+
+    tree = get_tree(client, people[-1], ascendants=MAX_ANCESTORS, descendants=0)
+
+    assert len(tree["persons"]) == len(people)
+
+
 # Erreurs
 
 
 @pytest.mark.parametrize(
     ("params", "parameter", "message"),
     [
-        ({"ascendants": "11"}, "ascendants", "doit être inférieur ou égal à 10."),
+        ({"ascendants": "51"}, "ascendants", "doit être inférieur ou égal à 50."),
         ({"descendants": "-1"}, "descendants", "doit être supérieur ou égal à 0."),
         ({"ascendants": "deux"}, "ascendants", "doit être un nombre entier."),
         ({"descendants": "1.5"}, "descendants", "doit être un nombre entier."),

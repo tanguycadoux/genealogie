@@ -19,6 +19,9 @@
     data-ancestors      générations d'ascendants (?ascendants=) ; vide : défaut de l'API
     data-descendants    générations de descendants (?descendants=) ; vide : défaut de l'API
     data-siblings       « oui » ou « non » (?fratrie=) : montrer la fratrie de la personne centrale
+    data-view           vue (?vue=) : « arbre » ou « eventail » (éventail des ancêtres)
+    data-generations    anneaux de l'éventail (?generations=) ; vide : tous
+    data-radius         rayon de l'éventail (?rayon=) : « generation » ou « naissance »
     data-min-generations, data-max-generations  bornes des réglages des générations
     data-person-url     gabarit de l'URL d'une fiche (/personnes/{id}/)
     data-page-url       gabarit de l'URL de cette page centrée sur une personne (/arbre/{id}/)
@@ -40,6 +43,9 @@
            data-ancestors="{{ mount.ancestors }}"
            data-descendants="{{ mount.descendants }}"
            data-siblings="{{ mount.siblings }}"
+           data-view="{{ mount.view }}"
+           data-generations="{{ mount.generations }}"
+           data-radius="{{ mount.radius }}"
            data-min-generations="{{ mount.min_generations }}"
            data-max-generations="{{ mount.max_generations }}"
            data-person-url="{{ mount.person_url }}"
@@ -87,7 +93,38 @@
       </form>
 
       <div class="flex flex-wrap items-end gap-3">
-        <div class="flex flex-col gap-1">
+        <fieldset class="flex flex-col gap-1" data-role="view">
+          <legend class="mb-1 text-sm font-medium text-on-surface-variant">Vue</legend>
+          <div class="flex h-10 overflow-hidden rounded-full border border-outline text-sm font-medium">
+            <label class="flex cursor-pointer items-center px-4 has-checked:bg-secondary-container has-checked:text-on-secondary-container has-focus-visible:underline">
+              <input type="radio" name="vue" value="arbre" class="sr-only"{% if mount.view == "arbre" %} checked{% endif %}>Arbre
+            </label>
+            <label class="flex cursor-pointer items-center border-l border-outline px-4 has-checked:bg-secondary-container has-checked:text-on-secondary-container has-focus-visible:underline">
+              <input type="radio" name="vue" value="eventail" class="sr-only"{% if mount.view == "eventail" %} checked{% endif %}>Éventail
+            </label>
+          </div>
+        </fieldset>
+        <fieldset class="flex flex-col gap-1" data-role="radius" data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>
+          <legend class="mb-1 text-sm font-medium text-on-surface-variant">Rayon</legend>
+          <div class="flex h-10 overflow-hidden rounded-full border border-outline text-sm font-medium">
+            <label class="flex cursor-pointer items-center px-4 has-checked:bg-secondary-container has-checked:text-on-secondary-container has-focus-visible:underline">
+              <input type="radio" name="rayon" value="generation" class="sr-only"{% if mount.radius == "generation" %} checked{% endif %}>Génération
+            </label>
+            <label class="flex cursor-pointer items-center border-l border-outline px-4 has-checked:bg-secondary-container has-checked:text-on-secondary-container has-focus-visible:underline">
+              <input type="radio" name="rayon" value="naissance" class="sr-only"{% if mount.radius == "naissance" %} checked{% endif %}>Naissance
+            </label>
+          </div>
+        </fieldset>
+        <div class="flex flex-col gap-1" data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>
+          <p class="text-sm font-medium text-on-surface-variant">
+            <label for="arbre-generations">Générations</label> :
+            <output for="arbre-generations" data-role="generations-value">{% if mount.generations != "" %}{{ mount.generations }}{% else %}toutes{% endif %}</output>
+          </p>
+          <input type="range" id="arbre-generations" min="1" max="{% if mount.generations != "" %}{{ mount.generations }}{% else %}1{% endif %}" step="1"
+                 value="{% if mount.generations != "" %}{{ mount.generations }}{% else %}1{% endif %}" data-role="generations"
+                 class="h-10 w-32 accent-primary">
+        </div>
+        <div class="flex flex-col gap-1" data-view-only="arbre"{% if mount.view != "arbre" %} hidden{% endif %}>
           <p class="text-sm font-medium text-on-surface-variant">
             <label for="arbre-ascendants">Ascendants</label> :
             <output for="arbre-ascendants" data-role="ancestors-value">{% if mount.ancestors != "" %}{{ mount.ancestors }}{% else %}–{% endif %}</output>
@@ -96,7 +133,7 @@
                  value="{% if mount.ancestors != "" %}{{ mount.ancestors }}{% else %}{{ mount.min_generations }}{% endif %}" data-role="ancestors"
                  class="h-10 w-32 accent-primary">
         </div>
-        <div class="flex flex-col gap-1">
+        <div class="flex flex-col gap-1" data-view-only="arbre"{% if mount.view != "arbre" %} hidden{% endif %}>
           <p class="text-sm font-medium text-on-surface-variant">
             <label for="arbre-descendants">Descendants</label> :
             <output for="arbre-descendants" data-role="descendants-value">{% if mount.descendants != "" %}{{ mount.descendants }}{% else %}–{% endif %}</output>
@@ -105,7 +142,7 @@
                  value="{% if mount.descendants != "" %}{{ mount.descendants }}{% else %}{{ mount.min_generations }}{% endif %}" data-role="descendants"
                  class="h-10 w-32 accent-primary">
         </div>
-        <label class="flex h-10 items-center gap-2 text-sm font-medium text-on-surface-variant">
+        <label class="flex h-10 items-center gap-2 text-sm font-medium text-on-surface-variant" data-view-only="arbre"{% if mount.view != "arbre" %} hidden{% endif %}>
           <input type="checkbox" data-role="siblings" class="size-4 accent-primary"{% if mount.siblings == "oui" %} checked{% endif %}>
           Frères et sœurs
         </label>
@@ -136,9 +173,37 @@
         <p class="flex items-center gap-2">
           <svg class="h-3 w-6" viewBox="0 0 24 12" aria-hidden="true"><line x1="0" y1="6" x2="24" y2="6" class="stroke-outline" stroke-width="1.5" stroke-dasharray="2 3"/></svg>Filiation de nature inconnue
         </p>
-        <p class="flex items-center gap-2">
+        <p class="flex items-center gap-2" data-view-only="arbre"{% if mount.view != "arbre" %} hidden{% endif %}>
           <svg class="h-3 w-6" viewBox="0 0 24 12" aria-hidden="true"><rect x="1" y="1" width="22" height="10" rx="2" class="fill-none stroke-outline" stroke-width="1.5" stroke-dasharray="3 2"/></svg>Implexe : autre place d'une personne (×2 : nombre de places)
         </p>
+        <p class="flex items-center gap-2" data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>
+          <svg class="h-3 w-6" viewBox="0 0 24 12" aria-hidden="true"><rect x="1" y="1" width="22" height="10" rx="2" class="fill-none stroke-outline" stroke-width="1.5" stroke-dasharray="3 2"/></svg>Case vide : parent à trouver
+        </p>
+        <p class="flex items-center gap-2" data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>
+          ×2 : présente à plusieurs places (implexe) · + : d'autres parents
+        </p>
+        {# Aide de l'arbre, montrée au survol du (?) ou quand il a le focus (clic, toucher, Tab). #}
+        <div class="group pointer-events-auto self-start" data-role="help" hidden>
+          <button type="button" aria-label="Aide sur l'arbre" aria-describedby="arbre-aide"
+                  class="flex rounded-full p-1 hover:bg-surface-container-high">
+            {% include "components/icon.html" with name="help" class="text-lg/none" %}
+          </button>
+          <p id="arbre-aide" role="tooltip"
+             class="glass invisible absolute bottom-full left-0 mb-1 max-h-64 w-80 max-w-[calc(100vw-3rem)] overflow-y-auto scroll-inset rounded-xl border border-outline-variant p-3 text-sm sm:max-h-none shadow-md group-hover:visible group-focus-within:visible sm:w-[30rem]">
+            <span data-view-only="arbre"{% if mount.view != "arbre" %} hidden{% endif %}>Ascendants au-dessus, descendants au-dessous ; un point entre deux personnes marque leur
+            union, d'où partent leurs enfants.</span>
+            <span data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>La personne centrale au milieu, ses ancêtres autour : côté du père à gauche, côté
+            de la mère à droite. Le rayon compte les générations, ou les années : le bord extérieur
+            d'une personne est alors à son année de naissance. Les noms des anneaux lointains se lisent en zoomant.</span>
+            Cliquez sur une personne (ou Entrée au clavier) pour
+            afficher son résumé ; double-cliquez (ou « Centrer l'arbre ici ») pour centrer l'arbre
+            sur elle. Échap ou un clic sur le fond ferme le résumé et le lien de parenté. Ctrl+clic
+            (Cmd sur Mac) sur deux personnes donne leur lien de parenté ; le lien ouvert, un clic change
+            la première personne, un Ctrl+clic la seconde. Molette ou pincement pour
+            zoomer, glisser le fond pour se déplacer ; « Personne centrale » et « Tout voir »
+            recentrent la vue.
+          </p>
+        </div>
       </div>
     </div>
 
@@ -183,16 +248,5 @@
       </div>
     </aside>
     </div>
-
-    <p class="text-sm text-on-surface-variant" data-role="help" hidden>
-      Ascendants au-dessus, descendants au-dessous ; un point entre deux personnes marque leur
-      union, d'où partent leurs enfants. Cliquez sur une personne (ou Entrée au clavier) pour
-      afficher son résumé ; double-cliquez (ou « Centrer l'arbre ici ») pour centrer l'arbre
-      sur elle. Échap ou un clic sur le fond ferme le résumé et le lien de parenté. Ctrl+clic
-      (Cmd sur Mac) sur deux personnes donne leur lien de parenté ; le lien ouvert, un clic change
-      la première personne, un Ctrl+clic la seconde. Molette ou pincement pour
-      zoomer, glisser le fond pour se déplacer ; « Personne centrale » et « Tout voir »
-      recentrent la vue.
-    </p>
   </section>
 {% endblock %}

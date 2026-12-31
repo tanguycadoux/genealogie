@@ -300,6 +300,9 @@ def test_tree_page_centered_on_a_person(client, django_assert_num_queries):
         "ancestors": "",
         "descendants": "",
         "siblings": "oui",
+        "view": "arbre",
+        "generations": "",
+        "radius": "generation",
         "min-generations": "0",
         "max-generations": "10",
         "person-url": "/personnes/{id}/",
@@ -342,6 +345,11 @@ def test_tree_page_without_a_person(client, django_assert_num_queries):
             {"ancestors": "", "descendants": "", "siblings": "oui"},
         ),
         ({"ascendants": "abc", "descendants": "2.5"}, {"ancestors": "", "descendants": ""}),
+        # Éventail des ancêtres.
+        ({"vue": "eventail", "generations": "6"}, {"view": "eventail", "generations": "6"}),
+        ({"vue": "autre", "generations": "0"}, {"view": "arbre", "generations": ""}),
+        ({"rayon": "naissance"}, {"radius": "naissance"}),
+        ({"rayon": "autre"}, {"radius": "generation"}),
     ],
 )
 def test_tree_page_passes_valid_settings_to_the_module(client, query, expected):

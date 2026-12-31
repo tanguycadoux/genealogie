@@ -1,4 +1,6 @@
-// Arbre classique (#16) : point d'entrée du module.
+// Arbre classique (#16) et éventail des ancêtres (#69), deux vues de la même page : point
+// d'entrée du module. La vue est dans l'adresse (?vue=eventail) ; en changer garde la
+// personne centrale, la sélection et le lien de parenté.
 //
 // Le module ne parle qu'à l'API (GET /api/v1/arbre/{id}, et /api/v1/personnes pour la
 // recherche). La page lui fournit un point de montage, l'élément [data-arbre], dont les
@@ -26,10 +28,18 @@ import { ApiError, getJSON, urlFor } from "../shared/api.js";
 import { createKinshipTool, readKinship, writeKinship } from "../shared/kinship.js";
 import { lifeDates } from "../shared/people.js";
 import { setUpSearch } from "../shared/search.js";
+import { layoutFan } from "./fan-layout.js";
+import { createFanView } from "./fan-view.js";
 import { layoutTree } from "./layout.js";
 import { createPanel } from "./panel.js";
 import { treePath } from "./path.js";
 import { createView } from "./view.js";
+
+const FAN = "eventail";
+// Rayon de l'éventail selon l'année de naissance (sinon selon la génération).
+const BY_BIRTH = "naissance";
+// Ascendants demandés à l'API pour l'éventail : tous (c'est le plus qu'elle accepte).
+const ALL_ANCESTORS = 50;
 
 for (const mount of document.querySelectorAll("[data-arbre]")) {
   start(mount);
@@ -72,6 +82,10 @@ function start(mount) {
     siblings: role("siblings"),
     root: role("root")?.querySelector("button"),
     fit: role("fit")?.querySelector("button"),
+    views: role("view"),
+    radius: role("radius"),
+    generations: role("generations"),
+    generationsValue: role("generations-value"),
     kinshipOpen: role("kinship-open")?.querySelector("button"),
     missing: role("kinship-missing"),
     missingText: role("kinship-missing-text"),
@@ -96,6 +110,9 @@ function start(mount) {
     ancestors: integer(mount.dataset.ancestors),
     descendants: integer(mount.dataset.descendants),
     siblings: mount.dataset.siblings !== "non",
+    view: mount.dataset.view === FAN ? FAN : "arbre",
+    generations: integer(mount.dataset.generations),
+    radius: mount.dataset.radius === BY_BIRTH ? BY_BIRTH : "generation",
     selection: integer(new URLSearchParams(location.search).get("selection")),
     ...readKinship(location.search),
   };
@@ -112,7 +129,7 @@ function start(mount) {
     navigate({ ...state, person: person.id, selection: null });
   };
 
-  const view = createView(ui.graph, {
+  const callbacks = {
     tooltip: ui.tooltip,
     panelId: ui.panel?.id,
     onSelect: (person, { add }) => choose(person, add),
@@ -122,7 +139,31 @@ function start(mount) {
     onBackground: () => {
       if (!kinship?.isAiming()) clear();
     },
-  });
+  };
+  // La vue dessinée (arbre ou éventail) : créée au premier chargement, remplacée quand on
+  // change de vue.
+  let view = null;
+  let viewKind = null;
+
+  function useView(kind) {
+    if (kind === viewKind) return;
+    view?.destroy();
+    view = (kind === FAN ? createFanView : createView)(ui.graph, callbacks);
+    viewKind = kind;
+  }
+
+  /** Montre les réglages, la légende et l'aide de la vue courante. */
+  function showViewParts() {
+    for (const part of mount.querySelectorAll("[data-view-only]")) {
+      part.hidden = part.dataset.viewOnly !== state.view;
+    }
+    for (const input of ui.views?.querySelectorAll("input") ?? []) {
+      input.checked = input.value === state.view;
+    }
+    for (const input of ui.radius?.querySelectorAll("input") ?? []) {
+      input.checked = input.value === state.radius;
+    }
+  }
 
   const panel = createPanel(role, config, {
     onCenter: center,
@@ -142,13 +183,18 @@ function start(mount) {
     },
     // Un nom du chemin : l'arbre le désigne, s'il y est.
     onSelect: (person) => {
-      if (card(person.id)) view.focusPerson(person.id);
-      else setStatus(`${person.display_name} n'est pas dans cet arbre.`);
+      if (card(person.id)) view?.focusPerson(person.id);
+      else setStatus(`${person.display_name} n'est pas dans ${drawing()}.`);
     },
   });
   if (!kinship) {
     role("kinship-open")?.setAttribute("hidden", "");
     role("panel-kinship")?.setAttribute("hidden", "");
+  }
+
+  /** « cet arbre » ou « cet éventail », pour les messages. */
+  function drawing() {
+    return state.view === FAN ? "cet éventail" : "cet arbre";
   }
 
   /** La (première) carte d'une personne de l'arbre affiché ; undefined si elle n'y est pas. */
@@ -202,12 +248,16 @@ function start(mount) {
     else if (first !== person.id) kinship.set({ de: first, a: person.id }, { notify: true });
   }
 
-  function pageUrl({ person, ancestors, descendants, siblings, selection, de, a }) {
+  function pageUrl(next) {
+    const { person, ancestors, descendants, siblings, selection, de, a } = next;
     if (person === null) return config.emptyUrl;
     const params = new URLSearchParams();
     if (ancestors !== null) params.set("ascendants", ancestors);
     if (descendants !== null) params.set("descendants", descendants);
     if (!siblings) params.set("fratrie", "non");
+    if (next.view === FAN) params.set("vue", FAN);
+    if (next.generations !== null) params.set("generations", next.generations);
+    if (next.radius === BY_BIRTH) params.set("rayon", BY_BIRTH);
     if (selection !== null) params.set("selection", selection);
     writeKinship(params, { de, a });
     const url = urlFor(config.pageUrl, person);
@@ -227,23 +277,24 @@ function start(mount) {
     state = { ...state, selection: personId };
     history.replaceState(state, "", pageUrl(state));
     showSelection(focus);
-    if (personId === null && previous !== null && focus) view.focusPerson(previous);
+    if (personId === null && previous !== null && focus) view?.focusPerson(previous);
   }
 
   function showSelection(focus) {
     const person = state.selection !== null ? card(state.selection) : null;
     if (!person) {
-      view.select(null);
+      view?.select(null);
       if (kinship?.isOpen()) panel?.showBlank();
       else panel?.hide();
       return;
     }
-    view.select(person.person.id);
+    view?.select(person.person.id);
     const button = role("panel-kinship");
     if (button) button.hidden = !kinship || kinship.isOpen();
     panel?.show(person.person, {
       central: person.person.id === tree.root,
       places: person.places,
+      others: person.others,
       focus,
     });
   }
@@ -260,9 +311,9 @@ function start(mount) {
     // Le panneau d'abord : il réduit la zone de l'arbre, sur laquelle le zoom se règle.
     showSelection(false);
     showMissing(result, path);
-    view.showPath(path);
+    view?.showPath(path);
     const outside = path && (path.missing.length || path.cut);
-    setStatus(`${statusText()}${outside ? " Le chemin de parenté sort de cet arbre." : ""}`);
+    setStatus(`${statusText()}${outside ? ` Le chemin de parenté sort de ${drawing()}.` : ""}`);
     if (path) revealKinship();
   }
 
@@ -277,8 +328,8 @@ function start(mount) {
     if (!outside) return;
     const names = path.missing.map((person) => person.display_name).join(", ");
     ui.missingText.textContent = names
-      ? `Hors de cet arbre : ${names}.`
-      : "Une partie du chemin n'est pas tracée sur cet arbre.";
+      ? `Hors de ${drawing()} : ${names}.`
+      : `Une partie du chemin n'est pas tracée sur ${drawing()}.`;
     const details = role("kinship-path");
     if (details) details.open = true;
     if (ui.missingLink && config.networkUrl) {
@@ -302,9 +353,17 @@ function start(mount) {
     if (ui.title) ui.title.textContent = title;
     if (ui.dates) ui.dates.textContent = root ? lifeDates(root) : "";
     document.title = `${title}${titleSuffix}`;
+    const fan = state.view === FAN;
+    if (ui.generations && fan) {
+      const depth = Math.max(layout?.depth ?? 1, 1);
+      ui.generations.max = depth;
+      ui.generations.value = Math.max(layout?.shown ?? depth, 1);
+      ui.generations.disabled = !root;
+      showGenerations();
+    }
     for (const [input, output, value] of [
-      [ui.ancestors, ui.ancestorsValue, tree?.ancestors],
-      [ui.descendants, ui.descendantsValue, tree?.descendants],
+      [ui.ancestors, ui.ancestorsValue, fan ? undefined : tree?.ancestors],
+      [ui.descendants, ui.descendantsValue, fan ? undefined : tree?.descendants],
     ]) {
       if (!input) continue;
       if (value !== undefined) input.value = value;
@@ -314,7 +373,25 @@ function start(mount) {
     for (const button of [ui.root, ui.fit, ui.kinshipOpen]) if (button) button.disabled = !root;
   }
 
+  /** « 4 », ou « toutes (6) » quand le curseur est au bout. */
+  function showGenerations() {
+    const { value, max } = ui.generations;
+    if (ui.generationsValue) ui.generationsValue.textContent = value === max ? "toutes" : value;
+  }
+
+  function fanStatusText() {
+    const ancestors = new Set(layout.cards.filter((c) => c.generation).map((c) => c.person.id)).size;
+    const unknown = layout.unknown.length;
+    const s = (count) => (count > 1 ? "s" : "");
+    return (
+      `${ancestors} ancêtre${s(ancestors)} sur ${layout.shown} génération${s(layout.shown)}` +
+      `${layout.shown < layout.depth ? ` (${layout.depth} connues)` : ""}, ` +
+      `${unknown} parent${s(unknown)} à trouver.`
+    );
+  }
+
   function statusText() {
+    if (state.view === FAN) return fanStatusText();
     const count = tree.persons.length;
     const places = layout.cards.length;
     const people = `${count} personne${count > 1 ? "s" : ""}`;
@@ -329,6 +406,7 @@ function start(mount) {
   /** Charge et dessine l'arbre de l'état courant ; annule un chargement en cours. */
   async function load() {
     request?.abort();
+    showViewParts();
     if (state.person === null) {
       tree = null;
       layout = null;
@@ -346,20 +424,29 @@ function start(mount) {
     mount.setAttribute("aria-busy", "true");
     setStatus("Chargement de l'arbre…");
     try {
+      const fan = current.view === FAN;
       tree = await getJSON(
         urlFor(config.api, current.person),
-        {
-          ascendants: current.ancestors,
-          descendants: current.descendants,
-          fratrie: current.siblings,
-        },
+        fan
+          ? { ascendants: ALL_ANCESTORS, descendants: 0, fratrie: false }
+          : {
+              ascendants: current.ancestors,
+              descendants: current.descendants,
+              fratrie: current.siblings,
+            },
         { signal },
       );
-      layout = layoutTree(tree);
+      layout = fan
+        ? layoutFan(tree, {
+            generations: current.generations,
+            byBirth: current.radius === BY_BIRTH,
+          })
+        : layoutTree(tree);
       showHeader();
       // La zone doit être visible avant le dessin (mesure du texte des cartes).
       ui.graph.hidden = false;
       if (ui.help) ui.help.hidden = false;
+      useView(current.view);
       view.render(layout);
       // Le chemin de parenté reprend sa place sur le nouvel arbre.
       showKinship();
@@ -375,7 +462,7 @@ function start(mount) {
   // Précédent et suivant du navigateur.
   window.addEventListener("popstate", (event) => {
     if (!event.state || !("person" in event.state)) return;
-    state = { selection: null, de: null, a: null, ...event.state };
+    state = { view: "arbre", generations: null, radius: "generation", selection: null, de: null, a: null, ...event.state };
     // La sélection et le chemin suivent l'entrée d'historique.
     if (kinship) {
       if (state.de === null && state.a === null) kinship.close();
@@ -413,8 +500,26 @@ function start(mount) {
     else navigate({ ...state, siblings });
   });
 
-  ui.root?.addEventListener("click", () => view.focusRoot());
-  ui.fit?.addEventListener("click", () => view.fit());
+  ui.views?.addEventListener("change", (event) => {
+    const next = { ...state, view: event.target.value };
+    if (state.person === null) {
+      state = next;
+      showViewParts();
+    } else navigate(next);
+  });
+  ui.radius?.addEventListener("change", (event) => {
+    const next = { ...state, radius: event.target.value };
+    if (state.person === null) state = next;
+    else navigate(next);
+  });
+  ui.generations?.addEventListener("input", showGenerations);
+  ui.generations?.addEventListener("change", () => {
+    const { value, max } = ui.generations;
+    navigate({ ...state, generations: value === max ? null : integer(value) });
+  });
+
+  ui.root?.addEventListener("click", () => view?.focusRoot());
+  ui.fit?.addEventListener("click", () => view?.fit());
   ui.kinshipOpen?.addEventListener("click", () => {
     if (!kinship || kinship.isOpen()) return;
     const person = state.selection !== null ? card(state.selection)?.person : null;
@@ -429,6 +534,7 @@ function start(mount) {
   setUpSearch(config, ui, (person) => navigate({ ...state, person: person.id, selection: null }));
 
   history.replaceState(state, "", location.href);
+  showViewParts();
   kinship?.set({ de: state.de, a: state.a });
   load();
 }
