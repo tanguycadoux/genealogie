@@ -101,7 +101,7 @@
                 {% include "components/icon.html" with name="fit_screen" class="text-xl/none" %}
               </button>
             </span>
-            <ul class="glass absolute left-0 right-0 top-full z-20 mt-1 flex max-h-72 flex-col overflow-y-auto rounded-xl border border-outline-variant py-1 shadow-md"
+            <ul class="glass absolute left-0 right-0 top-full z-20 mt-1 flex max-h-72 flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant py-1 shadow-md"
                 data-role="search-results" aria-label="Personnes trouvées" hidden></ul>
           </form>
 
@@ -173,7 +173,7 @@
       l'adresse de la personne à chaque sélection (au départ, l'accueil : jamais de lien mort).
       {% endcomment %}
       <aside id="reseau-panneau" aria-labelledby="reseau-panneau-titre" data-role="panel" hidden
-             class="glass [&[data-blank]_[data-person-part]]:hidden [&:not([data-blank])_[data-slot=de]]:hidden [&:not([data-blank])_[data-role=kinship-close]]:hidden *:shrink-0 fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-4 overflow-y-auto rounded-t-2xl border-t border-outline-variant p-4 shadow-lg lg:absolute lg:inset-x-auto lg:bottom-auto lg:right-3 lg:top-3 lg:max-h-[calc(100%-1.5rem)] lg:w-80 lg:rounded-2xl lg:border">
+             class="glass [&[data-blank]_[data-person-part]]:hidden [&:not([data-blank])_[data-slot=de]]:hidden [&:not([data-blank])_[data-role=kinship-close]]:hidden *:shrink-0 fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-4 overflow-y-auto scroll-inset rounded-t-2xl border-t border-outline-variant p-4 shadow-lg lg:absolute lg:inset-x-auto lg:bottom-auto lg:right-3 lg:top-3 lg:max-h-[calc(100%-1.5rem)] lg:w-80 lg:rounded-2xl lg:border">
         <div class="flex items-start justify-between gap-2" data-person-part>
           <div class="flex flex-col gap-0.5">
             <h2 id="reseau-panneau-titre" tabindex="-1" data-role="panel-name" class="text-xl font-medium outline-none">Personne sélectionnée</h2>

@@ -39,7 +39,7 @@
         {% if document.is_pdf %}
           <iframe src="{{ viewer_url }}" title="Document : {{ document.title }}" class="h-[80vh] w-full rounded-xl border border-outline-variant bg-surface-container"></iframe>
         {% else %}
-          <div class="max-h-[80vh] overflow-auto rounded-xl border border-outline-variant bg-surface-container" data-role="stage" tabindex="0">
+          <div class="max-h-[80vh] overflow-auto scroll-inset rounded-xl border border-outline-variant bg-surface-container" data-role="stage" tabindex="0">
             <img src="{{ file_url }}" alt="{{ document.title }}" class="mx-auto block w-full max-w-none" data-role="image">
           </div>
         {% endif %}
