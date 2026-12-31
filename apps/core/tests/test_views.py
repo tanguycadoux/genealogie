@@ -390,6 +390,8 @@ def test_timeline_page_centered_on_a_person(client, django_assert_num_queries):
         "tree-url": "/arbre/{id}/",
         "network-url": "/reseau/{id}/",
         "map-url": "/carte/{id}/",
+        "kinship": "/api/v1/parente/{id}/{other}",
+        "person-api": "/api/v1/personnes/{id}",
     }
 
 

@@ -329,6 +329,8 @@ def timeline(request, person_id=None):
         "tree_url": _url_template("core:tree_person"),
         "network_url": _url_template("core:network_person"),
         "map_url": _url_template("core:map_person"),
+        "kinship": _kinship_url_template(),
+        "person_api": _url_template("api-v1:person"),
     }
     return render(request, "core/timeline.html", {"subject": subject, "mount": mount})
 

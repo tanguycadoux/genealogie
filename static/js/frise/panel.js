@@ -14,8 +14,8 @@ function generationLabel(generation) {
   return `${count} génération${count > 1 ? "s" : ""} ${generation > 0 ? "avant" : "après"} la personne centrale`;
 }
 
-/** Branche le panneau. Rappels : `onCenter(person)`, `onClose()`. */
-export function createPanel(find, config, { onCenter, onClose }) {
+/** Branche le panneau. Rappels : `onCenter(person)`, `onClose()`, `onKinship(person)`. */
+export function createPanel(find, config, { onCenter, onClose, onKinship }) {
   const root = find("panel");
   if (!root) return null;
   const ui = {
@@ -29,10 +29,12 @@ export function createPanel(find, config, { onCenter, onClose }) {
     map: find("panel-map")?.querySelector("a"),
     tree: find("panel-tree")?.querySelector("a"),
     network: find("panel-network")?.querySelector("a"),
+    kinship: find("panel-kinship")?.querySelector("button"),
   };
   let current = null;
   ui.close?.addEventListener("click", () => onClose());
   ui.center?.addEventListener("click", () => current && onCenter(current));
+  ui.kinship?.addEventListener("click", () => current && onKinship(current));
 
   function paragraphs(lines) {
     return lines.map((text) => {
@@ -60,6 +62,7 @@ export function createPanel(find, config, { onCenter, onClose }) {
   /** Ouvre le panneau pour `person` (TimelinePerson) ; `data` : la réponse de l'API. */
   function show(person, data, { places, focus }) {
     current = person;
+    root.removeAttribute("data-blank");
     const central = person.id === data.root;
     ui.name.textContent = person.display_name;
     if (ui.sex) ui.sex.textContent = sexLabel(person.sex);
@@ -85,10 +88,17 @@ export function createPanel(find, config, { onCenter, onClose }) {
     if (focus) ui.name.focus();
   }
 
+  /** La carte sans personne : il n'en reste que le lien de parenté. */
+  function showBlank() {
+    current = null;
+    root.setAttribute("data-blank", "");
+    root.hidden = false;
+  }
+
   function hide() {
     current = null;
     root.hidden = true;
   }
 
-  return { show, hide };
+  return { show, showBlank, hide };
 }
