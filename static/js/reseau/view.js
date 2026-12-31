@@ -384,7 +384,7 @@ export function createView(
 
   /** Ajuste le zoom pour que tout le graphe soit visible ; `animate` : en douceur, sauf
    * avec moins d'animations. */
-  function fit(animate = true, shown = nodes, { left = 0, top = 0 } = {}) {
+  function fit(animate = true, shown = nodes) {
     if (!shown.length) return;
     const { width, height } = container.getBoundingClientRect();
     const xs = shown.map((node) => node.x);
@@ -394,11 +394,11 @@ export function createView(
     const margin = 50;
     const scale = Math.min(
       1.5,
-      (width - left) / (maxX - minX + 2 * margin),
-      (height - top) / (maxY - minY + 2 * margin),
+      width / (maxX - minX + 2 * margin),
+      height / (maxY - minY + 2 * margin),
     );
     const transform = d3.zoomIdentity
-      .translate((left + width) / 2, (top + height) / 2)
+      .translate(width / 2, height / 2)
       .scale(scale)
       .translate(-(minX + maxX) / 2, -(minY + maxY) / 2);
     const target = !animate || prefersReducedMotion() ? svg : svg.transition().duration(500);
@@ -536,10 +536,9 @@ export function createView(
 
   /**
    * Met un chemin de parenté en évidence (`ids` : identifiants de ses nœuds) : ses arêtes
-   * en couleur, le reste atténué, et le zoom sur lui, hors de la bande `covered`
-   * ({ left, top }, en pixels) que recouvre un élément flottant. null : plus de chemin.
+   * en couleur, le reste atténué, et le zoom sur lui. null : plus de chemin.
    */
-  function showPath(ids, covered = {}) {
+  function showPath(ids) {
     const onPath = (link) => ids !== null && ids.has(link.source.id) && ids.has(link.target.id);
     highlight(ids);
     linkSelection.classed(ON_PATH, onPath).attr("stroke-width", (link) => {
@@ -548,7 +547,7 @@ export function createView(
     });
     if (ids === null) return;
     touched = true;
-    fit(true, nodes.filter((node) => ids.has(node.id)), covered);
+    fit(true, nodes.filter((node) => ids.has(node.id)));
   }
 
   /** Donne le focus au nœud d'une personne (au retour du panneau). */

@@ -1,10 +1,10 @@
 {% comment %}
-Outil « lien de parenté » (#65), rempli par static/js/shared/kinship.js, à placer dans la
-zone du dessin d'un affichage (élément positionné). Caché tant qu'on ne l'ouvre pas.
-En verre dépoli, comme tout ce qui flotte au-dessus d'un affichage.
+Outil « lien de parenté » (#65), rempli par static/js/shared/kinship.js, à placer à côté
+du dessin d'un affichage, avec le panneau de la personne sélectionnée. Caché tant qu'on ne
+l'ouvre pas.
 {% endcomment %}
 <section data-role="kinship" hidden aria-labelledby="parente-titre"
-         class="glass absolute inset-x-2 top-2 z-20 flex max-h-[15rem] flex-col gap-3 overflow-y-auto rounded-xl border border-outline-variant p-3 shadow-md sm:right-auto sm:max-h-[calc(100%-1rem)] sm:w-80">
+         class="flex shrink-0 flex-col gap-3 rounded-t-2xl border-t border-outline-variant bg-surface-container-low p-4 shadow-lg lg:rounded-xl lg:border lg:shadow-none">
   <div class="flex items-center justify-between gap-2">
     <h2 id="parente-titre" class="text-lg font-medium">Lien de parenté</h2>
     <span data-role="kinship-close">{% include "components/button.html" with label="Fermer" icon="close" variant="text" only %}</span>

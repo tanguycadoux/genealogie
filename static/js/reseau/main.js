@@ -226,7 +226,7 @@ function start(mount) {
       family = familyIndex(shown.network);
       view.render(buildGraph(shown.network, view.positions()), { keep: true });
     }
-    view.showPath(found ? pathNodes(path) : null, hiddenByTool());
+    view.showPath(found ? pathNodes(path) : null);
     if (state.selection !== null && !family.persons.has(state.selection)) {
       state = { ...state, selection: null };
       history.replaceState(state, "", pageUrl(state));
@@ -238,16 +238,6 @@ function start(mount) {
       text += ` ${shown.added} personne${s} ajoutée${s} pour montrer le chemin.`;
     }
     setStatus(text);
-  }
-
-  /** La bande du graphe que l'outil recouvre : à gauche, ou en haut sur petit écran. */
-  function hiddenByTool() {
-    const tool = role("kinship");
-    if (!tool || tool.hidden) return {};
-    const beside = tool.offsetWidth < ui.graph.clientWidth * 0.6;
-    return beside
-      ? { left: tool.offsetLeft + tool.offsetWidth }
-      : { top: tool.offsetTop + tool.offsetHeight };
   }
 
   function setStatus(text, isError = false) {
