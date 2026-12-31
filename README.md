@@ -1,6 +1,6 @@
 # Généalogie
 
-Outil personnel pour représenter un arbre généalogique : graphe en réseau, arbre classique, frise verticale descendante et carte. Les scans et les PDF (actes, photos…) s'y rattachent comme preuves.
+Outil personnel pour représenter un arbre généalogique : graphe en réseau, arbre classique, frise verticale descendante et carte. Les scans et les PDF (actes, photos…) s'y rattachent comme preuves, et chaque affichage dit le lien de parenté entre deux personnes.
 
 ## Installation
 
@@ -287,3 +287,4 @@ Le travail est suivi en [issues regroupées en milestones](https://github.com/ta
 - **M7 · Frise verticale** : frise d'une personne où le temps s'écoule de haut en bas, ses ascendants et ses descendants (paramètre `ascendants` ajouté à l'API de la frise), une barre de vie par personne rattachée à ses parents, dates incertaines en dégradé, tirets ou pointillés, personnes sans décès connu considérées comme vivantes, zoom sur une période sans jamais dépasser aujourd'hui, page qui tient dans la fenêtre.
 - **M8 · Carte** : carte des lieux sur un fond OpenStreetMap (Leaflet servi en local), marqueurs regroupés, filtre par personne et par branche ; page des migrations avec les déplacements, les liens parents → enfants et la répartition de la famille à une année donnée ; menu « Cartes » dans l'en-tête ; style « verre dépoli » des éléments flottants.
 - **M9 · Documents** : scans et PDF (PDF, JPEG, PNG, WebP, plusieurs images réunies en un PDF), stockés hors du dépôt et servis par l'application ; personnes d'un document avec leur rôle ; preuves (événement, union ou personne, à telle page) qui créent les sources et les citations ou se rattachent à celles d'un import ; dépôt, cote et lien saisis sur le document ; fusion des sources en double ; vignettes, galerie sur la fiche et page d'un document.
+- **M10 · Chemin de parenté** : lien entre deux personnes nommé en français, liens du sang avant les alliances (API `/api/v1/parente/`), avec un même outil sur le réseau, l'arbre, la frise et la carte des lieux, sans page à part : choix par la recherche ou par Ctrl+clic, phrase dans les deux sens, chemin mis en évidence sur le dessin, personnes absentes de l'arbre ou de la frise signalées.
