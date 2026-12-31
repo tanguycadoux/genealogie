@@ -182,6 +182,28 @@
         <p class="flex items-center gap-2" data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>
           ×2 : présente à plusieurs places (implexe) · + : d'autres parents
         </p>
+        {# Aide de l'arbre, montrée au survol du (?) ou quand il a le focus (clic, toucher, Tab). #}
+        <div class="group pointer-events-auto self-start" data-role="help" hidden>
+          <button type="button" aria-label="Aide sur l'arbre" aria-describedby="arbre-aide"
+                  class="flex rounded-full p-1 hover:bg-surface-container-high">
+            {% include "components/icon.html" with name="help" class="text-lg/none" %}
+          </button>
+          <p id="arbre-aide" role="tooltip"
+             class="glass invisible absolute bottom-full left-0 mb-1 max-h-64 w-80 max-w-[calc(100vw-3rem)] overflow-y-auto scroll-inset rounded-xl border border-outline-variant p-3 text-sm sm:max-h-none shadow-md group-hover:visible group-focus-within:visible sm:w-[30rem]">
+            <span data-view-only="arbre"{% if mount.view != "arbre" %} hidden{% endif %}>Ascendants au-dessus, descendants au-dessous ; un point entre deux personnes marque leur
+            union, d'où partent leurs enfants.</span>
+            <span data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>La personne centrale au milieu, ses ancêtres autour : côté du père à gauche, côté
+            de la mère à droite. Le rayon compte les générations, ou les années : le bord extérieur
+            d'une personne est alors à son année de naissance. Les noms des anneaux lointains se lisent en zoomant.</span>
+            Cliquez sur une personne (ou Entrée au clavier) pour
+            afficher son résumé ; double-cliquez (ou « Centrer l'arbre ici ») pour centrer l'arbre
+            sur elle. Échap ou un clic sur le fond ferme le résumé et le lien de parenté. Ctrl+clic
+            (Cmd sur Mac) sur deux personnes donne leur lien de parenté ; le lien ouvert, un clic change
+            la première personne, un Ctrl+clic la seconde. Molette ou pincement pour
+            zoomer, glisser le fond pour se déplacer ; « Personne centrale » et « Tout voir »
+            recentrent la vue.
+          </p>
+        </div>
       </div>
     </div>
 
@@ -226,20 +248,5 @@
       </div>
     </aside>
     </div>
-
-    <p class="text-sm text-on-surface-variant" data-role="help" hidden>
-      <span data-view-only="arbre"{% if mount.view != "arbre" %} hidden{% endif %}>Ascendants au-dessus, descendants au-dessous ; un point entre deux personnes marque leur
-      union, d'où partent leurs enfants.</span>
-      <span data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>La personne centrale au milieu, ses ancêtres autour : côté du père à gauche, côté
-      de la mère à droite. Le rayon compte les générations, ou les années : le bord extérieur
-      d'une personne est alors à son année de naissance. Les noms des anneaux lointains se lisent en zoomant.</span>
-      Cliquez sur une personne (ou Entrée au clavier) pour
-      afficher son résumé ; double-cliquez (ou « Centrer l'arbre ici ») pour centrer l'arbre
-      sur elle. Échap ou un clic sur le fond ferme le résumé et le lien de parenté. Ctrl+clic
-      (Cmd sur Mac) sur deux personnes donne leur lien de parenté ; le lien ouvert, un clic change
-      la première personne, un Ctrl+clic la seconde. Molette ou pincement pour
-      zoomer, glisser le fond pour se déplacer ; « Personne centrale » et « Tout voir »
-      recentrent la vue.
-    </p>
   </section>
 {% endblock %}
