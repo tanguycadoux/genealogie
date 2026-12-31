@@ -6,7 +6,7 @@ Les lectures font un nombre de requêtes fixe, quel que soit le nombre de liens.
 from dataclasses import dataclass
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 
 from apps.documents.models import Document, DocumentPerson, Evidence
 from apps.genealogy.models import Citation, Event, EventParticipant, Person, Source, Union
@@ -291,6 +291,14 @@ def person_documents(person: Person) -> list[PersonDocument]:
     # Les documents non datés en dernier, comme partout.
     found = sorted(documents.values(), key=lambda item: item[0].date_sort is None)
     return [PersonDocument(document, tuple(roles)) for document, roles in found]
+
+
+def person_document_counts() -> dict[int, int]:
+    """Le nombre de documents où figure chaque personne (celles qui en ont). Une requête."""
+    counts = DocumentPerson.objects.values("person").annotate(
+        total=Count("document", distinct=True)
+    )
+    return {row["person"]: row["total"] for row in counts.order_by()}
 
 
 def document_persons(document: Document) -> list[DocumentPerson]:

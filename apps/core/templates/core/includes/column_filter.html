@@ -1,0 +1,37 @@
+{% comment %}
+Le menu de filtres d'une colonne du tableau des personnes (un « popover » : il s'ouvre sans
+JavaScript ; static/js/personnes/ le place sous son bouton).
+
+Contexte attendu : header (la colonne), values (les paramètres de l'adresse), choices.
+{% endcomment %}<div popover id="filtre-{{ header.key }}" class="m-auto w-64 rounded-xl border border-outline-variant bg-surface p-4 font-normal text-on-surface shadow-lg">
+  <fieldset class="flex flex-col gap-3">
+    <legend class="mb-3 font-medium">{{ header.label }}</legend>
+    {% if header.key == "nom" %}
+      {% include "core/includes/filter_select.html" with label="Sexe" name="sexe" options=choices.sexes value=values.sexe only %}
+    {% elif header.key == "naissance" %}
+      {% include "core/includes/filter_input.html" with label="Du" name="n_du" value=values.n_du only %}
+      {% include "core/includes/filter_input.html" with label="Au" name="n_au" value=values.n_au only %}
+      {% include "core/includes/filter_input.html" with label="Exactement le" name="n_le" value=values.n_le only %}
+      {% include "core/includes/filter_input.html" with label="Lieu" name="n_lieu" value=values.n_lieu list="lieux" only %}
+      {% include "core/includes/filter_select.html" with label="Renseignements" name="n_etat" options=choices.states value=values.n_etat only %}
+    {% elif header.key == "preuve_naissance" %}
+      {% include "core/includes/filter_select.html" with label="Preuve" name="pn_type" options=choices.proofs value=values.pn_type only %}
+      {% include "core/includes/filter_select.html" with label="Confiance" name="pn_confiance" options=choices.confidences value=values.pn_confiance only %}
+    {% elif header.key == "deces" %}
+      {% include "core/includes/filter_input.html" with label="Du" name="d_du" value=values.d_du only %}
+      {% include "core/includes/filter_input.html" with label="Au" name="d_au" value=values.d_au only %}
+      {% include "core/includes/filter_input.html" with label="Exactement le" name="d_le" value=values.d_le only %}
+      {% include "core/includes/filter_input.html" with label="Lieu" name="d_lieu" value=values.d_lieu list="lieux" only %}
+      {% include "core/includes/filter_select.html" with label="Renseignements" name="d_etat" options=choices.death_states value=values.d_etat only %}
+    {% elif header.key == "preuve_deces" %}
+      {% include "core/includes/filter_select.html" with label="Preuve" name="pd_type" options=choices.proofs value=values.pd_type only %}
+      {% include "core/includes/filter_select.html" with label="Confiance" name="pd_confiance" options=choices.confidences value=values.pd_confiance only %}
+    {% else %}
+      {% include "core/includes/filter_select.html" with label="Documents rattachés" name="documents" options=choices.documents value=values.documents only %}
+    {% endif %}
+    <div class="flex items-center justify-between gap-2">
+      {% if header.filtered %}<a href="{{ header.clear_url }}" class="text-primary underline underline-offset-2">Effacer</a>{% else %}<span></span>{% endif %}
+      {% include "components/button.html" with label="Appliquer" type="submit" only %}
+    </div>
+  </fieldset>
+</div>

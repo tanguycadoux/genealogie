@@ -7,14 +7,17 @@ liste simple (la recherche par le nom).
 """
 
 from dataclasses import dataclass
+from datetime import date
 
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.templatetags.static import static
 from django.urls import reverse
+from django.utils.http import urlencode
 from django.utils.text import slugify
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 
+from apps.core import person_filters, person_table
 from apps.documents import services as document_services
 from apps.documents import thumbnails
 from apps.documents.files import CONTENT_TYPES, thumbnail_name
@@ -90,6 +93,94 @@ def displays(person: Person) -> list[Display]:
         Display("Frise", "timeline", reverse("core:timeline_person", args=[person.pk])),
         Display("Carte", "map", reverse("core:map_person", args=[person.pk])),
     ]
+
+
+def person_list(request):
+    """Tableau de toutes les personnes (#82) : naissance, décès, sources à l'appui et
+    nombre de documents, pour repérer ce qui manque.
+
+    Recherche (``?q=``), tri (``?tri=`` et ``?ordre=desc``), filtres d'ensemble
+    (``?incomplet=1``, ``?sans_preuve=1``) et filtres par colonne (voir
+    :mod:`apps.core.person_filters`) sont dans l'adresse et appliqués ici. Nombre de
+    requêtes SQL fixe.
+    """
+    query = request.GET.get("q", "")[:QUERY_MAX_LENGTH].strip()
+    people = Person.objects.search(query) if query else Person.objects.all()
+    people = list(people)
+    services.load_vital_events(people)
+    rows = person_table.build_rows(people, date.today())
+    total = Person.objects.count() if query else len(rows)
+    places = person_table.place_names(rows)
+
+    incomplete = request.GET.get("incomplet") == "1"
+    unproven = request.GET.get("sans_preuve") == "1"
+    columns = person_filters.read_filters(request.GET)
+    rows = [
+        row
+        for row in rows
+        if (not incomplete or row.is_incomplete)
+        and (not unproven or row.is_unproven)
+        and columns.matches(row)
+    ]
+    sort = request.GET.get("tri", "")
+    if sort not in person_table.SORT_KEYS:
+        sort = "nom"
+    descending = request.GET.get("ordre") == "desc"
+    rows = person_table.sort_rows(rows, sort, descending)
+
+    # En-têtes : un clic sur l'intitulé trie par la colonne, un second inverse l'ordre ; le
+    # bouton voisin ouvre les filtres de la colonne.
+    headers = []
+    for key, label in person_table.COLUMNS:
+        params = request.GET.copy()
+        params["tri"] = key
+        params.pop("ordre", None)
+        if key == sort and not descending:
+            params["ordre"] = "desc"
+        cleared = request.GET.copy()
+        for name in person_filters.PARAMETERS[key]:
+            cleared.pop(name, None)
+        headers.append(
+            {
+                "key": key,
+                "label": label,
+                "url": f"?{params.urlencode()}",
+                "order": ("descending" if descending else "ascending") if key == sort else "",
+                "filtered": any(
+                    request.GET.get(name, "").strip() for name in person_filters.PARAMETERS[key]
+                ),
+                "clear_url": f"?{cleared.urlencode()}",
+            }
+        )
+    filtered = bool(query or incomplete or unproven or any(h["filtered"] for h in headers))
+    reset = {name: request.GET[name] for name in ("tri", "ordre") if name in request.GET}
+    return render(
+        request,
+        "core/people.html",
+        {
+            "query": query,
+            "incomplete": incomplete,
+            "unproven": unproven,
+            "filtered": filtered,
+            "reset_url": f"{reverse('core:people')}{'?' if reset else ''}{urlencode(reset)}",
+            "values": request.GET,
+            "errors": columns.errors,
+            "places": places,
+            "choices": {
+                "sexes": person_filters.SEXES,
+                "states": person_filters.STATES,
+                "death_states": (*person_filters.STATES, person_filters.ALIVE_STATE),
+                "proofs": person_filters.PROOFS,
+                "confidences": person_filters.CONFIDENCES,
+                "documents": person_filters.DOCUMENTS,
+            },
+            "sort": sort,
+            "descending": descending,
+            "headers": headers,
+            "rows": rows,
+            "total": total,
+        },
+    )
 
 
 def _role_labels(roles) -> str:

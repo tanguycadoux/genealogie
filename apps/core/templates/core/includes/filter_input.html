@@ -1,0 +1,6 @@
+{% comment %}
+Champ de texte d'un filtre. Paramètres : label, name, value, list (facultatif).
+{% endcomment %}<label class="flex flex-col gap-1"><span class="text-on-surface-variant">{{ label }}</span>
+  <input type="text" name="{{ name }}" value="{{ value }}" maxlength="200" autocomplete="off"{% if list %} list="{{ list }}"{% else %} placeholder="1850 ou 12/03/1850"{% endif %}
+         class="h-9 w-full rounded-lg border border-outline bg-surface px-2">
+</label>
