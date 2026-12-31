@@ -1,9 +1,9 @@
 {% comment %}
 Choix d'une des deux personnes de l'outil « lien de parenté » : la recherche, puis, la
 personne choisie, son nom et un bouton « Changer ». Paramètres : role (« de » ou « a »),
-label.
+label, inline_only (la recherche seule : la phrase nomme déjà la personne).
 {% endcomment %}
-<div class="flex flex-col gap-1">
+<div class="flex flex-col gap-1" data-slot="{{ role }}">
   <label for="parente-{{ role }}" class="text-sm font-medium text-on-surface-variant">{{ label }}</label>
   <form class="flex flex-col gap-1" role="search" data-role="kinship-{{ role }}-form">
     <div class="flex items-center gap-2">
@@ -20,8 +20,10 @@ label.
     <ul class="flex max-h-48 flex-col overflow-y-auto rounded-xl border border-outline-variant bg-surface-container-low py-1"
         data-role="kinship-{{ role }}-results" aria-label="Personnes trouvées" hidden></ul>
   </form>
+  {% if not inline_only %}
   <div class="flex items-center justify-between gap-2" data-role="kinship-{{ role }}-chosen" hidden>
     <span class="font-medium" data-role="kinship-{{ role }}-name"></span>
     <span data-role="kinship-{{ role }}-clear">{% include "components/button.html" with label="Changer" icon="edit" variant="text" only %}</span>
   </div>
+  {% endif %}
 </div>

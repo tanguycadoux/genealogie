@@ -23,9 +23,6 @@
     data-whole-url      URL du réseau entier (/reseau/)
     data-positions      URL des positions enregistrées (/api/v1/reseau/positions) : PUT
                         pour en enregistrer, DELETE pour toutes les effacer
-    data-tree-url       gabarit de l'URL de l'arbre d'une personne (/arbre/{id}/)
-    data-timeline-url   gabarit de l'URL de la frise d'une personne (/frise/{id}/)
-    data-map-url        gabarit de l'URL de la carte d'une personne (/carte/{id}/)
     data-kinship        gabarit de l'URL de l'API du lien de parenté, avec {id} et {other}
     data-person-api     gabarit de l'URL de l'API d'une personne (/api/v1/personnes/{id})
     data-csrf           jeton CSRF des écritures, renvoyé dans l'en-tête X-CSRFToken
@@ -45,9 +42,6 @@
            data-page-url="{{ mount.page_url }}"
            data-whole-url="{{ mount.whole_url }}"
            data-positions="{{ mount.positions }}"
-           data-tree-url="{{ mount.tree_url }}"
-           data-timeline-url="{{ mount.timeline_url }}"
-           data-map-url="{{ mount.map_url }}"
            data-kinship="{{ mount.kinship }}"
            data-person-api="{{ mount.person_api }}"
            data-csrf="{{ csrf_token }}">
@@ -133,19 +127,17 @@
       </div>
     </div>
 
-    {# La colonne de droite (grand écran) ou la feuille du bas : l'outil « lien de parenté », puis la personne sélectionnée. Sans l'un ni l'autre, elle disparaît. #}
+    {# La colonne de droite (grand écran) ou la feuille du bas : la carte de la personne sélectionnée, lien de parenté compris. Sans elle, la colonne disparaît. #}
     <div class="fixed inset-x-0 bottom-0 z-30 hidden max-h-[45dvh] flex-col gap-3 overflow-y-auto has-[>:not([hidden])]:flex lg:static lg:z-auto lg:max-h-none lg:w-80 lg:shrink-0 lg:contain-size">
-    {% include "core/includes/kinship.html" only %}
-
     {% comment %}
     Panneau de la personne sélectionnée, rempli par le module. La colonne, contain-size sur
     grand écran, suit la hauteur du graphe (elle défile au besoin) au lieu de l'agrandir.
-    Les liens « Ouvrir la fiche » et « Arbre » reçoivent l'adresse de la personne à chaque
-    sélection (au départ, l'accueil et le choix de l'arbre : jamais de lien mort).
+    Le lien « Ouvrir la fiche » reçoit l'adresse de la personne à chaque
+    sélection (au départ, l'accueil : jamais de lien mort).
     {% endcomment %}
     <aside id="reseau-panneau" aria-labelledby="reseau-panneau-titre" data-role="panel" hidden
-           class="flex shrink-0 flex-col gap-4 rounded-t-2xl border-t border-outline-variant bg-surface-container-low p-4 shadow-lg lg:rounded-xl lg:border lg:shadow-none">
-      <div class="flex items-start justify-between gap-2">
+           class="flex shrink-0 flex-col gap-4 [&[data-blank]_[data-person-part]]:hidden [&:not([data-blank])_[data-slot=de]]:hidden [&:not([data-blank])_[data-role=kinship-close]]:hidden rounded-t-2xl border-t border-outline-variant bg-surface-container-low p-4 shadow-lg lg:rounded-xl lg:border lg:shadow-none">
+      <div class="flex items-start justify-between gap-2" data-person-part>
         <div class="flex flex-col gap-0.5">
           <h2 id="reseau-panneau-titre" tabindex="-1" data-role="panel-name" class="text-xl font-medium outline-none">Personne sélectionnée</h2>
           <p class="text-sm text-on-surface-variant" data-role="panel-sex"></p>
@@ -153,22 +145,16 @@
         <span data-role="panel-close">{% include "components/button.html" with label="Fermer" icon="close" variant="text" only %}</span>
       </div>
 
-      <div class="flex flex-col gap-0.5 text-sm" data-role="panel-events"></div>
+      <div class="flex flex-col gap-0.5 text-sm" data-role="panel-events" data-person-part></div>
 
-      <div class="flex flex-wrap gap-2">
+      <div class="flex flex-wrap gap-2" data-person-part>
         <span data-role="panel-center">{% include "components/button.html" with label="Centrer le réseau ici" icon="center_focus_strong" only %}</span>
         {% url "core:home" as placeholder_url %}
         <span data-role="panel-link">{% include "components/button.html" with label="Ouvrir la fiche" icon="person" href=placeholder_url variant="tonal" only %}</span>
-        {% url "core:tree" as tree_placeholder_url %}
-        <span data-role="panel-tree">{% include "components/button.html" with label="Arbre" icon="account_tree" href=tree_placeholder_url variant="outlined" only %}</span>
-        {% url "core:timeline" as timeline_placeholder_url %}
         <span data-role="panel-kinship">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="outlined" only %}</span>
-        <span data-role="panel-timeline">{% include "components/button.html" with label="Frise" icon="timeline" href=timeline_placeholder_url variant="outlined" only %}</span>
-        {% url "core:map" as map_placeholder_url %}
-        <span data-role="panel-map">{% include "components/button.html" with label="Carte" icon="map" href=map_placeholder_url variant="outlined" only %}</span>
       </div>
 
-      <div class="flex flex-col gap-1">
+      <div class="flex flex-col gap-1" data-person-part>
         <p class="text-sm font-medium text-on-surface-variant">
           <label for="reseau-portee">Proches mis en évidence</label> :
           <output for="reseau-portee" data-role="scope-value">1</output>
@@ -180,10 +166,13 @@
         </p>
       </div>
 
-      <div class="flex flex-col gap-3" data-role="panel-relatives"></div>
-      <p class="text-sm text-on-surface-variant" data-role="panel-more" hidden>
+      <div class="flex flex-col gap-3" data-role="panel-relatives" data-person-part></div>
+      <p class="text-sm text-on-surface-variant" data-role="panel-more" data-person-part hidden>
         D'autres proches sont hors du graphe : centrez le réseau ici pour les voir.
       </p>
+
+      {# Sous ce qui concerne la première personne : ce qui concerne les deux. #}
+      {% include "core/includes/kinship.html" only %}
     </aside>
     </div>
     </div>
@@ -191,7 +180,8 @@
     <p class="text-sm text-on-surface-variant" data-role="help" hidden>
       Cliquez sur une personne (ou Entrée au clavier) pour afficher son résumé et mettre en
       évidence ses proches ; double-cliquez (ou « Centrer le réseau ici ») pour centrer le
-      réseau sur elle. Échap ou un clic sur le fond ferme le résumé. Ctrl+clic (Cmd sur Mac) sur deux
+      réseau sur elle. Échap ou un clic sur le fond ferme le résumé
+      et le lien de parenté. Ctrl+clic (Cmd sur Mac) sur deux
       personnes donne leur lien de parenté ; le lien ouvert, un clic change la première
       personne, un Ctrl+clic la seconde. Survolez une personne
       pour voir ses dates. Molette ou pincement pour zoomer, glisser le fond pour se

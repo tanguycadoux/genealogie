@@ -47,7 +47,11 @@ export function createKinshipTool(find, config, { onChange, onState, onSelect })
   const root = find("kinship");
   if (!root || !config.kinship) return null;
   const ui = {
+    line: find("kinship-line"),
     sentence: find("kinship-sentence"),
+    actions: find("kinship-actions"),
+    change: find("kinship-change"),
+    remove: find("kinship-remove"),
     result: find("kinship-result"),
     chain: find("kinship-chain"),
     close: find("kinship-close")?.querySelector("button"),
@@ -72,6 +76,8 @@ export function createKinshipTool(find, config, { onChange, onState, onSelect })
   let state = { de: null, a: null };
   let result = null;
   let request = null;
+  // Vrai quand la recherche de la seconde personne est rouverte pour en changer.
+  let changing = false;
   // La place qui attend une personne désignée dans l'affichage, ou null.
   let aiming = null;
   // Résumés connus des personnes choisies, pour écrire leur nom.
@@ -86,16 +92,25 @@ export function createKinshipTool(find, config, { onChange, onState, onSelect })
   function setSentence(text, isError = false) {
     ui.sentence.textContent = text;
     ui.sentence.classList.toggle("text-error", isError);
+    ui.line.hidden = !text;
   }
 
   function showSlots() {
     for (const name of SLOTS) {
       const slot = slots[name];
       const id = state[name];
-      slot.searchForm.hidden = id !== null;
+      const open = name === "a" && changing;
+      slot.searchForm.hidden = id !== null && !open;
+      if (!slot.chosen) {
+        // La recherche seule : son libellé disparaît avec elle.
+        slot.searchForm.parentElement.hidden = slot.searchForm.hidden;
+        continue;
+      }
       slot.chosen.hidden = id === null;
       slot.name.textContent = id === null ? "" : (known.get(id)?.display_name ?? "…");
     }
+    ui.actions.hidden = state.a === null;
+    ui.change?.setAttribute("aria-expanded", String(changing));
   }
 
   /** Le nom cliquable d'une personne du chemin. */
@@ -157,6 +172,8 @@ export function createKinshipTool(find, config, { onChange, onState, onSelect })
       if (!de || !a) {
         await Promise.all([loadName(de, signal), loadName(a, signal)]);
         showSlots();
+        // La première personne manque : la seconde est tout de même nommée.
+        if (a) setSentence(known.get(a).display_name);
         return;
       }
       const found = await getJSON(urlFor(config.kinship, de).replace("{other}", a), {}, { signal });
@@ -179,8 +196,12 @@ export function createKinshipTool(find, config, { onChange, onState, onSelect })
   /** Choisit les deux personnes (identifiants ou null) ; ouvre l'outil s'il y en a une. */
   function set({ de = null, a = null }, { notify = false } = {}) {
     aim(null);
+    changing = false;
     if (de !== null || a !== null) root.hidden = false;
-    if (de === state.de && a === state.a) return;
+    if (de === state.de && a === state.a) {
+      showSlots();
+      return;
+    }
     state = { de, a };
     if (notify) onState?.({ ...state });
     load();
@@ -195,6 +216,7 @@ export function createKinshipTool(find, config, { onChange, onState, onSelect })
   /** Ferme l'outil et oublie les deux personnes. */
   function close() {
     aim(null);
+    changing = false;
     root.hidden = true;
     request?.abort();
     state = { de: null, a: null };
@@ -232,7 +254,20 @@ export function createKinshipTool(find, config, { onChange, onState, onSelect })
       slot.searchInput.focus();
     });
   }
+  /** Rouvre (ou referme) la recherche de la seconde personne, le lien restant affiché. */
+  function setChanging(value) {
+    changing = value;
+    aim(null);
+    showSlots();
+    if (changing) slots.a.searchInput.focus();
+  }
+
   ui.close?.addEventListener("click", () => close());
+  ui.change?.addEventListener("click", () => setChanging(!changing));
+  ui.remove?.addEventListener("click", () => {
+    set({ ...state, a: null }, { notify: true });
+    slots.a.searchInput.focus();
+  });
   ui.swap?.addEventListener("click", () => set({ de: state.a, a: state.de }, { notify: true }));
   // Échap ferme l'outil (la liste d'une recherche ouverte se ferme d'abord, seule).
   // En phase de capture : avant que la recherche ne ferme sa liste.
@@ -246,7 +281,12 @@ export function createKinshipTool(find, config, { onChange, onState, onSelect })
         return;
       }
       const list = event.target.closest("form")?.querySelector("ul");
-      if (!list || list.hidden) close();
+      if (list && !list.hidden) return;
+      if (changing) {
+        event.stopPropagation();
+        setChanging(false);
+        ui.change.focus();
+      } else close();
     },
     true,
   );
@@ -255,6 +295,7 @@ export function createKinshipTool(find, config, { onChange, onState, onSelect })
     set,
     pick,
     take,
+    isAiming: () => aiming !== null,
     open,
     close,
     isOpen: () => !root.hidden,
