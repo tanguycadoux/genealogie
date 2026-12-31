@@ -9,10 +9,14 @@ prouver. Le fichier n'est jamais lié par son URL de stockage (qui n'est pas ser
 la vue ``core:document_file``.
 """
 
+import logging
+
 from django import forms
+from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db.models import Q
 from django.forms.models import BaseInlineFormSet
 from django.shortcuts import get_object_or_404, redirect
@@ -20,7 +24,7 @@ from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html, format_html_join
 
-from apps.documents import services
+from apps.documents import assemble, files, services
 from apps.documents.forms import ProofsForm, new_event_formset, save_proofs
 from apps.documents.models import Document, DocumentPerson, Evidence
 from apps.genealogy.admin import (
@@ -31,6 +35,8 @@ from apps.genealogy.admin import (
     SourceAdmin,
 )
 from apps.genealogy.models import Event, Person, Source
+
+logger = logging.getLogger(__name__)
 
 
 def _document_link(document):
@@ -83,6 +89,52 @@ class EvidenceInline(admin.TabularInline):
         return evidence.citation.subject
 
 
+class FilesInput(forms.FileInput):
+    """Un champ qui laisse choisir plusieurs fichiers, et les donne en liste."""
+
+    allow_multiple_selected = True
+
+    def value_from_datadict(self, data, files, name):
+        # ``None`` quand rien n'est choisi : le document garde alors son fichier.
+        return super().value_from_datadict(data, files, name) or None
+
+
+class DocumentFileField(forms.FileField):
+    """Un fichier, ou plusieurs images réunies en un PDF (:mod:`apps.documents.assemble`)."""
+
+    widget = FilesInput
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.help_text = (
+            "PDF, JPEG, PNG ou WebP. Pour un acte sur plusieurs pages, choisir ensemble ses "
+            "images (Ctrl + clic) : elles sont réunies en un PDF, dans l'ordre de leurs noms."
+        )
+
+    def clean(self, data, initial=None):
+        if isinstance(data, list):
+            data = data[0] if len(data) == 1 else _combine(data)
+        return super().clean(data, initial)
+
+
+def _combine(uploads):
+    """Le PDF qui réunit plusieurs images envoyées, rangées par leurs noms."""
+    limit = settings.DOCUMENT_MAX_SIZE_MB
+    if sum(upload.size for upload in uploads) > limit * 1024 * 1024:
+        raise ValidationError(f"Fichiers trop lourds : {limit} Mo au maximum en tout.")
+    if any(files.detect_extension(upload) not in ("jpg", "png", "webp") for upload in uploads):
+        raise ValidationError(
+            "Plusieurs fichiers : seules des images (JPEG, PNG, WebP) se réunissent en un PDF."
+        )
+    ordered = sorted(uploads, key=lambda upload: assemble.page_order(upload.name))
+    try:
+        content = assemble.images_to_pdf(ordered)
+    except Exception as error:  # Pillow et PDFium lèvent des erreurs très diverses
+        logger.warning("Images non réunies en PDF", exc_info=True)
+        raise ValidationError("Une des images est illisible : aucun PDF n'est créé.") from error
+    return SimpleUploadedFile("document.pdf", content, "application/pdf")
+
+
 class DocumentForm(forms.ModelForm):
     """Le document et, dans les mêmes champs, où trouver l'original (dépôt, cote, lien).
 
@@ -98,7 +150,8 @@ class DocumentForm(forms.ModelForm):
 
     class Meta:
         # FileInput et non ClearableFileInput, qui lierait l'URL de stockage, non servie.
-        widgets = {"file": forms.FileInput}
+        field_classes = {"file": DocumentFileField}
+        widgets = {"file": FilesInput}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
