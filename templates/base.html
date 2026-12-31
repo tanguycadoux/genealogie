@@ -31,6 +31,15 @@
               <span class="sr-only sm:not-sr-only">Accueil</span>
             </a>
           </li>
+          {% url 'core:people' as people_url %}
+          <li>
+            <a href="{{ people_url }}"
+               class="inline-flex h-10 items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium {% if request.path == people_url %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
+               {% if request.path == people_url %}aria-current="page"{% endif %}>
+              {% include "components/icon.html" with name="table" class="text-lg/none" %}
+              <span class="sr-only sm:not-sr-only">Personnes</span>
+            </a>
+          </li>
           {% url 'core:network' as network_url %}
           {# Mis en avant sur toutes les pages du réseau (entier ou centré) ; « page courante » sur le réseau entier. #}
           <li>

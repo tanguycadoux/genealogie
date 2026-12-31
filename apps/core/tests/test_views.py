@@ -75,7 +75,7 @@ def test_search_is_limited_and_says_so(client, django_assert_num_queries):
     with django_assert_num_queries(2):
         html = search(client, "jean").content.decode()
 
-    assert html.count('href="/personnes/') == SEARCH_LIMIT
+    assert len(re.findall(r'href="/personnes/\d+/"', html)) == SEARCH_LIMIT
     assert f"Les {SEARCH_LIMIT} premières personnes trouvées" in html
 
 

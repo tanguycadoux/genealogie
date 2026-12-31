@@ -17,6 +17,7 @@ Nombre de requêtes SQL :
 - :func:`descendants` : deux requêtes par génération parcourue ;
 - :func:`centered_tree` : celles d'``ancestors`` et de ``descendants``, plus trois ;
 - :func:`load_main_events` : une requête par liste non vide ;
+- :func:`load_vital_events` : trois requêtes ;
 - :func:`person_timeline` : celles de ``centered_tree``, plus deux ;
 - :func:`event_map` : cinq sans personne ; avec une personne, celles d'``ancestors`` et de
   ``descendants`` en plus ; une de plus par tranche de quatre niveaux de lieux au-delà
@@ -191,6 +192,21 @@ def load_main_events(people: Iterable[Person] = (), unions: Iterable[Union] = ()
         prefetch_related_objects(people, main_events_prefetch(Event.MAIN_PERSON_KINDS))
     if unions:
         prefetch_related_objects(unions, main_events_prefetch(Event.MAIN_UNION_KINDS))
+
+
+def load_vital_events(people: Iterable[Person]) -> None:
+    """Comme :func:`load_main_events` pour des personnes, avec en plus les citations de
+    chaque événement et leur source (``event.citations.all()``). Trois requêtes, quel que
+    soit le nombre de personnes."""
+    citations = Prefetch(
+        "citations", queryset=Citation.objects.select_related("source").order_by("pk")
+    )
+    events = (
+        Event.objects.filter(kind__in=Event.MAIN_PERSON_KINDS)
+        .select_related("place")
+        .prefetch_related(citations)
+    )
+    prefetch_related_objects(list(people), Prefetch("events", events, to_attr="_main_events"))
 
 
 _KNOWN_NON_BIOLOGICAL = frozenset(

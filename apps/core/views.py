@@ -7,6 +7,7 @@ liste simple (la recherche par le nom).
 """
 
 from dataclasses import dataclass
+from datetime import date
 
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -15,6 +16,7 @@ from django.urls import reverse
 from django.utils.text import slugify
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 
+from apps.core import person_table
 from apps.documents import services as document_services
 from apps.documents import thumbnails
 from apps.documents.files import CONTENT_TYPES, thumbnail_name
@@ -90,6 +92,65 @@ def displays(person: Person) -> list[Display]:
         Display("Frise", "timeline", reverse("core:timeline_person", args=[person.pk])),
         Display("Carte", "map", reverse("core:map_person", args=[person.pk])),
     ]
+
+
+def person_list(request):
+    """Tableau de toutes les personnes (#82) : naissance, décès, sources à l'appui et
+    nombre de documents, pour repérer ce qui manque.
+
+    Recherche (``?q=``), tri (``?tri=`` et ``?ordre=desc``) et filtres (``?incomplet=1``,
+    ``?sans_preuve=1``) sont faits ici : la page fonctionne sans JavaScript. Nombre de
+    requêtes SQL fixe.
+    """
+    query = request.GET.get("q", "")[:QUERY_MAX_LENGTH].strip()
+    people = Person.objects.search(query) if query else Person.objects.all()
+    people = list(people)
+    services.load_vital_events(people)
+    rows = person_table.build_rows(people, date.today())
+    total = len(rows)
+
+    incomplete = request.GET.get("incomplet") == "1"
+    unproven = request.GET.get("sans_preuve") == "1"
+    rows = [
+        row
+        for row in rows
+        if (not incomplete or row.is_incomplete) and (not unproven or row.is_unproven)
+    ]
+    sort = request.GET.get("tri", "")
+    if sort not in person_table.SORT_KEYS:
+        sort = "nom"
+    descending = request.GET.get("ordre") == "desc"
+    rows = person_table.sort_rows(rows, sort, descending)
+
+    # En-têtes : un clic trie par la colonne, un second inverse l'ordre.
+    headers = []
+    for key, label in person_table.COLUMNS:
+        params = request.GET.copy()
+        params["tri"] = key
+        params.pop("ordre", None)
+        if key == sort and not descending:
+            params["ordre"] = "desc"
+        headers.append(
+            {
+                "label": label,
+                "url": f"?{params.urlencode()}",
+                "order": ("descending" if descending else "ascending") if key == sort else "",
+            }
+        )
+    return render(
+        request,
+        "core/people.html",
+        {
+            "query": query,
+            "incomplete": incomplete,
+            "unproven": unproven,
+            "sort": sort,
+            "descending": descending,
+            "headers": headers,
+            "rows": rows,
+            "total": total,
+        },
+    )
 
 
 def _role_labels(roles) -> str:

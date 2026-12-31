@@ -57,6 +57,15 @@ Si les pages s'affichent sans styles ni icônes (erreurs 404 sur `/static/…` d
 
 L'accueil cherche une personne par son nom ou ses prénoms, sans tenir compte des accents ni des majuscules (« eloise le goel » trouve Éloïse LE GOËL) ; chaque mot doit être trouvé. Chaque résultat mène à la **fiche** de la personne (`/personnes/<id>/`) : identité, événements dans l'ordre chronologique avec leurs dates et lieux, parents, unions avec leurs enfants, frères et sœurs, sources ; chaque personne citée mène à sa propre fiche, et le bouton « Modifier » ouvre sa saisie dans l'administration.
 
+### Tableau des personnes
+
+Le lien « Personnes » de l'en-tête (`/personnes/`) liste toute la base, une ligne par personne : naissance et décès (date et lieu), ce qui les prouve et le nombre de documents rattachés, chaque personne menant à sa fiche. **Ce qui manque est écrit en rouge.**
+
+- Une preuve est un **document** (scan ou PDF, ouvert à la bonne page), ou une **source sans fichier** (venue d'un import, par exemple), avec sa localisation et sa confiance.
+- Faute de naissance, le baptême est montré (« bapt. ») ; faute de décès, l'inhumation (« inh. »).
+- Une personne née il y a moins de 100 ans, sans décès connu, est notée « en vie ? » : ce n'est pas un manque.
+- Chaque en-tête trie la colonne (les valeurs absentes en dernier). On filtre par le nom, par « Date ou lieu manquant » et par « Sans preuve » (ni document ni source).
+
 ### Graphe en réseau
 
 Le bouton « Réseau » de la fiche (ou le lien « Réseau » de l'en-tête, pour le réseau entier) montre la famille sous forme de graphe de forces. **L'année en cours est au centre**, et chaque personne en est d'autant plus loin qu'elle est née il y a longtemps, avec un cercle de repère tous les 50 ans (l'arbre par générations est à part, voir [Arbre](#arbre)) : chaque personne est un nœud (carré pour un homme, rond pour une femme, losange pour un sexe inconnu), chaque couple un petit point relié aux deux partenaires et à leurs enfants (en pointillés : filiation adoptive, d'accueil ou de nature inconnue). La personne centrale est entourée d'un halo ; un anneau en pointillés signale une personne qui a d'autres proches hors du graphe.

@@ -1,0 +1,10 @@
+{% comment %}
+Cellule d'une naissance ou d'un décès dans le tableau des personnes : date et lieu, ce qui
+manque en évidence.
+
+Paramètres :
+  vital (obligatoire) un person_table.Vital.
+{% endcomment %}{% if vital.alive %}<span class="text-on-surface-variant">en vie ?</span>{% elif not vital.event %}<span class="font-medium text-error">manquant</span>{% else %}
+  <div>{% if vital.substitute %}<span class="text-on-surface-variant">{{ vital.substitute }}</span> {% endif %}{% if vital.event.date %}{{ vital.event.date }}{% else %}<span class="font-medium text-error">date manquante</span>{% endif %}</div>
+  <div>{% if vital.event.place %}<span class="text-on-surface-variant">{{ vital.event.place.name }}</span>{% else %}<span class="font-medium text-error">lieu manquant</span>{% endif %}</div>
+{% endif %}
