@@ -370,6 +370,8 @@ def event_map(request, person_id=None):
     l'API.
     """
     context = _map_context(request, person_id, "core:map_person", "core:map")
+    context["mount"]["kinship"] = _kinship_url_template()
+    context["mount"]["person_api"] = _url_template("api-v1:person")
     return render(request, "core/map.html", context)
 
 

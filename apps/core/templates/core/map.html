@@ -28,6 +28,8 @@
     data-person-url     gabarit de l'URL d'une fiche (/personnes/{id}/)
     data-page-url       gabarit de l'URL de la carte d'une personne (/carte/{id}/)
     data-whole-url      URL de la carte de tous les lieux (/carte/)
+    data-kinship        gabarit de l'URL de l'API du lien de parenté, avec {id} et {other}
+    data-person-api     gabarit de l'URL de l'API d'une personne (/api/v1/personnes/{id})
   Les éléments marqués data-role (titre, commandes, carte…) sont facultatifs : le module
   les remplit ou les branche s'ils sont présents. Ceux qui n'ont de sens qu'avec
   JavaScript sont cachés (hidden) ; le module les montre.
@@ -43,7 +45,9 @@
            data-tiles="{{ mount.tiles }}"
            data-person-url="{{ mount.person_url }}"
            data-page-url="{{ mount.page_url }}"
-           data-whole-url="{{ mount.whole_url }}">
+           data-whole-url="{{ mount.whole_url }}"
+           data-kinship="{{ mount.kinship }}"
+           data-person-api="{{ mount.person_api }}">
     <noscript>
       <div class="m-4 flex flex-col gap-3 rounded-xl border border-outline-variant bg-surface-container-low p-5">
         <p>La carte a besoin de JavaScript, qui est désactivé dans ce navigateur.
@@ -55,14 +59,14 @@
       </div>
     </noscript>
 
-    {# La carte, et par-dessus, à droite (grand écran) ou en bas (petit écran), le panneau du lieu sélectionné. #}
+    {# La carte, et par-dessus, à droite (grand écran) ou en bas (petit écran), le panneau du lieu sélectionné et du lien de parenté. #}
     <div class="relative flex min-h-0 flex-1 flex-col">
       {# Les commandes et le décompte sont posés sur la carte, qui commence sous l'en-tête. #}
       <div class="relative flex min-h-[18rem] flex-1 flex-col">
         {# isolate : les plans de Leaflet (z-index élevés) restent sous ce qui est posé sur la carte. #}
         <div class="isolate flex-1 overflow-hidden bg-surface-container-low" data-role="map" hidden></div>
 
-        {% include "core/includes/map_controls.html" with whole_label="Tous les lieux" %}
+        {% include "core/includes/map_controls.html" with whole_label="Tous les lieux" kinship=True %}
 
         {# Décompte des événements et aide, en bas à gauche, au-dessus de l'attribution sur petit écran. #}
         <div class="glass-behind absolute bottom-7 left-3 z-10 flex max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-2xl border border-outline-variant py-1 pl-3 pr-1 text-sm text-on-surface-variant shadow-md sm:bottom-3 sm:max-w-lg">
@@ -83,7 +87,9 @@
               Chaque marqueur porte le nombre d'événements d'un lieu ; les lieux proches sont regroupés
               (cliquez sur un groupe pour zoomer). Un marqueur clair à bord en tirets est un lieu sans
               coordonnées précises, placé sur le lieu qui l'englobe. Cliquez sur un marqueur (ou Entrée
-              au clavier) pour voir ses événements et leurs personnes.
+              au clavier) pour voir ses événements et leurs personnes. « Lien de parenté » montre les
+              lieux des personnes qui en relient deux ; le bouton en forme de chemin à côté d'un nom choisit
+              la première, Ctrl+clic (Cmd sur Mac) sur lui la seconde. Un clic sur le fond ferme tout.
             </p>
           </div>
         </div>
@@ -91,15 +97,18 @@
 
       {# La hauteur du panneau suit son contenu, sans dépasser la carte (il défile au besoin). #}
       <aside aria-labelledby="carte-panneau-titre" data-role="panel" hidden
-             class="glass fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-3 overflow-y-auto rounded-t-2xl border-t border-outline-variant p-4 shadow-lg lg:absolute lg:inset-x-auto lg:bottom-auto lg:right-3 lg:top-3 lg:max-h-[calc(100%-3rem)] lg:w-80 lg:rounded-2xl lg:border">
-        <div class="flex items-start justify-between gap-2">
+             class="glass [&[data-blank]_[data-place-part]]:hidden [&[data-blank]_[data-role=kinship]]:border-t-0 [&[data-blank]_[data-role=kinship]]:pt-0 [&:not([data-blank])_[data-role=kinship-close]]:hidden fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-3 overflow-y-auto rounded-t-2xl border-t border-outline-variant p-4 shadow-lg lg:absolute lg:inset-x-auto lg:bottom-auto lg:right-3 lg:top-3 lg:max-h-[calc(100%-3rem)] lg:w-80 lg:rounded-2xl lg:border">
+        <div class="flex items-start justify-between gap-2" data-place-part>
           <div class="flex flex-col gap-0.5">
             <h2 id="carte-panneau-titre" tabindex="-1" data-role="panel-name" class="text-xl font-medium outline-none">Lieu sélectionné</h2>
             <p class="text-sm text-on-surface-variant" data-role="panel-full-name"></p>
           </div>
           <span data-role="panel-close">{% include "components/button.html" with label="Fermer" icon="close" variant="text" only %}</span>
         </div>
-        <ul class="flex flex-col gap-2 text-sm" data-role="panel-events"></ul>
+        <ul class="flex flex-col gap-2 text-sm" data-role="panel-events" data-place-part></ul>
+
+        {# Sous ce qui concerne le lieu : le lien de parenté entre deux personnes. #}
+        {% include "core/includes/kinship.html" only %}
       </aside>
     </div>
   </section>
