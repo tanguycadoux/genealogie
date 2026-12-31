@@ -87,7 +87,7 @@ export function createSaver(config, { isBusy = () => false, onError, onSaved }) 
   function settle(nodes) {
     let changed = false;
     for (const node of nodes) {
-      if (node.type !== "person" || !Number.isFinite(node.x)) continue;
+      if (node.type !== "person" || node.transient || !Number.isFinite(node.x)) continue;
       const saved = node.saved;
       if (saved && Math.abs(saved.x - node.x) < TOLERANCE && Math.abs(saved.y - node.y) < TOLERANCE) {
         continue;

@@ -31,6 +31,8 @@ const RING_STEP = 50;
 const RING_LABEL_SIZE = 11;
 // Classe des éléments atténués, hors du réseau proche de la personne sélectionnée.
 const DIMMED = "opacity-15";
+// Classe des arêtes d'un chemin de parenté.
+const ON_PATH = "stroke-primary!";
 
 // Forme et couleurs selon le sexe (la forme seule suffit à les distinguer, sans couleur).
 const SEX_STYLES = {
@@ -60,7 +62,7 @@ function remInPixels() {
  * - `onBackground()` : clic sur le fond du dessin ;
  * - `onSettle(nodes)` : la simulation est au repos (positions à enregistrer).
  * `panelId` : identifiant du panneau que la sélection ouvre (aria-controls).
- * Renvoie { render, fit, positions, select, highlight, focusNode, isDragging }.
+ * Renvoie { render, fit, positions, select, highlight, showPath, focusNode, isDragging }.
  */
 export function createView(
   container,
@@ -382,29 +384,32 @@ export function createView(
 
   /** Ajuste le zoom pour que tout le graphe soit visible ; `animate` : en douceur, sauf
    * avec moins d'animations. */
-  function fit(animate = true) {
-    if (!nodes.length) return;
+  function fit(animate = true, shown = nodes, { left = 0, top = 0 } = {}) {
+    if (!shown.length) return;
     const { width, height } = container.getBoundingClientRect();
-    const xs = nodes.map((node) => node.x);
-    const ys = nodes.map((node) => node.y);
+    const xs = shown.map((node) => node.x);
+    const ys = shown.map((node) => node.y);
     const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     // Marge pour les symboles et les noms.
     const margin = 50;
     const scale = Math.min(
       1.5,
-      width / (maxX - minX + 2 * margin),
-      height / (maxY - minY + 2 * margin),
+      (width - left) / (maxX - minX + 2 * margin),
+      (height - top) / (maxY - minY + 2 * margin),
     );
     const transform = d3.zoomIdentity
-      .translate(width / 2, height / 2)
+      .translate((left + width) / 2, (top + height) / 2)
       .scale(scale)
       .translate(-(minX + maxX) / 2, -(minY + maxY) / 2);
     const target = !animate || prefersReducedMotion() ? svg : svg.transition().duration(500);
     target.call(zoom.transform, transform);
   }
 
-  /** Dessine un graphe ({ nodes, links } de buildGraph), puis ajuste le zoom. */
-  function render(graph) {
+  /**
+   * Dessine un graphe ({ nodes, links } de buildGraph), puis ajuste le zoom. `keep` : les
+   * personnes déjà placées ne bougent pas, seules les autres cherchent leur place.
+   */
+  function render(graph, { keep = false } = {}) {
     hideTooltip();
     simulation?.stop();
     nodes = graph.nodes;
@@ -458,14 +463,19 @@ export function createView(
       .alpha(Math.max(0.1, fresh))
       .stop();
 
-    if (settled) {
-      // Les personnes sont tenues le temps de placer les unions, puis rendues libres.
-      for (const node of persons) {
+    // Le graphe est alors placé d'avance, sans animation.
+    const still = settled || keep;
+
+    if (still) {
+      // Les personnes déjà placées sont tenues le temps de placer le reste, puis rendues
+      // libres.
+      const held = persons.filter((node) => node.known);
+      for (const node of held) {
         node.fx = node.x;
         node.fy = node.y;
       }
-      simulation.alpha(1).tick(60).alpha(0);
-      for (const node of persons) {
+      simulation.alpha(1).tick(settled ? 60 : 200).alpha(0);
+      for (const node of held) {
         node.fx = null;
         node.fy = null;
       }
@@ -492,7 +502,10 @@ export function createView(
     // Au repos : les positions peuvent être enregistrées (rien n'a bougé si le graphe
     // s'affiche tel qu'enregistré).
     simulation.on("end", () => onSettle(nodes));
-    if (settled) return;
+    if (still) {
+      if (!settled) queueMicrotask(() => onSettle(nodes));
+      return;
+    }
     if (!reduced) simulation.restart();
     else queueMicrotask(() => onSettle(nodes));
   }
@@ -521,6 +534,23 @@ export function createView(
     );
   }
 
+  /**
+   * Met un chemin de parenté en évidence (`ids` : identifiants de ses nœuds) : ses arêtes
+   * en couleur, le reste atténué, et le zoom sur lui, hors de la bande `covered`
+   * ({ left, top }, en pixels) que recouvre un élément flottant. null : plus de chemin.
+   */
+  function showPath(ids, covered = {}) {
+    const onPath = (link) => ids !== null && ids.has(link.source.id) && ids.has(link.target.id);
+    highlight(ids);
+    linkSelection.classed(ON_PATH, onPath).attr("stroke-width", (link) => {
+      if (onPath(link)) return 3.5;
+      return link.type === "partner" ? 2 : 1.5;
+    });
+    if (ids === null) return;
+    touched = true;
+    fit(true, nodes.filter((node) => ids.has(node.id)), covered);
+  }
+
   /** Donne le focus au nœud d'une personne (au retour du panneau). */
   function focusNode(personId) {
     nodeSelection
@@ -540,6 +570,7 @@ export function createView(
     positions,
     select,
     highlight,
+    showPath,
     focusNode,
     isDragging: () => dragging > 0,
   };

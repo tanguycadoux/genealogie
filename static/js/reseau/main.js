@@ -15,6 +15,11 @@
 // degrés (une entrée d'historique par recentrage), la sélection (?selection=, sans
 // nouvelle entrée).
 //
+// Chemin de parenté (#65) : l'outil (shared/kinship.js) choisit deux personnes, dans la
+// recherche ou depuis le panneau. Le chemin est mis en évidence, les personnes qui
+// manquent au réseau affiché sont ajoutées (sans enregistrer leur place), et les deux
+// personnes sont dans l'adresse (?de=, ?a=).
+//
 // Disposition (#53) : un seul plan pour tous les réseaux, l'année en cours au centre et
 // chacun autour, selon son année de naissance. Les positions sont enregistrées en base
 // quand le graphe est au repos, pour le retrouver identique ; « Réinitialiser la
@@ -22,8 +27,9 @@
 
 import { ApiError, getJSON, urlFor } from "../shared/api.js";
 import { lifeDates } from "../shared/people.js";
+import { createKinshipTool, readKinship, writeKinship } from "../shared/kinship.js";
 import { setUpSearch } from "../shared/search.js";
-import { buildGraph, familyIndex, neighborhood, relatives } from "./graph.js";
+import { buildGraph, familyIndex, neighborhood, pathNodes, relatives, withPath } from "./graph.js";
 import { createPanel } from "./panel.js";
 import { createSaver } from "./positions.js";
 import { createView } from "./view.js";
@@ -50,6 +56,8 @@ function start(mount) {
     csrf: mount.dataset.csrf,
     treeUrl: mount.dataset.treeUrl,
     timelineUrl: mount.dataset.timelineUrl,
+    kinship: mount.dataset.kinship,
+    person: mount.dataset.personApi,
   };
   const role = (name) => mount.querySelector(`[data-role="${name}"]`);
   const ui = {
@@ -68,6 +76,7 @@ function start(mount) {
     fit: role("fit")?.querySelector("button"),
     reset: role("reset")?.querySelector("button"),
     saveStatus: role("save-status"),
+    kinshipOpen: role("kinship-open")?.querySelector("button"),
     searchForm: role("search-form"),
     searchInput: role("search-input"),
     searchResults: role("search-results"),
@@ -87,11 +96,13 @@ function start(mount) {
     person: integer(mount.dataset.person),
     degrees: integer(mount.dataset.degrees),
     selection: integer(new URLSearchParams(location.search).get("selection")),
+    ...readKinship(location.search),
   };
   // Dernière personne centrale, pour revenir du réseau entier.
   let lastPerson = state.person;
   let request = null;
-  // Données du réseau affiché : la réponse de l'API et l'index de la famille.
+  // Données du réseau affiché : la réponse de l'API, et l'index de la famille, chemin de
+  // parenté compris.
   let network = null;
   let family = null;
   // Suffixe du titre de la page (« · Généalogie »), gardé tel que la page l'a écrit.
@@ -99,9 +110,12 @@ function start(mount) {
     ? document.title.slice(document.title.lastIndexOf(" · "))
     : "";
 
+  // Vrai si le graphe affiché contient des personnes ajoutées pour un chemin.
+  let extended = false;
+
   const center = (person) => {
     if (person.id === state.person) return;
-    navigate({ person: person.id, degrees: state.degrees, selection: state.selection });
+    navigate({ ...state, person: person.id });
   };
 
   // Enregistrement de la disposition : sans URL (page d'un autre gabarit), rien.
@@ -127,17 +141,32 @@ function start(mount) {
     onCenter: center,
     onScope: () => showSelection(false),
     onClose: () => select(null, { focus: true }),
+    onKinship: (person) => kinship?.pick(person),
   });
+
+  const kinship = createKinshipTool(role, config, {
+    onChange: () => showKinship(),
+    onState: (people) => {
+      state = { ...state, ...people };
+      history.replaceState(state, "", pageUrl(state));
+    },
+    onSelect: (person) => select(person.id),
+  });
+  if (!kinship) {
+    role("kinship-open")?.setAttribute("hidden", "");
+    role("panel-kinship")?.setAttribute("hidden", "");
+  }
 
   function setSaveStatus(text) {
     if (ui.saveStatus) ui.saveStatus.textContent = text;
   }
 
-  function pageUrl({ person, degrees, selection }) {
+  function pageUrl({ person, degrees, selection, de, a }) {
     const url = person === null ? config.wholeUrl : urlFor(config.pageUrl, person);
     const params = new URLSearchParams();
     if (person !== null && degrees !== null) params.set("degres", degrees);
     if (selection !== null) params.set("selection", selection);
+    writeKinship(params, { de, a });
     return params.size ? `${url}?${params}` : url;
   }
 
@@ -164,19 +193,61 @@ function start(mount) {
   /** Montre la sélection de l'état courant : anneau, panneau, réseau proche en évidence. */
   function showSelection(focus) {
     const person = state.selection !== null ? family?.persons.get(state.selection) : null;
+    // Un chemin de parenté affiché l'emporte sur le réseau proche de la sélection.
+    const path = kinship?.result();
+    const showing = path?.chain.length ? pathNodes(path) : null;
     if (!person) {
       view.select(null);
-      view.highlight(null);
+      if (!showing) view.highlight(null);
       panel?.hide();
       return;
     }
     view.select(person.id);
-    view.highlight(neighborhood(family, person.id, panel ? panel.scope() : 1));
+    if (!showing) view.highlight(neighborhood(family, person.id, panel ? panel.scope() : 1));
     panel?.show(person, relatives(family, person.id), {
       expandable: person.expandable,
       central: person.id === network.root,
       focus,
     });
+  }
+
+  /**
+   * Dessine le chemin de parenté de l'outil sur le réseau chargé (ou le retire) : ajoute
+   * les personnes qui manquent, puis met le chemin en évidence.
+   */
+  function showKinship() {
+    if (!network) return;
+    const path = kinship?.result();
+    const found = Boolean(path?.chain.length);
+    const shown = found ? withPath(network, path) : { network, added: 0 };
+    // Le graphe n'est redessiné que si des personnes arrivent ou repartent.
+    if (shown.network !== network || extended) {
+      extended = shown.network !== network;
+      family = familyIndex(shown.network);
+      view.render(buildGraph(shown.network, view.positions()), { keep: true });
+    }
+    view.showPath(found ? pathNodes(path) : null, hiddenByTool());
+    if (state.selection !== null && !family.persons.has(state.selection)) {
+      state = { ...state, selection: null };
+      history.replaceState(state, "", pageUrl(state));
+    }
+    showSelection(false);
+    let text = statusText();
+    if (shown.added) {
+      const s = shown.added > 1 ? "s" : "";
+      text += ` ${shown.added} personne${s} ajoutée${s} pour montrer le chemin.`;
+    }
+    setStatus(text);
+  }
+
+  /** La bande du graphe que l'outil recouvre : à gauche, ou en haut sur petit écran. */
+  function hiddenByTool() {
+    const tool = role("kinship");
+    if (!tool || tool.hidden) return {};
+    const beside = tool.offsetWidth < ui.graph.clientWidth * 0.6;
+    return beside
+      ? { left: tool.offsetLeft + tool.offsetWidth }
+      : { top: tool.offsetTop + tool.offsetHeight };
   }
 
   function setStatus(text, isError = false) {
@@ -239,13 +310,9 @@ function start(mount) {
       if (current.person !== null) lastPerson = current.person;
       showHeader();
       view.render(buildGraph(network, fresh ? new Map() : view.positions()));
-      // Une sélection hors du nouveau réseau est oubliée.
-      if (state.selection !== null && !family.persons.has(state.selection)) {
-        state = { ...state, selection: null };
-        history.replaceState(state, "", pageUrl(state));
-      }
-      showSelection(false);
-      setStatus(statusText());
+      extended = false;
+      // Le chemin de parenté reprend sa place ; une sélection hors du graphe est oubliée.
+      showKinship();
     } catch (error) {
       if (error.name === "AbortError") return;
       setStatus(
@@ -261,7 +328,12 @@ function start(mount) {
   // Précédent et suivant du navigateur.
   window.addEventListener("popstate", (event) => {
     if (!event.state || !("person" in event.state)) return;
-    state = { selection: null, ...event.state };
+    state = { selection: null, de: null, a: null, ...event.state };
+    // La sélection et le chemin suivent l'entrée d'historique.
+    if (kinship) {
+      if (state.de === null && state.a === null) kinship.close();
+      else kinship.set(state);
+    }
     load();
   });
 
@@ -269,6 +341,8 @@ function start(mount) {
   mount.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || state.selection === null) return;
     if (ui.searchForm?.contains(event.target)) return;
+    // composedPath : la liste d'une recherche a pu retirer l'élément visé entre-temps.
+    if (event.composedPath().includes(role("kinship"))) return;
     select(null, { focus: true });
   });
 
@@ -286,6 +360,7 @@ function start(mount) {
   });
 
   ui.fit?.addEventListener("click", () => view.fit());
+  ui.kinshipOpen?.addEventListener("click", () => kinship?.open());
 
   if (saver) {
     ui.reset?.addEventListener("click", async () => {
@@ -311,9 +386,10 @@ function start(mount) {
   }
 
   setUpSearch(config, ui, (person) =>
-    navigate({ person: person.id, degrees: state.degrees, selection: null }),
+    navigate({ ...state, person: person.id, selection: null }),
   );
 
   history.replaceState(state, "", location.href);
+  kinship?.set({ de: state.de, a: state.a });
   load();
 }
