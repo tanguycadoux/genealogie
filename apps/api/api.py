@@ -451,6 +451,26 @@ def event_map(
 
 
 @api.get(
+    "/parente/{person_id}/{other_id}",
+    response={200: schemas.Kinship, **ERRORS},
+    summary="Chemin de parenté entre deux personnes",
+    tags=["personnes"],
+)
+def kinship(request: HttpRequest, person_id: int, other_id: int):
+    """Comment la première personne est liée à la seconde : le nom du lien en français, et
+    le chemin (personnes, unions, filiations).
+
+    Les ancêtres communs (biologiques, de nature inconnue ou adoptifs) passent avant
+    l'alliance ; des conjoints aussi parents ont les deux liens. L'accueil et les autres
+    filiations ne comptent que dans un lien par alliance.
+
+    Sept requêtes SQL au plus pour le chemin, quelle que soit sa longueur.
+    """
+    value = services.kinship_between(_get_person(person_id), _get_person(other_id))
+    return serializers.kinship(value)
+
+
+@api.get(
     "/personnes/{person_id}",
     response={200: schemas.PersonSummary, **ERRORS},
     summary="Résumé d'une personne",

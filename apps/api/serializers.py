@@ -7,7 +7,7 @@ préchargés). Les fonctions sont pures, ce qui permet de les tester sans vue.
 from apps.api import schemas
 from apps.genealogy.dates import GenealogicalDate
 from apps.genealogy.models import Event, Filiation, Person, Place, Union
-from apps.genealogy.services import CenteredTree, EventMap, Network, Timeline
+from apps.genealogy.services import CenteredTree, EventMap, Kinship, Network, Timeline
 from apps.layouts.models import NetworkPosition
 from apps.layouts.services import SaveResult
 
@@ -270,6 +270,25 @@ def network(
             )
             for pk, p in sorted(value.people.items())
         ],
+        unions=[union(u) for _, u in sorted(value.unions.items())],
+        filiations=[
+            filiation(f) for f in sorted(value.filiations, key=lambda f: (f.union_id, f.child_id))
+        ],
+    )
+
+
+def kinship(value: Kinship) -> schemas.Kinship:
+    return schemas.Kinship(
+        person=value.person.pk,
+        other=value.other.pk,
+        kind=value.kind,
+        sentence=value.sentence,
+        links=[
+            schemas.KinshipLink(kind=k.kind, label=k.label, ancestors=list(k.ancestors))
+            for k in value.links
+        ],
+        chain=[schemas.KinshipStep(person=s.person.pk, relation=s.relation) for s in value.chain],
+        persons=[person(p) for _, p in sorted(value.people.items())],
         unions=[union(u) for _, u in sorted(value.unions.items())],
         filiations=[
             filiation(f) for f in sorted(value.filiations, key=lambda f: (f.union_id, f.child_id))
