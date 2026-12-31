@@ -10,10 +10,19 @@ l'ouvre pas.
     <span data-role="kinship-close">{% include "components/button.html" with label="Retirer" icon="close" variant="text" only %}</span>
   </div>
 
-  <p class="font-medium empty:hidden" data-role="kinship-sentence" role="status" aria-live="polite"></p>
+  {# La phrase, puis, à côté du nom de la seconde personne qui la termine, ses deux actions. #}
+  <p class="font-medium" data-role="kinship-line" hidden>
+    <span data-role="kinship-sentence" role="status" aria-live="polite"></span>
+    <span class="whitespace-nowrap" data-role="kinship-actions">
+      <button type="button" data-role="kinship-change" aria-label="Changer la seconde personne" title="Changer la seconde personne" aria-expanded="false"
+              class="inline-flex size-8 items-center justify-center rounded-full align-middle text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary aria-expanded:bg-secondary-container">{% include "components/icon.html" with name="edit" class="text-lg/none" only %}</button>
+      <button type="button" data-role="kinship-remove" aria-label="Retirer la seconde personne" title="Retirer la seconde personne"
+              class="inline-flex size-8 items-center justify-center rounded-full align-middle text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary">{% include "components/icon.html" with name="close" class="text-lg/none" only %}</button>
+    </span>
+  </p>
 
   {% include "core/includes/kinship_slot.html" with role="de" label="Première personne" only %}
-  {% include "core/includes/kinship_slot.html" with role="a" label="Avec" only %}
+  {% include "core/includes/kinship_slot.html" with role="a" label="Avec" inline_only=True only %}
 
   <div data-role="kinship-result" class="flex flex-col gap-2" hidden>
     <span data-role="kinship-swap" class="self-start">{% include "components/button.html" with label="Inverser" icon="swap_vert" variant="outlined" only %}</span>
