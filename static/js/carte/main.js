@@ -17,6 +17,7 @@
 // dans toute la base (la lignée affichée ne les contient pas forcément). Les deux
 // personnes sont dans l'adresse (?de=, ?a=). Changer de lignée ferme le lien.
 
+import { setUpBox } from "../shared/box.js";
 import { ApiError, getJSON, urlFor } from "../shared/api.js";
 import { createKinshipTool, readKinship, writeKinship } from "../shared/kinship.js";
 import { setUpSearch } from "../shared/search.js";
@@ -418,18 +419,7 @@ function start(mount) {
   ui.zoomIn?.addEventListener("click", () => view.zoomIn());
   ui.zoomOut?.addEventListener("click", () => view.zoomOut());
 
-  // Petit écran : la boîte des commandes s'ouvre et se referme par le bouton loupe (les
-  // classes « sm: » la gardent ouverte sur grand écran).
-  function openBox(open) {
-    ui.box?.classList.toggle("hidden", !open);
-    ui.box?.classList.toggle("flex", open);
-    ui.toggle?.setAttribute("aria-expanded", String(open));
-  }
-  ui.toggle?.addEventListener("click", () => {
-    const open = ui.toggle.getAttribute("aria-expanded") !== "true";
-    openBox(open);
-    if (open) ui.searchInput?.focus();
-  });
+  const openBox = setUpBox(ui.toggle, ui.box, () => ui.searchInput?.focus());
 
   ui.kinshipOpen?.addEventListener("click", () => {
     if (!kinship) return;

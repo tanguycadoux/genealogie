@@ -1,0 +1,19 @@
+// Boîte des commandes posée sur un affichage en pleine page (réseau, cartes) : sur petit
+// écran, elle est repliée en un bouton loupe (les classes « sm: » du gabarit la gardent
+// ouverte sur grand écran).
+
+/** Branche le bouton `toggle` sur la boîte `box` ; `onOpen` : la boîte vient d'être
+ * ouverte par lui. Renvoie la fonction qui l'ouvre ou la referme. */
+export function setUpBox(toggle, box, onOpen) {
+  function open(shown) {
+    box?.classList.toggle("hidden", !shown);
+    box?.classList.toggle("flex", shown);
+    toggle?.setAttribute("aria-expanded", String(shown));
+  }
+  toggle?.addEventListener("click", () => {
+    const shown = toggle.getAttribute("aria-expanded") !== "true";
+    open(shown);
+    if (shown) onOpen?.();
+  });
+  return open;
+}

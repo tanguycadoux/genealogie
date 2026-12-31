@@ -62,12 +62,15 @@ function remInPixels() {
  * - `onCenter(person)` : double-clic sur une personne ;
  * - `onBackground()` : clic sur le fond du dessin ;
  * - `onSettle(nodes)` : la simulation est au repos (positions à enregistrer).
- * `panelId` : identifiant du panneau que la sélection ouvre (aria-controls).
- * Renvoie { render, fit, positions, select, highlight, showPath, focusNode, isDragging }.
+ * `panelId` : identifiant du panneau que la sélection ouvre (aria-controls) ; `panel` : ce
+ * panneau, posé sur le graphe, à côté duquel le dessin est cadré, comme à côté de la boîte
+ * des commandes `controls`.
+ * Renvoie { render, fit, positions, select, highlight, showPath, focusNode, keepVisible,
+ * isDragging }.
  */
 export function createView(
   container,
-  { tooltip, panelId, onSelect, onCenter, onBackground, onSettle = () => {} },
+  { tooltip, panelId, panel, controls, onSelect, onCenter, onBackground, onSettle = () => {} },
 ) {
   const svg = d3
     .select(container)
@@ -383,11 +386,48 @@ export function createView(
       );
   }
 
+  /**
+   * La partie du graphe que ne couvrent ni le panneau (à droite, ou en bas) ni, sur grand
+   * écran, la boîte des commandes (à gauche) : { left, width, height }.
+   */
+  function freeArea() {
+    const area = container.getBoundingClientRect();
+    let left = 0;
+    let right = area.width;
+    let height = area.height;
+    const box = controls?.getBoundingClientRect();
+    if (box?.width && box.width < area.width / 2) left = box.right - area.left;
+    if (panel && !panel.hidden) {
+      const cover = panel.getBoundingClientRect();
+      if (cover.width < area.width / 2) right = cover.left - area.left;
+      else height = Math.max(0, cover.top - area.top);
+    }
+    return { left, width: Math.max(0, right - left), height };
+  }
+
+  /** Déplace le dessin juste assez pour que le panneau ne cache pas la personne. */
+  function keepVisible(personId) {
+    const node = nodes.find((item) => item.id === `p${personId}`);
+    if (!node) return;
+    const current = d3.zoomTransform(svg.node());
+    const [x, y] = current.apply([node.x, node.y]);
+    const { left, width, height } = freeArea();
+    const margin = 40;
+    // Seulement ce que le panneau couvre : une personne hors champ ailleurs y reste.
+    const box = container.getBoundingClientRect();
+    const end = left + width;
+    const dx = end < box.width && x > end - margin ? end - margin - x : 0;
+    const dy = height < box.height && y > height - margin ? height - margin - y : 0;
+    if (!dx && !dy) return;
+    const target = prefersReducedMotion() ? svg : svg.transition().duration(300);
+    target.call(zoom.transform, d3.zoomIdentity.translate(current.x + dx, current.y + dy).scale(current.k));
+  }
+
   /** Ajuste le zoom pour que tout le graphe soit visible ; `animate` : en douceur, sauf
    * avec moins d'animations. */
   function fit(animate = true, shown = nodes) {
     if (!shown.length) return;
-    const { width, height } = container.getBoundingClientRect();
+    const { left, width, height } = freeArea();
     const xs = shown.map((node) => node.x);
     const ys = shown.map((node) => node.y);
     const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
@@ -399,7 +439,7 @@ export function createView(
       height / (maxY - minY + 2 * margin),
     );
     const transform = d3.zoomIdentity
-      .translate(width / 2, height / 2)
+      .translate(left + width / 2, height / 2)
       .scale(scale)
       .translate(-(minX + maxX) / 2, -(minY + maxY) / 2);
     const target = !animate || prefersReducedMotion() ? svg : svg.transition().duration(500);
@@ -551,7 +591,8 @@ export function createView(
     });
     if (ids === null) return;
     touched = true;
-    fit(true, nodes.filter((node) => shown.has(node.id)));
+    // Après le remplissage du panneau, à côté duquel cadrer.
+    requestAnimationFrame(() => fit(true, nodes.filter((node) => shown.has(node.id))));
   }
 
   /** Donne le focus au nœud d'une personne (au retour du panneau). */
@@ -575,6 +616,7 @@ export function createView(
     highlight,
     showPath,
     focusNode,
+    keepVisible,
     isDragging: () => dragging > 0,
   };
 }
