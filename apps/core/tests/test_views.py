@@ -457,6 +457,8 @@ def test_map_page_centered_on_a_person(client, django_assert_num_queries):
         "person-url": "/personnes/{id}/",
         "page-url": "/carte/{id}/",
         "whole-url": "/carte/",
+        "kinship": "/api/v1/parente/{id}/{other}",
+        "person-api": "/api/v1/personnes/{id}",
     }
 
 

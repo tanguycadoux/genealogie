@@ -38,3 +38,16 @@ export function placesWithEvents(data) {
   }
   return [...places.values()];
 }
+
+/**
+ * Les lieux des seules personnes `ids` (le chemin de parenté) : les événements dont elles
+ * sont le sujet, ceux de leurs unions compris. Un lieu sans un tel événement disparaît.
+ */
+export function placesOfPersons(data, ids) {
+  return placesWithEvents(data)
+    .map(({ place, events }) => ({
+      place,
+      events: events.filter((event) => event.subjects.some((person) => ids.has(person.id))),
+    }))
+    .filter(({ events }) => events.length);
+}

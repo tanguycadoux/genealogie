@@ -65,8 +65,30 @@ export function createView(container, { tiles, onSelect, onBackground, onTilesEr
   cluster.on("animationend", highlight);
   map.on("zoomend moveend", highlight);
 
-  /** Remplace les marqueurs et cadre la carte sur eux. `places` : voir places.js. */
-  function render(places) {
+  /** La marge, élargie de ce que `panel` (à droite ou en bas) couvre de la carte. */
+  function paddingBeside(panel) {
+    const { paddingTopLeft, paddingBottomRight } = padding();
+    let [right, bottom] = paddingBottomRight;
+    if (panel && !panel.hidden) {
+      const area = container.getBoundingClientRect();
+      const cover = panel.getBoundingClientRect();
+      if (cover.width < area.width / 2) right = Math.max(right, area.right - cover.left + 40);
+      else bottom = Math.max(bottom, area.bottom - cover.top + 40);
+    }
+    return { paddingTopLeft, paddingBottomRight: [right, bottom] };
+  }
+
+  /** Cadre la carte sur les marqueurs `list`, à côté de `panel` s'il est ouvert. */
+  function frame(list, panel) {
+    const bounds = L.latLngBounds(list.map((m) => m.getLatLng()));
+    map.fitBounds(bounds, { ...paddingBeside(panel), maxZoom: FIT_MAX_ZOOM });
+  }
+
+  /**
+   * Remplace les marqueurs et cadre la carte sur eux, à côté de `panel` s'il est ouvert.
+   * `places` : voir places.js.
+   */
+  function render(places, panel) {
     cluster.clearLayers();
     markers = new Map();
     for (const { place, events } of places) {
@@ -92,14 +114,13 @@ export function createView(container, { tiles, onSelect, onBackground, onTilesEr
       markers.set(place.id, marker);
     }
     cluster.addLayers([...markers.values()]);
-    fit();
+    fit(panel);
   }
 
-  function fit() {
+  function fit(panel) {
     map.invalidateSize();
     if (markers.size) {
-      const bounds = L.latLngBounds([...markers.values()].map((m) => m.getLatLng()));
-      map.fitBounds(bounds, { ...padding(), maxZoom: FIT_MAX_ZOOM });
+      frame([...markers.values()], panel);
     } else {
       map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
     }
@@ -124,17 +145,17 @@ export function createView(container, { tiles, onSelect, onBackground, onTilesEr
   function keepVisible(placeId, panel) {
     const marker = markers.get(placeId);
     if (!marker || !panel) return;
-    const { paddingTopLeft, paddingBottomRight } = padding();
-    let [right, bottom] = paddingBottomRight;
-    const area = container.getBoundingClientRect();
-    const cover = panel.getBoundingClientRect();
-    if (cover.width < area.width / 2) right = Math.max(right, area.right - cover.left + 40);
-    else bottom = Math.max(bottom, area.bottom - cover.top + 40);
-    map.panInside(marker.getLatLng(), { paddingTopLeft, paddingBottomRight: [right, bottom] });
+    map.panInside(marker.getLatLng(), paddingBeside(panel));
+  }
+
+  /** Cadre la carte sur les lieux `placeIds` (ceux d'une personne). */
+  function focusPlaces(placeIds, panel) {
+    const list = placeIds.map((id) => markers.get(id)).filter(Boolean);
+    if (list.length) frame(list, panel);
   }
 
   const zoomIn = () => map.zoomIn();
   const zoomOut = () => map.zoomOut();
 
-  return { render, fit, zoomIn, zoomOut, select, reveal, keepVisible };
+  return { render, fit, zoomIn, zoomOut, select, reveal, keepVisible, focusPlaces };
 }

@@ -1,7 +1,7 @@
 {% comment %}
 Boîte des commandes des pages de la carte (lieux et migrations) : titre, recherche, zoom,
-« Tout voir », réglages de la lignée. Paramètre : whole_label, le bouton qui revient à
-toute la famille. Lit aussi « subject » et « mount » de la page.
+« Tout voir », réglages de la lignée. Paramètres : whole_label, le bouton qui revient à
+toute la famille ; kinship, pour le bouton « Lien de parenté » (carte des lieux). Lit aussi « subject » et « mount » de la page.
 {% endcomment %}
 {# Boîte des commandes, en haut à gauche ; sur petit écran, repliée en un bouton loupe. #}
 <div class="absolute left-3 top-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-col gap-2" data-role="controls" hidden>
@@ -65,6 +65,9 @@ toute la famille. Lit aussi « subject » et « mount » de la page.
                class="h-10 w-full accent-primary">
       </div>
     </div>
-    <span data-role="whole" class="self-start"{% if not subject %} hidden{% endif %}>{% include "components/button.html" with label=whole_label icon="public" variant="text" only %}</span>
+    <div class="flex flex-wrap gap-1 empty:hidden">
+      <span data-role="whole"{% if not subject %} hidden{% endif %}>{% include "components/button.html" with label=whole_label icon="public" variant="text" only %}</span>
+      {% if kinship %}<span data-role="kinship-open">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="text" only %}</span>{% endif %}
+    </div>
   </div>
 </div>
