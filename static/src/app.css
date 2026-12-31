@@ -141,6 +141,11 @@
   [aria-disabled="true"] {
     cursor: not-allowed;
   }
+
+  /* Tout cadre flottant « popover » est arrondi : sa barre de défilement reste dedans. */
+  [popover] {
+    @apply scroll-inset;
+  }
 }
 
 /*
