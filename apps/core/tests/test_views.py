@@ -214,8 +214,6 @@ def test_network_page_centered_on_a_person(client, django_assert_num_queries):
     assert re.search(r'<aside id="reseau-panneau"[^>]*data-role="panel" hidden', html)
     assert 'data-role="scope"' in html
     assert 'data-role="reset"' in html
-    # Le lien vers l'arbre de la personne sélectionnée (au départ : le choix de l'arbre).
-    assert re.search(r'data-role="panel-tree"><a href="/arbre/"', html)
     attributes = mount_attributes(html)
     assert attributes == {
         "api": "/api/v1/reseau",
@@ -228,9 +226,6 @@ def test_network_page_centered_on_a_person(client, django_assert_num_queries):
         "page-url": "/reseau/{id}/",
         "whole-url": "/reseau/",
         "positions": "/api/v1/reseau/positions",
-        "tree-url": "/arbre/{id}/",
-        "timeline-url": "/frise/{id}/",
-        "map-url": "/carte/{id}/",
         "kinship": "/api/v1/parente/{id}/{other}",
         "person-api": "/api/v1/personnes/{id}",
         "csrf": attributes["csrf"],

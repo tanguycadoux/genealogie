@@ -49,13 +49,10 @@ function start(mount) {
     api: mount.dataset.api,
     search: mount.dataset.search,
     personUrl: mount.dataset.personUrl,
-    mapUrl: mount.dataset.mapUrl,
     pageUrl: mount.dataset.pageUrl,
     wholeUrl: mount.dataset.wholeUrl,
     positions: mount.dataset.positions,
     csrf: mount.dataset.csrf,
-    treeUrl: mount.dataset.treeUrl,
-    timelineUrl: mount.dataset.timelineUrl,
     kinship: mount.dataset.kinship,
     person: mount.dataset.personApi,
   };
@@ -132,7 +129,11 @@ function start(mount) {
     panelId: ui.panel?.id,
     onSelect: (person, { add }) => choose(person, add),
     onCenter: center,
-    onBackground: () => select(null),
+    // Un clic dans le vide efface tout : la sélection et le lien de parenté. Sauf quand
+    // l'outil attend une personne du dessin : le clic l'a seulement manquée.
+    onBackground: () => {
+      if (!kinship?.isAiming()) clear();
+    },
     onSettle: (nodes) => saver?.settle(nodes),
   });
 
@@ -140,12 +141,11 @@ function start(mount) {
     onSelect: (person) => choose(person, false),
     onCenter: center,
     onScope: () => showSelection(false),
-    // La carte fermée emporte le lien de parenté avec elle.
-    onClose: () => {
-      kinship?.close();
-      select(null, { focus: true });
+    onClose: () => clear({ focus: true }),
+    onKinship: (person) => {
+      kinship?.pick(person);
+      revealKinship();
     },
-    onKinship: (person) => kinship?.pick(person),
   });
 
   const kinship = createKinshipTool(role, config, {
@@ -161,6 +161,18 @@ function start(mount) {
   if (!kinship) {
     role("kinship-open")?.setAttribute("hidden", "");
     role("panel-kinship")?.setAttribute("hidden", "");
+  }
+
+  /** Ferme la carte : la sélection, et le lien de parenté avec elle. */
+  function clear(options) {
+    kinship?.close();
+    select(null, options);
+  }
+
+  /** L'outil est au bas de la carte : le fait défiler jusqu'à la vue. */
+  function revealKinship() {
+    // Après le remplissage de la carte, qui en change la hauteur.
+    requestAnimationFrame(() => role("kinship")?.scrollIntoView({ block: "nearest" }));
   }
 
   /** La carte est celle de la première personne du lien, tant que l'outil est ouvert. */
@@ -260,6 +272,7 @@ function start(mount) {
       family = familyIndex(shown.network);
       view.render(buildGraph(shown.network, view.positions()), { keep: true });
     }
+    if (found) revealKinship();
     const nodes = found ? pathNodes(path) : { ids: null };
     view.showPath(nodes.ids, nodes.around);
     if (kinship?.isOpen()) state = { ...state, selection: kinship.state().de };
@@ -365,11 +378,11 @@ function start(mount) {
 
   // Échap ferme le panneau (sauf dans la liste de recherche, qui gère sa propre Échap).
   mount.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || state.selection === null) return;
+    if (event.key !== "Escape" || (state.selection === null && !kinship?.isOpen())) return;
     if (ui.searchForm?.contains(event.target)) return;
     // composedPath : la liste d'une recherche a pu retirer l'élément visé entre-temps.
     if (event.composedPath().includes(role("kinship"))) return;
-    select(null, { focus: true });
+    clear({ focus: true });
   });
 
   // Degrés : la valeur suit le curseur ; le graphe change quand on le lâche.

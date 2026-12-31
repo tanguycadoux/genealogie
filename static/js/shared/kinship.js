@@ -295,6 +295,7 @@ export function createKinshipTool(find, config, { onChange, onState, onSelect })
     set,
     pick,
     take,
+    isAiming: () => aiming !== null,
     open,
     close,
     isOpen: () => !root.hidden,

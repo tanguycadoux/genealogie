@@ -1,7 +1,7 @@
 // Panneau latéral du graphe en réseau : le résumé de la personne sélectionnée (identité,
 // naissance, décès, proches présents dans le graphe), la portée du réseau proche mis en
-// évidence, et ses actions : centrer le réseau sur elle, ouvrir sa fiche, voir son
-// arbre ou sa frise.
+// évidence, et ses actions : centrer le réseau sur elle, ouvrir sa fiche, chercher son
+// lien de parenté.
 //
 // Le balisage du panneau est dans la page (éléments [data-role="panel…"], voir
 // apps/core/templates/core/network.html) ; ce module le remplit et y branche les
@@ -28,9 +28,6 @@ export function createPanel(find, config, { onSelect, onCenter, onScope, onClose
     close: find("panel-close")?.querySelector("button"),
     center: find("panel-center")?.querySelector("button"),
     link: find("panel-link")?.querySelector("a"),
-    map: find("panel-map")?.querySelector("a"),
-    tree: find("panel-tree")?.querySelector("a"),
-    timeline: find("panel-timeline")?.querySelector("a"),
     kinship: find("panel-kinship")?.querySelector("button"),
     scope: find("scope"),
     scopeValue: find("scope-value"),
@@ -123,9 +120,6 @@ export function createPanel(find, config, { onSelect, onCenter, onScope, onClose
     }
     if (ui.more) ui.more.hidden = !expandable;
     if (ui.link) ui.link.href = urlFor(config.personUrl, person.id);
-    if (ui.map && config.mapUrl) ui.map.href = urlFor(config.mapUrl, person.id);
-    if (ui.tree && config.treeUrl) ui.tree.href = urlFor(config.treeUrl, person.id);
-    if (ui.timeline && config.timelineUrl) ui.timeline.href = urlFor(config.timelineUrl, person.id);
     // Le réseau est déjà centré sur la personne centrale.
     if (ui.center) ui.center.disabled = central;
 

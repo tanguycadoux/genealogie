@@ -249,9 +249,6 @@ def network(request, person_id=None):
         "page_url": _url_template("core:network_person"),
         "whole_url": reverse("core:network"),
         "positions": reverse("api-v1:save_network_positions"),
-        "tree_url": _url_template("core:tree_person"),
-        "timeline_url": _url_template("core:timeline_person"),
-        "map_url": _url_template("core:map_person"),
         "kinship": _kinship_url_template(),
         "person_api": _url_template("api-v1:person"),
     }
