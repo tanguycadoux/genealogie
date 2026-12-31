@@ -175,9 +175,9 @@ function minShift(left, right) {
  *   entre deux partenaires voisins, il est sur leur ligne ; sinon (un autre conjoint
  *   est entre eux), au-dessus des cartes, sur le trait qui les relie ;
  * - `partnerLinks` : partenaire → point d'union, { x1 (centre de la carte), x2 (point
- *   d'union), y (ligne), top (haut des cartes), lifted (hauteur du point), level (0 :
+ *   d'union), person, union, y (ligne), top (haut des cartes), lifted (hauteur du point), level (0 :
  *   voisins), hub (la personne qui a plusieurs conjoints) } ;
- * - `childLinks` : union → enfant, { x1, y1, x2, y2, barY, kind } (kind : nature de la
+ * - `childLinks` : union → enfant, { union, child, x1, y1, x2, y2, barY, kind } (kind : nature de la
  *   filiation) ;
  * - `bounds` : { minX, maxX, minY, maxY }, cartes comprises.
  */
@@ -237,8 +237,8 @@ export function layoutTree(tree) {
       const ux = px - SLOT / 2;
       merge(block, shift(cardBlock(partner, g, "partner"), px));
       block.items.push(
-        { type: "partner", x1: 0, x2: ux, g, level: next - 1, hub: true },
-        { type: "partner", x1: px, x2: ux, g, level: next - 1, hub: false },
+        { type: "partner", person: personId, union: union.id, x1: 0, x2: ux, g, level: next - 1, hub: true },
+        { type: "partner", person: partner, union: union.id, x1: px, x2: ux, g, level: next - 1, hub: false },
         { type: "union", union: union.id, x: ux, g, solo: false, level: next - 1 },
       );
       groups.push({ union, ux, solo: false, level: next - 1 });
@@ -270,6 +270,8 @@ export function layoutTree(tree) {
         block.items.push({
           type: "child",
           group: `u${union.id}`,
+          union: union.id,
+          child: filiation.child,
           x1: ux,
           x2: x + dx,
           g,
@@ -306,8 +308,8 @@ export function layoutTree(tree) {
       const ux = px - (direction * SLOT) / 2;
       merge(block, shift(cardBlock(partner, g, "partner"), px));
       block.items.push(
-        { type: "partner", x1: 0, x2: ux, g, level: rank - 1, hub: true },
-        { type: "partner", x1: px, x2: ux, g, level: rank - 1, hub: false },
+        { type: "partner", person: personId, union: union.id, x1: 0, x2: ux, g, level: rank - 1, hub: true },
+        { type: "partner", person: partner, union: union.id, x1: px, x2: ux, g, level: rank - 1, hub: false },
         { type: "union", union: union.id, x: ux, g, solo: false, level: rank - 1 },
       );
     }
@@ -334,8 +336,8 @@ export function layoutTree(tree) {
         merge(couple, shift(other, dx));
         ux = dx / 2;
         couple.items.push(
-          { type: "partner", x1: 0, x2: ux, g: g + 1, level: 0 },
-          { type: "partner", x1: dx, x2: ux, g: g + 1, level: 0 },
+          { type: "partner", person: left, union: union.id, x1: 0, x2: ux, g: g + 1, level: 0 },
+          { type: "partner", person: right, union: union.id, x1: dx, x2: ux, g: g + 1, level: 0 },
           { type: "union", union: union.id, x: ux, g: g + 1, solo: false },
         );
       } else {
@@ -353,6 +355,8 @@ export function layoutTree(tree) {
       block.items.push({
         type: "child",
         group: `u${filiation.union}`,
+        union: filiation.union,
+        child: personId,
         x1: ux - middle,
         x2: 0,
         g: g + 1,
@@ -398,6 +402,8 @@ export function layoutTree(tree) {
       block.items.push({
         type: "child",
         group: `u${filiation.union}`,
+        union: filiation.union,
+        child: person.id,
         x1: union.x,
         x2: x,
         g: union.g,
@@ -461,6 +467,8 @@ function finish(block, persons, unions) {
   const partnerLinks = block.items
     .filter((item) => item.type === "partner")
     .map((item) => ({
+      person: item.person,
+      union: item.union,
       x1: item.x1,
       x2: item.x2,
       y: yOf(item.g),
@@ -479,6 +487,8 @@ function finish(block, persons, unions) {
     const y2 = yOf(item.g - 1) - CARD_HEIGHT / 2;
     const free = ROW_HEIGHT - CARD_HEIGHT;
     return {
+      union: item.union,
+      child: item.child,
       x1: item.x1,
       y1: item.solo ? y + CARD_HEIGHT / 2 : liftedY(item.g, item.level),
       x2: item.x2,

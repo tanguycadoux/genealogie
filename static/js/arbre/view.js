@@ -38,6 +38,9 @@ const TEXT_WIDTH = CARD_WIDTH - 28;
 // centrale, à l'échelle DETAIL_SCALE.
 const MIN_FIT_SCALE = 0.45;
 const DETAIL_SCALE = 0.9;
+// Chemin de parenté : ses traits en couleur, le reste atténué.
+const DIMMED = "opacity-15";
+const ON_PATH = "stroke-primary!";
 
 /** Vrai si la personne a demandé moins d'animations (réglage du système). */
 function prefersReducedMotion() {
@@ -62,11 +65,12 @@ function fitText(element, width) {
 /**
  * Crée la vue dans `container` (élément positionné, qui contient déjà l'info-bulle
  * `tooltip`). Rappels :
- * - `onSelect(person)` : clic sur une carte, ou Entrée, Espace au clavier ;
+ * - `onSelect(person, { add })` : clic sur une carte, ou Entrée, Espace au clavier ;
+ *   `add` : avec Ctrl (ou Cmd), pour la choisir dans un lien de parenté ;
  * - `onCenter(person)` : double-clic sur une carte ;
  * - `onBackground()` : clic sur le fond du dessin.
  * `panelId` : identifiant du panneau que la sélection ouvre (aria-controls).
- * Renvoie { render, fit, focusRoot, select, focusPerson }.
+ * Renvoie { render, fit, focusRoot, select, showPath, focusPerson }.
  */
 export function createView(container, { tooltip, panelId, onSelect, onCenter, onBackground }) {
   const svg = d3
@@ -226,16 +230,17 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
         // Le clic ne doit pas atteindre le fond, qui fermerait le panneau.
         event.stopPropagation();
         touched = true;
-        onSelect(card.person);
+        onSelect(card.person, { add: event.ctrlKey || event.metaKey });
       })
       .on("dblclick", (event, card) => {
         event.stopPropagation();
+        if (event.ctrlKey || event.metaKey) return;
         onCenter(card.person);
       })
       .on("keydown", (event, card) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
-          onSelect(card.person);
+          onSelect(card.person, { add: event.ctrlKey || event.metaKey });
         }
       })
       .on("pointerenter", (event, card) => onPointerEnter(event, cardLines(card)))
@@ -398,6 +403,40 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
     cardSelection.attr("aria-pressed", (card) => String(card.person.id === personId));
   }
 
+  /**
+   * Met un chemin de parenté en évidence (résultat de treePath) : ses traits en couleur,
+   * le reste atténué, et le zoom sur celles de ses personnes qui sont dans l'arbre.
+   * null : plus de chemin.
+   */
+  function showPath(path) {
+    const has = (id) => path.persons.has(id) || path.around.has(id);
+    const dimmed = (selection, on) => selection.classed(DIMMED, (d) => path !== null && !on(d));
+    dimmed(cardSelection, (card) => has(card.person.id));
+    dimmed(unionLayer.selectAll("circle"), (mark) => path.unions.has(mark.union.id));
+    for (const [kind, on] of [
+      ["partner", (link) => path.unions.has(link.union) && path.persons.has(link.person)],
+      ["child", (link) => path.filiations.has(`${link.union}-${link.child}`)],
+    ]) {
+      const links = linkLayer.selectAll(`path.${kind}`);
+      dimmed(links, on);
+      const highlighted = links.filter((link) => path !== null && on(link));
+      links.classed(ON_PATH, false).attr("stroke-width", kind === "partner" ? 2 : 1.5);
+      // Par-dessus les autres : des traits peuvent se recouvrir.
+      highlighted.classed(ON_PATH, true).attr("stroke-width", 3.5).raise();
+    }
+    if (path === null) return;
+    const cards = layout.cards.filter((card) => has(card.person.id));
+    if (!cards.length) return;
+    touched = true;
+    const xs = cards.map((card) => card.x);
+    const ys = cards.map((card) => card.y);
+    const x = Math.min(...xs) - CARD_WIDTH / 2;
+    const y = Math.min(...ys) - CARD_HEIGHT / 2;
+    const width = Math.max(...xs) + CARD_WIDTH / 2 - x;
+    const height = Math.max(...ys) + CARD_HEIGHT / 2 - y;
+    apply(transformFor(x, y, width, height, 1).transform, true);
+  }
+
   /** Donne le focus à la (première) carte d'une personne. */
   function focusPerson(personId) {
     cardSelection
@@ -417,6 +456,7 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
       focusRoot();
     },
     select,
+    showPath,
     focusPerson,
   };
 }

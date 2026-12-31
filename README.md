@@ -83,6 +83,7 @@ Le bouton « Arbre » de la fiche (ou le lien « Arbre » de l'en-tête, qui dem
 - **Implexe** : une personne atteinte par plusieurs chemins (cousins mariés…) a une carte à chacune de ses places, avec une pastille « ×2 » (le nombre de places). Ses ascendants (ou descendants) ne sont dessinés qu'une fois, à la place la plus proche de la personne centrale ; ses autres cartes, à bord en tirets, sont des renvois. La sélectionner encadre toutes ses places.
 - **Cliquer sur une personne** (ou Entrée au clavier) ouvre son panneau : sexe, naissance et décès, place dans l'arbre, et les boutons « Centrer l'arbre ici », « Ouvrir la fiche », « Réseau » et « Frise ». **Double-cliquer** recentre l'arbre sur elle. L'adresse suit (`/arbre/<id>/`, `?selection=`) : précédent et suivant du navigateur fonctionnent.
 - Survoler une personne montre ses dates et lieux ; molette ou pincement pour zoomer, glisser le fond pour se déplacer ; « Personne centrale » et « Tout voir » recentrent la vue. Un grand arbre s'ouvre sur la personne centrale, un petit en entier.
+- **Lien de parenté** : le même outil que sur le [réseau](#graphe-en-réseau) (bouton des commandes ou du panneau, Ctrl+clic sur deux personnes, clic sur le fond pour tout fermer), dans le panneau de la première personne. Le chemin est coloré sur les cartes et les traits de l'arbre, le reste atténué. Quand il sort de l'arbre affiché (cousins, alliances), personne n'y est ajouté : le panneau nomme les absents, déplie le chemin complet et propose de l'ouvrir sur le réseau.
 
 ### Frise
 
