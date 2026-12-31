@@ -7,7 +7,8 @@ l'ouvre pas.
          class="flex shrink-0 flex-col gap-3 border-y border-outline-variant py-3">
   <div class="flex items-center justify-between gap-2">
     <h2 id="parente-titre" class="text-lg font-medium">Lien de parenté</h2>
-    <span data-role="kinship-close">{% include "components/button.html" with label="Retirer" icon="close" variant="text" only %}</span>
+    {# L'affichage le cache quand la carte d'une personne a déjà son « Fermer ». #}
+    <span data-role="kinship-close">{% include "components/button.html" with label="Fermer" icon="close" variant="text" only %}</span>
   </div>
 
   {# La phrase, puis, à côté du nom de la seconde personne qui la termine, ses deux actions. #}
