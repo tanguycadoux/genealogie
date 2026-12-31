@@ -1,5 +1,5 @@
 // Disposition de l'éventail des ancêtres (#69) : du contrat JSON « Tree » aux secteurs
-// d'un cercle complet. Aucune dépendance (ni D3, ni DOM) : des fonctions pures.
+// d'un cercle complet. Ni D3, ni DOM : des fonctions pures.
 //
 // Principes :
 // - la personne centrale au centre, un anneau par génération : 2 puis 4, 8… places. La
@@ -12,9 +12,32 @@
 // - un parent inconnu d'une personne connue a sa case (`unknown`) ; rien au-delà ;
 // - implexe : comme dans l'arbre, les ascendants d'une personne atteinte par plusieurs
 //   chemins ne sont dessinés qu'à sa place la plus proche du centre ; les autres sont des
-//   renvois (`repeat`).
+//   renvois (`repeat`) ;
+// - le rayon se lit au choix en générations (des anneaux réguliers) ou en années : le
+//   bord extérieur d'une personne est alors à son année de naissance (connue ou estimée,
+//   comme sur le réseau), le bord intérieur au bord extérieur de son enfant, et la
+//   personne centrale occupe le disque.
 
+import { estimateBirthYears, GENERATION } from "../shared/birth-years.js";
 import { indexTree } from "./layout.js";
+
+/** Rayon du disque central. */
+const CENTER = 58;
+/** Épaisseur des anneaux ; les extérieurs, où le nom s'écrit en rayon, sont plus larges. */
+const RING = 80;
+const OUTER_RING = 96;
+const OUTER_FROM = 5;
+/** Rayon en années : longueur d'une année, et épaisseur au moins d'un secteur. */
+const YEAR_LENGTH = 3.2;
+const MIN_BAND = 48;
+/** Années entre deux cercles de repère. */
+const YEAR_STEP = 50;
+
+/** Bord intérieur de l'anneau d'une génération (rayon en générations). */
+const ringStart = (generation) => {
+  const inner = Math.min(generation, OUTER_FROM) - 1;
+  return CENTER + inner * RING + Math.max(0, generation - OUTER_FROM) * OUTER_RING;
+};
 
 /** Ordre de préférence des filiations : la première donne les parents de l'éventail. */
 const KIND_RANK = { biological: 0, unknown: 1 };
@@ -30,17 +53,20 @@ function couple(union, persons) {
 
 /**
  * `tree` : l'arbre de l'API (tous les ascendants) ; `generations` : nombre d'anneaux voulu,
- * null pour tous. Renvoie :
+ * null pour tous ; `byBirth` : rayon selon l'année de naissance. Renvoie :
  * - `cards` : une par place connue, { key, person, generation, slot, role ("root" ou
  *   "lineage"), kind (filiation qui l'a placée), others (parents d'autres filiations),
  *   places, implex, repeat } ;
  * - `unknown` : les cases des parents inconnus, { key, generation, slot, child (personne),
  *   parent ("father" ou "mother") } ;
+ *   Chaque place (connue ou non) a ses rayons `inner` et `outer` ; une place connue, en
+ *   années, son année `year` et `estimated` si la naissance n'est pas datée ;
+ * - `rings` : en années, les cercles de repère { year, radius } ; sinon vide ;
  * - `depth` : générations d'ancêtres connues ; `shown` : anneaux de personnes dessinés ;
  * - `childLinks`, `partnerLinks` : les liens montrés (pour le chemin de parenté).
  */
-export function layoutFan(tree, generations = null) {
-  const { root, persons, unions, parentsOf } = indexTree(tree);
+export function layoutFan(tree, { generations = null, byBirth = false } = {}) {
+  const { root, persons, unions, parentsOf, childrenOf } = indexTree(tree);
 
   // Parcours complet, génération par génération (donc la place la plus proche d'abord).
   const places = [{ person: root, generation: 0, slot: 0, kind: null }];
@@ -117,5 +143,55 @@ export function layoutFan(tree, generations = null) {
       childLinks.push({ union: place.main.union, child: place.person });
     }
   }
-  return { cards, unknown, childLinks, partnerLinks, depth, shown };
+  const rings = byBirth
+    ? placeByBirth(tree, cards, unknown, persons, unions, childrenOf)
+    : placeByGeneration(cards, unknown);
+  return { cards, unknown, rings, childLinks, partnerLinks, depth, shown };
+}
+
+/** Rayons des places : un anneau régulier par génération. */
+function placeByGeneration(cards, unknown) {
+  for (const place of [...cards, ...unknown]) {
+    const { generation } = place;
+    place.inner = generation ? ringStart(generation) : 0;
+    place.outer = ringStart(generation + 1);
+  }
+  return [];
+}
+
+/** La place de l'enfant de cette place. */
+const childKey = ({ generation, slot }) => `${generation - 1}:${Math.floor(slot / 2)}`;
+
+/** Rayons des places selon les années de naissance ; renvoie les cercles de repère. */
+function placeByBirth(tree, cards, unknown, persons, unions, childrenOf) {
+  const families = [...unions.values()].map((union) => ({
+    partners: union.partners.filter((id) => persons.has(id)),
+    children: childrenOf(union.id).map((filiation) => filiation.child),
+  }));
+  const { years } = estimateBirthYears(persons, families);
+  const rootYear = years.get(tree.root) ?? new Date().getFullYear() - GENERATION;
+  const radiusOf = (year) => CENTER + (rootYear - year) * YEAR_LENGTH;
+
+  const byKey = new Map();
+  // Les places sont données génération par génération : l'enfant est déjà placé.
+  for (const card of cards) {
+    const child = byKey.get(childKey(card));
+    const born = persons.get(card.person.id).birth?.date;
+    card.estimated = !born?.min && !born?.max;
+    card.year = Math.round(years.get(card.person.id) ?? (child?.year ?? rootYear) - GENERATION);
+    card.inner = child ? child.outer : 0;
+    card.outer = child ? Math.max(radiusOf(card.year), child.outer + MIN_BAND) : CENTER;
+    byKey.set(card.key, card);
+  }
+  for (const place of unknown) {
+    place.inner = byKey.get(childKey(place)).outer;
+    place.outer = place.inner + GENERATION * YEAR_LENGTH;
+  }
+
+  const limit = Math.max(...[...cards, ...unknown].map((place) => place.outer));
+  const rings = [];
+  for (let year = Math.floor((rootYear - 1) / YEAR_STEP) * YEAR_STEP; ; year -= YEAR_STEP) {
+    if (radiusOf(year) > limit) return rings;
+    rings.push({ year, radius: radiusOf(year) });
+  }
 }

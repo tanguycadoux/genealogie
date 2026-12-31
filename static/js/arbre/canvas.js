@@ -50,9 +50,9 @@ export function fitText(element, width) {
  * Crée le svg dans `container` (élément positionné, qui contient déjà l'info-bulle
  * `tooltip`), avec zoom et déplacement. `label` : son nom accessible ; `maxZoom` : zoom au
  * plus ; `onBackground()` : clic sur le fond ; `onHome()` : la zone a changé de taille sans
- * qu'on ait touché au dessin, à réajuster.
+ * qu'on ait touché au dessin, à réajuster ; `onZoom(échelle)`, facultatif.
  */
-export function createCanvas(container, { tooltip, label, maxZoom, onBackground, onHome }) {
+export function createCanvas(container, { tooltip, label, maxZoom, onBackground, onHome, onZoom }) {
   const svg = d3
     .select(container)
     .insert("svg", ":first-child")
@@ -78,6 +78,7 @@ export function createCanvas(container, { tooltip, label, maxZoom, onBackground,
     .scaleExtent([0.03, maxZoom])
     .on("zoom", (event) => {
       scene.attr("transform", event.transform);
+      onZoom?.(event.transform.k);
       if (event.sourceEvent) canvas.touched = true;
     });
   svg.call(zoom).on("dblclick.zoom", null);

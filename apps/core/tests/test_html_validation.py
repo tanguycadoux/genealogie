@@ -72,7 +72,12 @@ PAGES = [
         {"ascendants": "2", "descendants": "0", "fratrie": "non"},
         id="arbre",
     ),
-    pytest.param("core:tree_person", {"person_id": PAUL}, {"vue": "eventail"}, id="arbre-eventail"),
+    pytest.param(
+        "core:tree_person",
+        {"person_id": PAUL},
+        {"vue": "eventail", "rayon": "naissance"},
+        id="arbre-eventail",
+    ),
     pytest.param("core:tree_person", {"person_id": SEUL}, {}, id="arbre-sans-dates"),
     pytest.param("core:timeline", {}, {}, id="frise-sans-personne"),
     pytest.param(

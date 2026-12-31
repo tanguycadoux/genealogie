@@ -21,6 +21,7 @@
     data-siblings       « oui » ou « non » (?fratrie=) : montrer la fratrie de la personne centrale
     data-view           vue (?vue=) : « arbre » ou « eventail » (éventail des ancêtres)
     data-generations    anneaux de l'éventail (?generations=) ; vide : tous
+    data-radius         rayon de l'éventail (?rayon=) : « generation » ou « naissance »
     data-min-generations, data-max-generations  bornes des réglages des générations
     data-person-url     gabarit de l'URL d'une fiche (/personnes/{id}/)
     data-page-url       gabarit de l'URL de cette page centrée sur une personne (/arbre/{id}/)
@@ -44,6 +45,7 @@
            data-siblings="{{ mount.siblings }}"
            data-view="{{ mount.view }}"
            data-generations="{{ mount.generations }}"
+           data-radius="{{ mount.radius }}"
            data-min-generations="{{ mount.min_generations }}"
            data-max-generations="{{ mount.max_generations }}"
            data-person-url="{{ mount.person_url }}"
@@ -99,6 +101,17 @@
             </label>
             <label class="flex cursor-pointer items-center border-l border-outline px-4 has-checked:bg-secondary-container has-checked:text-on-secondary-container has-focus-visible:underline">
               <input type="radio" name="vue" value="eventail" class="sr-only"{% if mount.view == "eventail" %} checked{% endif %}>Éventail
+            </label>
+          </div>
+        </fieldset>
+        <fieldset class="flex flex-col gap-1" data-role="radius" data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>
+          <legend class="mb-1 text-sm font-medium text-on-surface-variant">Rayon</legend>
+          <div class="flex h-10 overflow-hidden rounded-full border border-outline text-sm font-medium">
+            <label class="flex cursor-pointer items-center px-4 has-checked:bg-secondary-container has-checked:text-on-secondary-container has-focus-visible:underline">
+              <input type="radio" name="rayon" value="generation" class="sr-only"{% if mount.radius == "generation" %} checked{% endif %}>Génération
+            </label>
+            <label class="flex cursor-pointer items-center border-l border-outline px-4 has-checked:bg-secondary-container has-checked:text-on-secondary-container has-focus-visible:underline">
+              <input type="radio" name="rayon" value="naissance" class="sr-only"{% if mount.radius == "naissance" %} checked{% endif %}>Naissance
             </label>
           </div>
         </fieldset>
@@ -217,8 +230,9 @@
     <p class="text-sm text-on-surface-variant" data-role="help" hidden>
       <span data-view-only="arbre"{% if mount.view != "arbre" %} hidden{% endif %}>Ascendants au-dessus, descendants au-dessous ; un point entre deux personnes marque leur
       union, d'où partent leurs enfants.</span>
-      <span data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>La personne centrale au milieu, un anneau par génération : côté du père à gauche, côté
-      de la mère à droite. Les noms des anneaux lointains se lisent en zoomant.</span>
+      <span data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>La personne centrale au milieu, ses ancêtres autour : côté du père à gauche, côté
+      de la mère à droite. Le rayon compte les générations, ou les années : le bord extérieur
+      d'une personne est alors à son année de naissance. Les noms des anneaux lointains se lisent en zoomant.</span>
       Cliquez sur une personne (ou Entrée au clavier) pour
       afficher son résumé ; double-cliquez (ou « Centrer l'arbre ici ») pour centrer l'arbre
       sur elle. Échap ou un clic sur le fond ferme le résumé et le lien de parenté. Ctrl+clic

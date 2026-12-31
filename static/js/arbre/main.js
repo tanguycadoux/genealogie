@@ -36,6 +36,8 @@ import { treePath } from "./path.js";
 import { createView } from "./view.js";
 
 const FAN = "eventail";
+// Rayon de l'éventail selon l'année de naissance (sinon selon la génération).
+const BY_BIRTH = "naissance";
 // Ascendants demandés à l'API pour l'éventail : tous (c'est le plus qu'elle accepte).
 const ALL_ANCESTORS = 50;
 
@@ -81,6 +83,7 @@ function start(mount) {
     root: role("root")?.querySelector("button"),
     fit: role("fit")?.querySelector("button"),
     views: role("view"),
+    radius: role("radius"),
     generations: role("generations"),
     generationsValue: role("generations-value"),
     kinshipOpen: role("kinship-open")?.querySelector("button"),
@@ -109,6 +112,7 @@ function start(mount) {
     siblings: mount.dataset.siblings !== "non",
     view: mount.dataset.view === FAN ? FAN : "arbre",
     generations: integer(mount.dataset.generations),
+    radius: mount.dataset.radius === BY_BIRTH ? BY_BIRTH : "generation",
     selection: integer(new URLSearchParams(location.search).get("selection")),
     ...readKinship(location.search),
   };
@@ -155,6 +159,9 @@ function start(mount) {
     }
     for (const input of ui.views?.querySelectorAll("input") ?? []) {
       input.checked = input.value === state.view;
+    }
+    for (const input of ui.radius?.querySelectorAll("input") ?? []) {
+      input.checked = input.value === state.radius;
     }
   }
 
@@ -250,6 +257,7 @@ function start(mount) {
     if (!siblings) params.set("fratrie", "non");
     if (next.view === FAN) params.set("vue", FAN);
     if (next.generations !== null) params.set("generations", next.generations);
+    if (next.radius === BY_BIRTH) params.set("rayon", BY_BIRTH);
     if (selection !== null) params.set("selection", selection);
     writeKinship(params, { de, a });
     const url = urlFor(config.pageUrl, person);
@@ -428,7 +436,12 @@ function start(mount) {
             },
         { signal },
       );
-      layout = fan ? layoutFan(tree, current.generations) : layoutTree(tree);
+      layout = fan
+        ? layoutFan(tree, {
+            generations: current.generations,
+            byBirth: current.radius === BY_BIRTH,
+          })
+        : layoutTree(tree);
       showHeader();
       // La zone doit être visible avant le dessin (mesure du texte des cartes).
       ui.graph.hidden = false;
@@ -449,7 +462,7 @@ function start(mount) {
   // Précédent et suivant du navigateur.
   window.addEventListener("popstate", (event) => {
     if (!event.state || !("person" in event.state)) return;
-    state = { view: "arbre", generations: null, selection: null, de: null, a: null, ...event.state };
+    state = { view: "arbre", generations: null, radius: "generation", selection: null, de: null, a: null, ...event.state };
     // La sélection et le chemin suivent l'entrée d'historique.
     if (kinship) {
       if (state.de === null && state.a === null) kinship.close();
@@ -493,6 +506,11 @@ function start(mount) {
       state = next;
       showViewParts();
     } else navigate(next);
+  });
+  ui.radius?.addEventListener("change", (event) => {
+    const next = { ...state, radius: event.target.value };
+    if (state.person === null) state = next;
+    else navigate(next);
   });
   ui.generations?.addEventListener("input", showGenerations);
   ui.generations?.addEventListener("change", () => {

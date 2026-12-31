@@ -9,14 +9,12 @@ import { createCanvas, DIMMED, fitText, sexStyle } from "./canvas.js";
 // D3, chargé par canvas.js.
 const d3 = globalThis.d3;
 
-/** Rayon du disque central. */
-const CENTER = 58;
-/** Épaisseur des anneaux ; les extérieurs, où le nom s'écrit en rayon, sont plus larges. */
-const RING = 80;
-const OUTER_RING = 96;
-const OUTER_FROM = 5;
 /** Longueur d'arc à partir de laquelle le texte suit le cercle. */
 const ALONG_ARC = 84;
+/** Épaisseur au moins pour que le texte suive le cercle. */
+const ALONG_BAND = 60;
+/** Taille à l'écran des années des cercles de repère. */
+const RING_LABEL_SIZE = 11;
 const FONT = 10;
 const LINE = 1.2 * FONT;
 // Bord des secteurs selon la filiation qui les a placés, comme les traits de l'arbre.
@@ -24,21 +22,15 @@ const FILIATION_DASHES = { biological: null, unknown: "2 3" };
 const OTHER_FILIATION_DASH = "6 4";
 const UNKNOWN_LABELS = { father: "Père", mother: "Mère" };
 
-const innerRadius = (generation) => {
-  const inner = Math.min(generation, OUTER_FROM) - 1;
-  return CENTER + inner * RING + Math.max(0, generation - OUTER_FROM) * OUTER_RING;
-};
-const outerRadius = (generation) => innerRadius(generation + 1);
-
 /** Angles (0 en haut, sens horaire) et rayons d'une place : l'angle part du bas. */
-function sector({ generation, slot }) {
+function sector({ generation, slot, inner, outer }) {
   const width = (2 * Math.PI) / 2 ** generation;
   const startAngle = Math.PI + slot * width;
   return {
     startAngle,
     endAngle: startAngle + width,
-    innerRadius: innerRadius(generation),
-    outerRadius: outerRadius(generation),
+    innerRadius: inner,
+    outerRadius: outer,
   };
 }
 
@@ -48,21 +40,23 @@ const point = (angle, radius) => [radius * Math.sin(angle), -radius * Math.cos(a
 
 function outline(card) {
   if (card.generation === 0) {
-    return arc({ innerRadius: 0, outerRadius: CENTER - 4, startAngle: 0, endAngle: 2 * Math.PI });
+    return arc({ innerRadius: 0, outerRadius: card.outer - 4, startAngle: 0, endAngle: 2 * Math.PI });
   }
   return arc(sector(card));
 }
 
 /** Où et comment écrire dans un secteur : le long de l'arc, ou en rayon s'il est étroit. */
 function textPlace(card) {
-  if (card.generation === 0) return { x: 0, y: 0, angle: 0, width: 2 * CENTER - 20, height: CENTER };
+  if (card.generation === 0) {
+    return { x: 0, y: 0, angle: 0, width: 2 * card.outer - 20, height: card.outer };
+  }
   const { startAngle, endAngle, innerRadius: inner, outerRadius: outer } = sector(card);
   const middle = (startAngle + endAngle) / 2;
   const radius = (inner + outer) / 2;
   const length = (endAngle - startAngle) * radius;
   const degrees = ((middle * 180) / Math.PI) % 360;
   const [x, y] = point(middle, radius);
-  if (length >= ALONG_ARC && card.generation < OUTER_FROM) {
+  if (length >= ALONG_ARC && outer - inner >= ALONG_BAND) {
     // La corde au bord intérieur : le texte ne doit pas en déborder.
     const chord = 2 * inner * Math.sin(Math.min(Math.PI, endAngle - startAngle) / 2);
     const flip = degrees > 90 && degrees < 270;
@@ -93,8 +87,8 @@ function extent(places) {
   };
   for (const place of places) {
     if (place.generation === 0) {
-      add([-CENTER, -CENTER]);
-      add([CENTER, CENTER]);
+      add([-place.outer, -place.outer]);
+      add([place.outer, place.outer]);
       continue;
     }
     const { startAngle, endAngle, innerRadius: inner, outerRadius: outer } = sector(place);
@@ -125,16 +119,21 @@ export function createFanView(container, { tooltip, panelId, onSelect, onCenter,
     maxZoom: 40,
     onBackground,
     onHome: () => home(false),
+    onZoom: (scale) => sizeRingLabels(scale),
   });
   const { svg, scene, hideTooltip, onPointerEnter, transformFor, apply } = canvas;
   const unknownLayer = scene.append("g");
   const cardLayer = scene.append("g");
+  // Les cercles des années, par-dessus les secteurs qu'ils traversent.
+  const ringLayer = scene.append("g").attr("aria-hidden", "true").attr("class", "pointer-events-none");
+  let zoomScale = 1;
 
   let layout = null;
   let cardSelection = cardLayer.selectAll("g");
 
   function cardLines(card) {
     const lines = personLines(card.person);
+    if (card.estimated) lines.push(`Placée vers ${card.year} (naissance estimée)`);
     if (card.places > 1) {
       const which = card.repeat ? "celle-ci est un renvoi" : "celle-ci est la principale";
       lines.push(`Implexe : présente à ${card.places} places de l'éventail (${which})`);
@@ -161,6 +160,43 @@ export function createFanView(container, { tooltip, panelId, onSelect, onCenter,
       .on("click", (event) => event.stopPropagation())
       .on("pointerenter", (event, place) => onPointerEnter(event, [unknownLine(place)]))
       .on("pointerleave", hideTooltip);
+  }
+
+  /** Cercles de repère et leurs années, aux quatre points cardinaux (rayon en années). */
+  function drawRings() {
+    ringLayer
+      .selectAll("circle")
+      .data(layout.rings)
+      .join("circle")
+      .attr("r", (ring) => ring.radius)
+      .attr("class", "fill-none stroke-on-surface/35")
+      .attr("stroke-dasharray", "2 4")
+      .attr("vector-effect", "non-scaling-stroke");
+    ringLayer
+      .selectAll("text")
+      .data(
+        layout.rings.flatMap(({ year, radius }) =>
+          [[0, -radius], [radius, 0], [0, radius], [-radius, 0]].map(([x, y]) => ({ year, x, y })),
+        ),
+      )
+      .join("text")
+      .attr("x", (label) => label.x)
+      .attr("y", (label) => label.y)
+      .attr("text-anchor", "middle")
+      .attr("dominant-baseline", "middle")
+      .attr("class", "fill-on-surface-variant stroke-surface font-medium")
+      .attr("paint-order", "stroke")
+      .text((label) => label.year);
+    sizeRingLabels(zoomScale);
+  }
+
+  /** Garde aux années des cercles la même taille à l'écran, quel que soit le zoom. */
+  function sizeRingLabels(scale) {
+    zoomScale = scale;
+    ringLayer
+      .selectAll("text")
+      .attr("font-size", RING_LABEL_SIZE / scale)
+      .attr("stroke-width", 3 / scale);
   }
 
   /** Prénoms, NOM et années de vie, à la taille que le secteur permet. */
@@ -200,8 +236,8 @@ export function createFanView(container, { tooltip, panelId, onSelect, onCenter,
   /** Pastille au bord extérieur d'une place : implexe (×2) ou autres parents (+). */
   function badge(selection, position, label) {
     selection.each(function (card) {
-      let x = position * (CENTER - 8);
-      let y = -(CENTER - 8) * 0.75;
+      let x = position * (card.outer - 8);
+      let y = -(card.outer - 8) * 0.75;
       let scale = 1;
       if (card.generation > 0) {
         const { startAngle, endAngle, outerRadius: outer } = sector(card);
@@ -312,6 +348,7 @@ export function createFanView(container, { tooltip, panelId, onSelect, onCenter,
     canvas.touched = false;
     drawUnknown();
     drawCards();
+    drawRings();
     const count = new Set(layout.cards.map((card) => card.person.id)).size;
     svg.attr("aria-label", `Éventail des ancêtres : ${count} personne${count > 1 ? "s" : ""}`);
     home(false);
