@@ -169,7 +169,10 @@ function start(mount) {
     }
     const { de, a } = kinship.state();
     const first = state.selection;
-    if (de === null && a === null && first !== null && first !== person.id) {
+    if (de !== null && a !== null) {
+      // Deux personnes déjà choisies : une nouvelle sélection commence.
+      kinship.set({ de: person.id, a: null }, { notify: true });
+    } else if (de === null && a === null && first !== null && first !== person.id) {
       // Une personne déjà sélectionnée, puis Ctrl+clic sur une autre : les deux.
       kinship.set({ de: first, a: person.id }, { notify: true });
     } else if (person.id !== de) {
