@@ -58,6 +58,8 @@ PlaceKind = Literal["country", "region", "department", "municipality", "locality
 CoordinatesSource = Literal["manual", "imported", "geocoded"]
 ParticipantRole = Literal["witness", "godfather", "godmother", "informant", "officiant", "other"]
 Branch = Literal["ancestors", "descendants"]
+KinshipKind = Literal["same", "partner", "blood", "alliance", "none"]
+LinkKind = Literal["partner", "blood", "alliance"]
 
 
 class Date(Schema):
@@ -530,6 +532,62 @@ class PositionsDeleted(Schema):
     """Résultat d'un effacement de positions."""
 
     deleted: int = Field(description="Nombre de positions effacées.")
+
+
+class KinshipLink(Schema):
+    """Un des liens qui unissent deux personnes."""
+
+    kind: LinkKind = Field(
+        description="Conjoints (partner), ancêtres communs, adoption comprise (blood), ou alliance."
+    )
+    label: str = Field(
+        description="Nom du lien, accordé avec la première personne : « femme », « grand-tante », "
+        "« cousine germaine du mari »."
+    )
+    ancestors: list[int] = Field(
+        description="Ancêtres communs d'un lien de sang (un couple ou un seul) ; vide sinon."
+    )
+
+
+class KinshipStep(Schema):
+    """Une étape du chemin entre les deux personnes."""
+
+    person: int = Field(description="Identifiant de la personne.")
+    relation: str | None = Field(
+        description="Ce qu'elle est pour la précédente (« père », « femme », « fille "
+        "adoptive ») ; null pour la première."
+    )
+
+
+class Kinship(Schema):
+    """Le lien de parenté entre deux personnes, et le chemin qui les relie.
+
+    Même graphe normalisé que l'arbre : ``persons``, ``unions`` et ``filiations`` du
+    chemin ; ``chain`` en donne l'ordre.
+    """
+
+    person: int = Field(description="La personne dont on dit le lien.")
+    other: int = Field(description="Celle à qui elle est liée.")
+    kind: KinshipKind = Field(
+        description="Nature du lien le plus direct : la même personne (same), conjoints "
+        "(partner), sang ou adoption (blood), alliance, ou aucun lien connu (none)."
+    )
+    sentence: str = Field(
+        description="Le lien en une phrase : « Marie DUPONT est la grand-tante de Paul MARTIN. »"
+    )
+    links: list[KinshipLink] = Field(
+        description="Tous les liens, le plus direct d'abord : plusieurs pour des cousins mariés."
+    )
+    chain: list[KinshipStep] = Field(
+        description="Le chemin du lien le plus direct, de ``person`` à ``other`` ; vide sans lien."
+    )
+    persons: list[PersonSummary] = Field(
+        description="Les personnes du chemin et les partenaires des unions traversées, par id."
+    )
+    unions: list[Union] = Field(description="Les unions traversées, par id.")
+    filiations: list[Filiation] = Field(
+        description="Les filiations traversées, triées par union puis enfant."
+    )
 
 
 class PersonSearch(Schema):

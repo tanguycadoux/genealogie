@@ -792,6 +792,7 @@ def test_openapi_documents_the_contract(client):
         "/api/v1/carte",
         "/api/v1/reseau",
         "/api/v1/reseau/positions",
+        "/api/v1/parente/{person_id}/{other_id}",
         "/api/v1/personnes/{person_id}",
         "/api/v1/personnes",
     }
@@ -802,6 +803,7 @@ def test_openapi_documents_the_contract(client):
         *("Map", "MapPlace", "MapEvent", "MapFilter", "MapSummary", "Participant"),
         *("Network", "NetworkPerson", "NetworkPosition"),
         *("PositionInput", "PositionsUpdate", "PositionsSaved", "PositionsDeleted"),
+        *("Kinship", "KinshipLink", "KinshipStep"),
     ):
         assert components[name]["description"], name
         # Chaque champ est décrit, sauf les identifiants, explicites.
