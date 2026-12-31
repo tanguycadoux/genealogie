@@ -130,7 +130,7 @@ function start(mount) {
   const view = createView(ui.graph, {
     tooltip: ui.tooltip,
     panelId: ui.panel?.id,
-    onSelect: (person) => select(person.id, { focus: true }),
+    onSelect: (person, { add }) => choose(person, add),
     onCenter: center,
     onBackground: () => select(null),
     onSettle: (nodes) => saver?.settle(nodes),
@@ -155,6 +155,29 @@ function start(mount) {
   if (!kinship) {
     role("kinship-open")?.setAttribute("hidden", "");
     role("panel-kinship")?.setAttribute("hidden", "");
+  }
+
+  /**
+   * Un clic sur une personne du graphe : pour la place de l'outil qui l'attend ; avec Ctrl,
+   * pour un lien de parenté ; sinon elle est sélectionnée.
+   */
+  function choose(person, add) {
+    if (kinship?.take(person)) return;
+    if (!add || !kinship) {
+      select(person.id, { focus: true });
+      return;
+    }
+    const { de, a } = kinship.state();
+    const first = state.selection;
+    if (de !== null && a !== null) {
+      // Deux personnes déjà choisies : une nouvelle sélection commence.
+      kinship.set({ de: person.id, a: null }, { notify: true });
+    } else if (de === null && a === null && first !== null && first !== person.id) {
+      // Une personne déjà sélectionnée, puis Ctrl+clic sur une autre : les deux.
+      kinship.set({ de: first, a: person.id }, { notify: true });
+    } else if (person.id !== de) {
+      kinship.pick(person);
+    }
   }
 
   function setSaveStatus(text) {
@@ -195,7 +218,7 @@ function start(mount) {
     const person = state.selection !== null ? family?.persons.get(state.selection) : null;
     // Un chemin de parenté affiché l'emporte sur le réseau proche de la sélection.
     const path = kinship?.result();
-    const showing = path?.chain.length ? pathNodes(path) : null;
+    const showing = Boolean(path?.chain.length);
     if (!person) {
       view.select(null);
       if (!showing) view.highlight(null);
@@ -226,7 +249,8 @@ function start(mount) {
       family = familyIndex(shown.network);
       view.render(buildGraph(shown.network, view.positions()), { keep: true });
     }
-    view.showPath(found ? pathNodes(path) : null);
+    const nodes = found ? pathNodes(path) : { ids: null };
+    view.showPath(nodes.ids, nodes.around);
     if (state.selection !== null && !family.persons.has(state.selection)) {
       state = { ...state, selection: null };
       history.replaceState(state, "", pageUrl(state));

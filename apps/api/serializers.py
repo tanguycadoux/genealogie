@@ -287,7 +287,10 @@ def kinship(value: Kinship) -> schemas.Kinship:
             schemas.KinshipLink(kind=k.kind, label=k.label, ancestors=list(k.ancestors))
             for k in value.links
         ],
-        chain=[schemas.KinshipStep(person=s.person.pk, relation=s.relation) for s in value.chain],
+        chain=[
+            schemas.KinshipStep(persons=[p.pk for p in s.people], relation=s.relation)
+            for s in value.chain
+        ],
         persons=[person(p) for _, p in sorted(value.people.items())],
         unions=[union(u) for _, u in sorted(value.unions.items())],
         filiations=[

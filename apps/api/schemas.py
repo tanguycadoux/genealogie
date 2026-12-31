@@ -552,10 +552,12 @@ class KinshipLink(Schema):
 class KinshipStep(Schema):
     """Une étape du chemin entre les deux personnes."""
 
-    person: int = Field(description="Identifiant de la personne.")
+    persons: list[int] = Field(
+        description="La personne de l'étape, ou les deux parents communs d'où le chemin redescend."
+    )
     relation: str | None = Field(
         description="Ce qu'elle est pour la précédente (« père », « femme », « fille "
-        "adoptive ») ; null pour la première."
+        "adoptive ») ; « parents » pour le couple ; null pour la première."
     )
 
 

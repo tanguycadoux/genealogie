@@ -10,8 +10,13 @@ label.
       <input type="search" id="parente-{{ role }}" name="q" maxlength="200" autocomplete="off"
              placeholder="Nom ou prénoms" data-role="kinship-{{ role }}-input"
              class="h-10 min-w-0 flex-1 rounded-full border border-outline bg-surface px-4 text-on-surface placeholder:text-on-surface-variant focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-      {% include "components/button.html" with label="Chercher" icon="search" type="submit" variant="outlined" only %}
+      <button type="submit" aria-label="Chercher" title="Chercher"
+              class="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-outline text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">{% include "components/icon.html" with name="search" class="text-lg/none" only %}</button>
+      <button type="button" data-role="kinship-{{ role }}-aim" aria-pressed="false"
+              aria-label="{{ label }} : la choisir sur le dessin" title="Choisir sur le dessin"
+              class="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-pressed:bg-secondary-container aria-pressed:text-on-secondary-container">{% include "components/icon.html" with name="location_searching" class="text-lg/none" only %}</button>
     </div>
+    <p class="text-sm text-on-surface-variant" data-role="kinship-{{ role }}-hint" role="status" hidden>Cliquez sur une personne du dessin.</p>
     <ul class="flex max-h-48 flex-col overflow-y-auto rounded-xl border border-outline-variant bg-surface-container-low py-1"
         data-role="kinship-{{ role }}-results" aria-label="Personnes trouvées" hidden></ul>
   </form>

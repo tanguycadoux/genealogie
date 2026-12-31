@@ -1283,9 +1283,10 @@ class KinshipLink:
 
 @dataclass(frozen=True)
 class KinshipStep:
-    """Une personne du chemin, et ce qu'elle est pour la précédente (``None`` au départ)."""
+    """Une étape du chemin : une personne, ou le couple des parents communs ; et ce
+    qu'elle est pour la précédente (``None`` au départ)."""
 
-    person: Person
+    people: tuple[Person, ...]
     relation: str | None
 
 
@@ -1331,7 +1332,7 @@ def kinship_between(person: Person, other: Person) -> Kinship:
             other=person,
             kind="same",
             sentence="Il s'agit de la même personne.",
-            chain=[KinshipStep(person, None)],
+            chain=[KinshipStep((person,), None)],
             people={person.pk: person},
         )
 
@@ -1403,19 +1404,27 @@ def kinship_between(person: Person, other: Person) -> Kinship:
     if not links:
         return result
 
-    result.chain = [KinshipStep(subject, None)]
+    result.chain = [KinshipStep((subject,), None)]
     filiations: dict[tuple[int, int], Filiation] = {}
     for hop in path:
         step = kinship_names.hop_term(
             hop, union_kind=unions[hop.union].kind, divorced=hop.union in divorced
         )
         reached = people[hop.person]
-        result.chain.append(KinshipStep(reached, step.noun(reached.sex)))
+        relation = step.noun(reached.sex)
+        couple = graph.partners(hop.union) if hop.type == HopType.SIBLING else []
+        if couple:
+            # Frères et sœurs de parents connus : le chemin passe par le couple, puis
+            # redescend vers l'enfant.
+            result.chain.append(KinshipStep(tuple(people[pk] for pk in couple), "parents"))
+            down = Hop(HopType.CHILD, hop.person, hop.union, hop.filiations[1:])
+            relation = kinship_names.hop_term(down, union_kind="").noun(reached.sex)
+        result.chain.append(KinshipStep((reached,), relation))
         result.unions[hop.union] = unions[hop.union]
         for child, kind in hop.filiations:
             filiations[child, hop.union] = Filiation(child_id=child, union_id=hop.union, kind=kind)
     result.filiations = list(filiations.values())
-    shown = {step.person.pk for step in result.chain}
+    shown = {p.pk for step in result.chain for p in step.people}
     for union in result.unions.values():
         shown.update(_partner_ids(union))
     result.people = {pk: people[pk] for pk in sorted(shown)}

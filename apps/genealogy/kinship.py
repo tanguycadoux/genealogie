@@ -30,7 +30,8 @@ class HopType(StrEnum):
     PARENT = "parent"  # la suivante est un parent
     CHILD = "child"  # la suivante est un enfant
     PARTNER = "partner"  # la suivante est un conjoint
-    SIBLING = "sibling"  # frère ou sœur par une union aux deux parents inconnus
+    # Frère ou sœur, par l'union : ses deux parents connus, ou aucun.
+    SIBLING = "sibling"
 
 
 @dataclass(frozen=True)
@@ -201,7 +202,7 @@ class Graph:
                 half=half,
                 adoptive=adoptive,
                 ancestors=tuple(sorted(ancestors)),
-                path=self._blood_path(up, down),
+                path=self._blood_path(up, down, self._through_union(up, down)),
             )
             for (up_length, down_length, half, adoptive, _), (up, down, ancestors) in groups.items()
         ]
@@ -216,17 +217,24 @@ class Graph:
             ),
         )
 
+    def _through_union(self, up: list[tuple], down: list[tuple]) -> bool:
+        """Vrai si le chemin passe par une union plutôt que par un ancêtre : les deux côtés
+        en sont issus, et ses deux parents sont connus (ou aucun)."""
+        if not up or not down or up[-1][2] != down[-1][2]:
+            return False
+        return len(self.partners(up[-1][2])) != 1
+
     @staticmethod
-    def _blood_path(up: list[tuple], down: list[tuple]) -> tuple[Hop, ...]:
-        """Monte d'un côté jusqu'à l'ancêtre commun, puis redescend de l'autre."""
-        virtual = bool(up) and isinstance(up[-1][1], str)
-        climbing = up[:-1] if virtual else up
-        descending = down[:-1] if virtual else down
+    def _blood_path(up: list[tuple], down: list[tuple], through_union: bool) -> tuple[Hop, ...]:
+        """Monte d'un côté jusqu'à l'ancêtre commun (ou jusqu'à l'union commune, sans
+        passer par l'un des deux parents), puis redescend de l'autre."""
+        climbing = up[:-1] if through_union else up
+        descending = down[:-1] if through_union else down
         path = [
             Hop(HopType.PARENT, parent, union, ((child, kind),))
             for child, parent, union, kind in climbing
         ]
-        if virtual:
+        if through_union:
             child, _, union, kind = up[-1]
             other, _, _, other_kind = down[-1]
             path.append(Hop(HopType.SIBLING, other, union, ((child, kind), (other, other_kind))))
