@@ -13,7 +13,7 @@
 {# Bloc body_class : une page peut tenir dans la fenêtre sans la faire défiler (la frise). #}
 <body class="{% block body_class %}min-h-screen flex flex-col{% endblock %}">
   <header class="bg-surface-container border-b border-outline-variant">
-    <div class="mx-auto max-w-5xl px-4 h-16 flex items-center justify-between gap-4">
+    <div class="mx-auto max-w-5xl px-2 h-16 flex items-center justify-between gap-2 sm:gap-4 sm:px-4">
       <a href="{% url 'core:home' %}" class="flex items-center gap-2 text-xl font-medium text-on-surface">
         {% include "components/icon.html" with name="family_history" class="text-primary" %}
         <span class="sr-only min-[28rem]:not-sr-only">Généalogie</span>
@@ -21,7 +21,7 @@
       {# Liens de navigation : mêmes dimensions que components/button.html (hauteur 2,5rem, icône 1,125rem, marges 0,6875rem). #}
       {# Sur petit écran, l'icône seule : le texte reste lu par les lecteurs d'écran. #}
       <nav aria-label="Navigation principale">
-        <ul class="flex items-center gap-1">
+        <ul class="flex items-center sm:gap-1">
           {% url 'core:home' as home_url %}
           <li>
             <a href="{{ home_url }}"
@@ -53,15 +53,36 @@
             {% endwith %}
           </li>
           {% url 'core:tree' as tree_url %}
-          {# Mis en avant sur toutes les pages de l'arbre ; « page courante » sur /arbre/ (choix de la personne). #}
+          {# Les vues de l'arbre, dans un menu comme les cartes. Depuis la page de l'arbre, les liens gardent la personne centrale, et son module (static/js/arbre/) change de vue sans recharger la page. #}
           <li>
             {% with view=request.resolver_match.url_name %}
-            <a href="{{ tree_url }}"
-               class="inline-flex h-10 items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium {% if view == 'tree' or view == 'tree_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
-               {% if request.path == tree_url %}aria-current="page"{% endif %}>
-              {% include "components/icon.html" with name="account_tree" class="text-lg/none" %}
-              <span class="sr-only sm:not-sr-only">Arbre</span>
-            </a>
+            <details class="relative" data-menu>
+              <summary class="flex h-10 cursor-pointer list-none items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium [&::-webkit-details-marker]:hidden {% if view == 'tree' or view == 'tree_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}">
+                {% include "components/icon.html" with name="account_tree" class="text-lg/none" %}
+                <span class="sr-only sm:not-sr-only">Arbre</span>
+                {% include "components/icon.html" with name="arrow_drop_down" class="-mx-1 text-lg/none" %}
+              </summary>
+              <ul class="absolute right-0 top-full z-50 mt-1 flex w-48 flex-col rounded-xl border border-outline-variant glass p-1 shadow-md">
+                <li>
+                  <a href="{% if view == 'tree_person' %}{{ request.path }}{% else %}{{ tree_url }}{% endif %}" data-tree-view="arbre"
+                     class="flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-on-surface not-data-active:hover:bg-surface-container-high data-active:bg-secondary-container data-active:text-on-secondary-container"
+                     {% if view == 'tree' or view == 'tree_person' %}{% if request.GET.vue != 'eventail' %} data-active{% endif %}{% endif %}
+                     {% if request.path == tree_url and request.GET.vue != 'eventail' %} aria-current="page"{% endif %}>
+                    {% include "components/icon.html" with name="account_tree" class="text-lg/none" %}
+                    Arbre classique
+                  </a>
+                </li>
+                <li>
+                  <a href="{% if view == 'tree_person' %}{{ request.path }}{% else %}{{ tree_url }}{% endif %}?vue=eventail" data-tree-view="eventail"
+                     class="flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-on-surface not-data-active:hover:bg-surface-container-high data-active:bg-secondary-container data-active:text-on-secondary-container"
+                     {% if view == 'tree' or view == 'tree_person' %}{% if request.GET.vue == 'eventail' %} data-active{% endif %}{% endif %}
+                     {% if request.path == tree_url and request.GET.vue == 'eventail' %} aria-current="page"{% endif %}>
+                    {% include "components/icon.html" with name="donut_large" class="text-lg/none" %}
+                    Éventail
+                  </a>
+                </li>
+              </ul>
+            </details>
             {% endwith %}
           </li>
           {% url 'core:timeline' as timeline_url %}

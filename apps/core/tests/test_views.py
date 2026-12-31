@@ -362,6 +362,36 @@ def test_tree_page_passes_valid_settings_to_the_module(client, query, expected):
     assert {key: attributes[key] for key in expected} == expected
 
 
+def tree_menu(html: str) -> dict[str, tuple[str, bool]]:
+    """Vue → (adresse, mise en avant) des liens du menu « Arbre » de l'en-tête."""
+    links = re.findall(r'<a href="([^"]*)" data-tree-view="(\w+)"([^>]*)>', html)
+    return {
+        view: (href, "data-active" in re.sub(r'class="[^"]*"', "", rest))
+        for href, view, rest in links
+    }
+
+
+@pytest.mark.parametrize(("query", "active"), [({}, "arbre"), ({"vue": "eventail"}, "eventail")])
+def test_tree_menu_keeps_the_person_and_marks_the_view(client, query, active):
+    paul = Person.objects.create(given_names="Paul")
+
+    html = client.get(reverse("core:tree_person", args=[paul.pk]), query).content.decode()
+
+    assert tree_menu(html) == {
+        "arbre": (f"/arbre/{paul.pk}/", active == "arbre"),
+        "eventail": (f"/arbre/{paul.pk}/?vue=eventail", active == "eventail"),
+    }
+
+
+def test_tree_menu_elsewhere_leads_to_the_person_search(client):
+    html = client.get(reverse("core:home")).content.decode()
+
+    assert tree_menu(html) == {
+        "arbre": ("/arbre/", False),
+        "eventail": ("/arbre/?vue=eventail", False),
+    }
+
+
 def test_tree_page_of_an_unknown_person_is_a_404(client):
     response = client.get(reverse("core:tree_person", args=[999]))
 
