@@ -308,6 +308,8 @@ def test_tree_page_centered_on_a_person(client, django_assert_num_queries):
         "network-url": "/reseau/{id}/",
         "timeline-url": "/frise/{id}/",
         "map-url": "/carte/{id}/",
+        "kinship": "/api/v1/parente/{id}/{other}",
+        "person-api": "/api/v1/personnes/{id}",
     }
     # Toutes les pages de l'arbre mettent en avant le lien « Arbre » de l'en-tête, mais
     # seule /arbre/ est la page courante.
@@ -390,6 +392,8 @@ def test_timeline_page_centered_on_a_person(client, django_assert_num_queries):
         "tree-url": "/arbre/{id}/",
         "network-url": "/reseau/{id}/",
         "map-url": "/carte/{id}/",
+        "kinship": "/api/v1/parente/{id}/{other}",
+        "person-api": "/api/v1/personnes/{id}",
     }
 
 
@@ -522,3 +526,10 @@ def test_whole_migrations_page_is_in_the_maps_menu(client, django_assert_num_que
 
 def test_migrations_page_of_an_unknown_person_is_a_404(client):
     assert client.get(reverse("core:migrations_person", args=[999])).status_code == 404
+
+
+def test_tree_page_offers_the_kinship_tool(client, family):
+    html = client.get(reverse("core:tree_person", args=[family["paul"].pk])).content.decode()
+
+    for role in ("kinship-open", "panel-kinship", "kinship", "kinship-missing"):
+        assert f'data-role="{role}"' in html

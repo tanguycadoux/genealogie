@@ -13,13 +13,22 @@
 // (une entrée d'historique par changement), la sélection (?selection=, sans nouvelle
 // entrée).
 //
+// Chemin de parenté (#66) : l'outil (shared/kinship.js), dans le panneau, choisit deux
+// personnes comme sur le réseau : un clic pour la première, Ctrl+clic pour la seconde,
+// un clic sur le fond ferme tout. Le chemin est mis en évidence sur l'arbre affiché ; les
+// personnes qu'il ne contient pas n'y sont pas ajoutées : le panneau les nomme, déplie le
+// chemin complet et propose de l'ouvrir sur le réseau. Les deux personnes sont dans
+// l'adresse (?de=, ?a=).
+//
 // Les positions sont calculées (layout.js) à chaque chargement : rien n'est enregistré.
 
 import { ApiError, getJSON, urlFor } from "../shared/api.js";
+import { createKinshipTool, readKinship, writeKinship } from "../shared/kinship.js";
 import { lifeDates } from "../shared/people.js";
 import { setUpSearch } from "../shared/search.js";
 import { layoutTree } from "./layout.js";
 import { createPanel } from "./panel.js";
+import { treePath } from "./path.js";
 import { createView } from "./view.js";
 
 for (const mount of document.querySelectorAll("[data-arbre]")) {
@@ -42,6 +51,8 @@ function start(mount) {
     emptyUrl: mount.dataset.emptyUrl,
     networkUrl: mount.dataset.networkUrl,
     timelineUrl: mount.dataset.timelineUrl,
+    kinship: mount.dataset.kinship,
+    person: mount.dataset.personApi,
   };
   const role = (name) => mount.querySelector(`[data-role="${name}"]`);
   const ui = {
@@ -61,6 +72,10 @@ function start(mount) {
     siblings: role("siblings"),
     root: role("root")?.querySelector("button"),
     fit: role("fit")?.querySelector("button"),
+    kinshipOpen: role("kinship-open")?.querySelector("button"),
+    missing: role("kinship-missing"),
+    missingText: role("kinship-missing-text"),
+    missingLink: role("kinship-network")?.querySelector("a"),
     searchForm: role("search-form"),
     searchInput: role("search-input"),
     searchResults: role("search-results"),
@@ -82,6 +97,7 @@ function start(mount) {
     descendants: integer(mount.dataset.descendants),
     siblings: mount.dataset.siblings !== "non",
     selection: integer(new URLSearchParams(location.search).get("selection")),
+    ...readKinship(location.search),
   };
   let request = null;
   // Données de l'arbre affiché : la réponse de l'API et sa disposition.
@@ -99,23 +115,101 @@ function start(mount) {
   const view = createView(ui.graph, {
     tooltip: ui.tooltip,
     panelId: ui.panel?.id,
-    onSelect: (person) => select(person.id, { focus: true }),
+    onSelect: (person, { add }) => choose(person, add),
     onCenter: center,
-    onBackground: () => select(null),
+    // Un clic dans le vide efface tout : la sélection et le lien de parenté. Sauf quand
+    // l'outil attend une personne de l'arbre : le clic l'a seulement manquée.
+    onBackground: () => {
+      if (!kinship?.isAiming()) clear();
+    },
   });
 
   const panel = createPanel(role, config, {
     onCenter: center,
-    onClose: () => select(null, { focus: true }),
+    onClose: () => clear({ focus: true }),
+    onKinship: (person) => {
+      kinship?.pick(person);
+      revealKinship();
+    },
   });
 
-  function pageUrl({ person, ancestors, descendants, siblings, selection }) {
+  const kinship = createKinshipTool(role, config, {
+    onChange: () => showKinship(),
+    onState: (people) => {
+      state = { ...state, ...people };
+      history.replaceState(state, "", pageUrl(state));
+      followFirst();
+    },
+    // Un nom du chemin : l'arbre le désigne, s'il y est.
+    onSelect: (person) => {
+      if (card(person.id)) view.focusPerson(person.id);
+      else setStatus(`${person.display_name} n'est pas dans cet arbre.`);
+    },
+  });
+  if (!kinship) {
+    role("kinship-open")?.setAttribute("hidden", "");
+    role("panel-kinship")?.setAttribute("hidden", "");
+  }
+
+  /** La (première) carte d'une personne de l'arbre affiché ; undefined si elle n'y est pas. */
+  function card(personId) {
+    return layout?.cards.find((item) => item.person.id === personId);
+  }
+
+  /** Ferme le panneau : la sélection, et le lien de parenté avec elle. */
+  function clear(options) {
+    kinship?.close();
+    select(null, options);
+  }
+
+  /** Fait défiler le panneau jusqu'au lien de parenté, au bas de la carte. */
+  function revealKinship() {
+    // Après le remplissage du panneau, qui en change la hauteur.
+    requestAnimationFrame(() => {
+      const target = ui.missing && !ui.missing.hidden ? ui.missing : role("kinship");
+      target?.scrollIntoView({ block: "nearest" });
+    });
+  }
+
+  /** La carte est celle de la première personne du lien, tant que l'outil est ouvert. */
+  function selectFirst() {
+    if (!kinship?.isOpen()) return;
+    const { de } = kinship.state();
+    state = { ...state, selection: card(de) ? de : null };
+  }
+
+  function followFirst() {
+    selectFirst();
+    history.replaceState(state, "", pageUrl(state));
+    showSelection(false);
+  }
+
+  /**
+   * Un clic sur une personne de l'arbre : pour la place de l'outil qui l'attend, s'il y en a
+   * une. Sinon elle est sélectionnée et, l'outil ouvert, devient la première personne d'un
+   * nouveau lien. Avec Ctrl, elle est la seconde (outil fermé : après la personne déjà
+   * sélectionnée).
+   */
+  function choose(person, add) {
+    if (kinship?.take(person)) return;
+    if (!add || !kinship) {
+      if (kinship?.isOpen()) kinship.set({ de: person.id, a: null }, { notify: true });
+      select(person.id, { focus: true });
+      return;
+    }
+    const first = kinship.isOpen() ? kinship.state().de : state.selection;
+    if (first === null) kinship.pick(person);
+    else if (first !== person.id) kinship.set({ de: first, a: person.id }, { notify: true });
+  }
+
+  function pageUrl({ person, ancestors, descendants, siblings, selection, de, a }) {
     if (person === null) return config.emptyUrl;
     const params = new URLSearchParams();
     if (ancestors !== null) params.set("ascendants", ancestors);
     if (descendants !== null) params.set("descendants", descendants);
     if (!siblings) params.set("fratrie", "non");
     if (selection !== null) params.set("selection", selection);
+    writeKinship(params, { de, a });
     const url = urlFor(config.pageUrl, person);
     return params.size ? `${url}?${params}` : url;
   }
@@ -137,20 +231,61 @@ function start(mount) {
   }
 
   function showSelection(focus) {
-    const person = state.selection !== null && layout
-      ? layout.cards.find((card) => card.person.id === state.selection)
-      : null;
+    const person = state.selection !== null ? card(state.selection) : null;
     if (!person) {
       view.select(null);
-      panel?.hide();
+      if (kinship?.isOpen()) panel?.showBlank();
+      else panel?.hide();
       return;
     }
     view.select(person.person.id);
+    const button = role("panel-kinship");
+    if (button) button.hidden = !kinship || kinship.isOpen();
     panel?.show(person.person, {
       central: person.person.id === tree.root,
       places: person.places,
       focus,
     });
+  }
+
+  /** Met en évidence le chemin de parenté de l'outil sur l'arbre affiché (ou le retire). */
+  function showKinship() {
+    if (!layout) return;
+    const result = kinship?.result();
+    const path = result?.chain.length ? treePath(result, layout) : null;
+    selectFirst();
+    // Une sélection hors de l'arbre affiché est oubliée.
+    if (state.selection !== null && !card(state.selection)) state = { ...state, selection: null };
+    history.replaceState(state, "", pageUrl(state));
+    // Le panneau d'abord : il réduit la zone de l'arbre, sur laquelle le zoom se règle.
+    showSelection(false);
+    showMissing(result, path);
+    view.showPath(path);
+    const outside = path && (path.missing.length || path.cut);
+    setStatus(`${statusText()}${outside ? " Le chemin de parenté sort de cet arbre." : ""}`);
+    if (path) revealKinship();
+  }
+
+  /**
+   * Ce que l'arbre ne montre pas du chemin : le signale dans le panneau, déplie le chemin
+   * complet et propose de l'ouvrir sur le réseau.
+   */
+  function showMissing(result, path) {
+    if (!ui.missing) return;
+    const outside = Boolean(path && (path.missing.length || path.cut));
+    ui.missing.hidden = !outside;
+    if (!outside) return;
+    const names = path.missing.map((person) => person.display_name).join(", ");
+    ui.missingText.textContent = names
+      ? `Hors de cet arbre : ${names}.`
+      : "Une partie du chemin n'est pas tracée sur cet arbre.";
+    const details = role("kinship-path");
+    if (details) details.open = true;
+    if (ui.missingLink && config.networkUrl) {
+      const params = new URLSearchParams({ selection: result.person });
+      writeKinship(params, { de: result.person, a: result.other });
+      ui.missingLink.href = `${urlFor(config.networkUrl, result.person)}?${params}`;
+    }
   }
 
   function setStatus(text, isError = false) {
@@ -176,7 +311,7 @@ function start(mount) {
       if (output) output.textContent = input.value;
     }
     if (ui.siblings) ui.siblings.checked = state.siblings;
-    for (const button of [ui.root, ui.fit]) if (button) button.disabled = !root;
+    for (const button of [ui.root, ui.fit, ui.kinshipOpen]) if (button) button.disabled = !root;
   }
 
   function statusText() {
@@ -226,13 +361,8 @@ function start(mount) {
       ui.graph.hidden = false;
       if (ui.help) ui.help.hidden = false;
       view.render(layout);
-      // Une sélection hors du nouvel arbre est oubliée.
-      if (state.selection !== null && !layout.cards.some((card) => card.person.id === state.selection)) {
-        state = { ...state, selection: null };
-        history.replaceState(state, "", pageUrl(state));
-      }
-      showSelection(false);
-      setStatus(statusText());
+      // Le chemin de parenté reprend sa place sur le nouvel arbre.
+      showKinship();
     } catch (error) {
       if (error.name === "AbortError") return;
       setStatus(error instanceof ApiError ? error.message : "L'arbre n'a pas pu être affiché.", true);
@@ -245,15 +375,22 @@ function start(mount) {
   // Précédent et suivant du navigateur.
   window.addEventListener("popstate", (event) => {
     if (!event.state || !("person" in event.state)) return;
-    state = { selection: null, ...event.state };
+    state = { selection: null, de: null, a: null, ...event.state };
+    // La sélection et le chemin suivent l'entrée d'historique.
+    if (kinship) {
+      if (state.de === null && state.a === null) kinship.close();
+      else kinship.set(state);
+    }
     load();
   });
 
   // Échap ferme le panneau (sauf dans la liste de recherche, qui gère sa propre Échap).
   mount.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || state.selection === null) return;
+    if (event.key !== "Escape" || (state.selection === null && !kinship?.isOpen())) return;
     if (ui.searchForm?.contains(event.target)) return;
-    select(null, { focus: true });
+    // composedPath : la liste d'une recherche a pu retirer l'élément visé entre-temps.
+    if (event.composedPath().includes(role("kinship"))) return;
+    clear({ focus: true });
   });
 
   // Générations : la valeur suit le curseur ; l'arbre change quand on le lâche.
@@ -278,9 +415,20 @@ function start(mount) {
 
   ui.root?.addEventListener("click", () => view.focusRoot());
   ui.fit?.addEventListener("click", () => view.fit());
+  ui.kinshipOpen?.addEventListener("click", () => {
+    if (!kinship || kinship.isOpen()) return;
+    const person = state.selection !== null ? card(state.selection)?.person : null;
+    // L'outil s'ouvre dans le panneau : avec la personne sélectionnée en premier, s'il y en a une.
+    if (person) kinship.pick(person);
+    else {
+      panel?.showBlank();
+      kinship.open();
+    }
+  });
 
   setUpSearch(config, ui, (person) => navigate({ ...state, person: person.id, selection: null }));
 
   history.replaceState(state, "", location.href);
+  kinship?.set({ de: state.de, a: state.a });
   load();
 }

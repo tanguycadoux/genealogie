@@ -130,7 +130,7 @@ export function layoutTimeline(data, { partners: showPartners }) {
     children.sort((a, b) => years.get(b.filiation.child) - years.get(a.filiation.child) || b.filiation.child - a.filiation.child);
     for (const { filiation, partnerBar } of children) {
       const child = visit(filiation.child, depth + 1, "descendant");
-      childLinks.push({ parent: bar, other: partnerBar, child, kind: filiation.kind });
+      childLinks.push({ parent: bar, other: partnerBar, child, union: filiation.union, kind: filiation.kind });
     }
     return bar;
   }
@@ -172,7 +172,13 @@ export function layoutTimeline(data, { partners: showPartners }) {
         });
       }
       if (!parentBars.length) continue;
-      pending.push({ parent: parentBars[0], other: parentBars[1] ?? null, child: null, kind: filiation.kind });
+      pending.push({
+        parent: parentBars[0],
+        other: parentBars[1] ?? null,
+        child: null,
+        union: union.id,
+        kind: filiation.kind,
+      });
     }
     return pending;
   }

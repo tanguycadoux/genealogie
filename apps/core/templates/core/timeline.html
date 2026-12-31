@@ -28,6 +28,8 @@
     data-tree-url       gabarit de l'URL de l'arbre d'une personne (/arbre/{id}/)
     data-network-url    gabarit de l'URL du graphe en réseau d'une personne (/reseau/{id}/)
     data-map-url        gabarit de l'URL de la carte d'une personne (/carte/{id}/)
+    data-kinship        gabarit de l'URL de l'API du lien de parenté, avec {id} et {other}
+    data-person-api     gabarit de l'URL de l'API d'une personne (/api/v1/personnes/{id})
   Les éléments marqués data-role sont facultatifs : le module les remplit ou les branche
   s'ils sont présents. Ceux qui n'ont de sens qu'avec JavaScript sont cachés (hidden).
   {% endcomment %}
@@ -46,7 +48,9 @@
            data-empty-url="{{ mount.empty_url }}"
            data-tree-url="{{ mount.tree_url }}"
            data-network-url="{{ mount.network_url }}"
-           data-map-url="{{ mount.map_url }}">
+           data-map-url="{{ mount.map_url }}"
+           data-kinship="{{ mount.kinship }}"
+           data-person-api="{{ mount.person_api }}">
     <header class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <div class="flex flex-col gap-0.5">
         <h1 class="text-2xl font-normal" data-role="title">{% if subject %}Frise · {{ subject }}{% else %}Frise{% endif %}</h1>
@@ -119,6 +123,7 @@
           </label>
           {% include "components/button.html" with label="Voir" icon="date_range" type="submit" variant="outlined" only %}
         </form>
+        <span data-role="kinship-open">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="outlined" only %}</span>
         <div class="flex flex-wrap items-center">
           <span data-role="zoom-in">{% include "components/button.html" with label="Zoomer" icon="zoom_in" variant="text" only %}</span>
           <span data-role="zoom-out">{% include "components/button.html" with label="Dézoomer" icon="zoom_out" variant="text" only %}</span>
@@ -144,8 +149,8 @@
     sélection (au départ, l'accueil et le réseau entier : jamais de lien mort).
     {% endcomment %}
     <aside id="frise-panneau" aria-labelledby="frise-panneau-titre" data-role="panel" hidden
-           class="fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-4 overflow-y-auto rounded-t-2xl border-t border-outline-variant bg-surface-container-low p-4 shadow-lg lg:static lg:z-auto lg:max-h-none lg:w-80 lg:shrink-0 lg:rounded-xl lg:border lg:shadow-none lg:contain-size">
-      <div class="flex items-start justify-between gap-2">
+           class="[&[data-blank]_[data-person-part]]:hidden [&:not([data-blank])_[data-slot=de]]:hidden [&:not([data-blank])_[data-role=kinship-close]]:hidden fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-4 overflow-y-auto rounded-t-2xl border-t border-outline-variant bg-surface-container-low p-4 shadow-lg lg:static lg:z-auto lg:max-h-none lg:w-80 lg:shrink-0 lg:rounded-xl lg:border lg:shadow-none lg:contain-size">
+      <div class="flex items-start justify-between gap-2" data-person-part>
         <div class="flex flex-col gap-0.5">
           <h2 id="frise-panneau-titre" tabindex="-1" data-role="panel-name" class="text-xl font-medium outline-none">Personne sélectionnée</h2>
           <p class="text-sm text-on-surface-variant" data-role="panel-sex"></p>
@@ -153,10 +158,10 @@
         <span data-role="panel-close">{% include "components/button.html" with label="Fermer" icon="close" variant="text" only %}</span>
       </div>
 
-      <div class="flex flex-col gap-0.5 text-sm" data-role="panel-events"></div>
-      <div class="flex flex-col gap-0.5 text-sm text-on-surface-variant" data-role="panel-place"></div>
+      <div class="flex flex-col gap-0.5 text-sm" data-role="panel-events" data-person-part></div>
+      <div class="flex flex-col gap-0.5 text-sm text-on-surface-variant" data-role="panel-place" data-person-part></div>
 
-      <div class="flex flex-wrap gap-2">
+      <div class="flex flex-wrap gap-2" data-person-part>
         <span data-role="panel-center">{% include "components/button.html" with label="Centrer la frise ici" icon="center_focus_strong" only %}</span>
         {% url "core:home" as placeholder_url %}
         <span data-role="panel-link">{% include "components/button.html" with label="Ouvrir la fiche" icon="person" href=placeholder_url variant="tonal" only %}</span>
@@ -166,6 +171,14 @@
         <span data-role="panel-network">{% include "components/button.html" with label="Réseau" icon="hub" href=network_url variant="outlined" only %}</span>
         {% url "core:map" as map_placeholder_url %}
         <span data-role="panel-map">{% include "components/button.html" with label="Carte" icon="map" href=map_placeholder_url variant="outlined" only %}</span>
+        <span data-role="panel-kinship">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="outlined" only %}</span>
+      </div>
+
+      {# Sous ce qui concerne la première personne : ce qui concerne les deux. #}
+      {% include "core/includes/kinship.html" only %}
+      <div class="flex shrink-0 flex-col gap-2 rounded-lg bg-secondary-container p-3 text-sm text-on-secondary-container" data-role="kinship-missing" hidden>
+        <p>Absent de la frise : <span class="font-medium" data-role="kinship-missing-names"></span>.</p>
+        <span data-role="kinship-missing-link" class="self-start">{% include "components/button.html" with label="Voir sur le réseau" icon="hub" href=network_url variant="outlined" only %}</span>
       </div>
     </aside>
     </div>
@@ -213,6 +226,9 @@
         les enfants sont rangés du plus jeune au plus âgé. Molette ou pincement pour zoomer sur le temps, glisser pour se déplacer (au
         clavier : flèches, plus et moins). Cliquez sur une personne (ou Entrée) pour afficher
         son résumé ; double-cliquez (ou « Centrer la frise ici ») pour centrer la frise sur elle.
+        Ctrl+clic (Cmd sur Mac) sur deux personnes donne leur lien de parenté ; le lien
+        ouvert, un clic change la première personne, un Ctrl+clic la seconde. Échap ou un
+        clic sur le fond ferme le résumé et le lien.
       </p>
       </div>
     </details>
