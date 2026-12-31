@@ -89,6 +89,7 @@ export function createPanel(find, config, { onSelect, onCenter, onScope, onClose
    */
   function show(person, family, { expandable, central, focus }) {
     current = person;
+    root.removeAttribute("data-blank");
     ui.name.textContent = person.display_name;
     if (ui.sex) ui.sex.textContent = sexLabel(person.sex);
 
@@ -133,6 +134,13 @@ export function createPanel(find, config, { onSelect, onCenter, onScope, onClose
     if (focus) ui.name.focus();
   }
 
+  /** La carte sans personne : il n'en reste que le lien de parenté. */
+  function showBlank() {
+    current = null;
+    root.setAttribute("data-blank", "");
+    root.hidden = false;
+  }
+
   function hide() {
     current = null;
     root.hidden = true;
@@ -140,6 +148,7 @@ export function createPanel(find, config, { onSelect, onCenter, onScope, onClose
 
   return {
     show,
+    showBlank,
     hide,
     isOpen: () => !root.hidden,
     contains: (element) => root.contains(element),

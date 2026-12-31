@@ -3,7 +3,7 @@ Choix d'une des deux personnes de l'outil « lien de parenté » : la recherche,
 personne choisie, son nom et un bouton « Changer ». Paramètres : role (« de » ou « a »),
 label.
 {% endcomment %}
-<div class="flex flex-col gap-1">
+<div class="flex flex-col gap-1" data-slot="{{ role }}">
   <label for="parente-{{ role }}" class="text-sm font-medium text-on-surface-variant">{{ label }}</label>
   <form class="flex flex-col gap-1" role="search" data-role="kinship-{{ role }}-form">
     <div class="flex items-center gap-2">

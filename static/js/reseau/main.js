@@ -137,10 +137,14 @@ function start(mount) {
   });
 
   const panel = createPanel(role, config, {
-    onSelect: (person) => select(person.id, { focus: true }),
+    onSelect: (person) => choose(person, false),
     onCenter: center,
     onScope: () => showSelection(false),
-    onClose: () => select(null, { focus: true }),
+    // La carte fermée emporte le lien de parenté avec elle.
+    onClose: () => {
+      kinship?.close();
+      select(null, { focus: true });
+    },
     onKinship: (person) => kinship?.pick(person),
   });
 
@@ -149,12 +153,21 @@ function start(mount) {
     onState: (people) => {
       state = { ...state, ...people };
       history.replaceState(state, "", pageUrl(state));
+      followFirst();
     },
-    onSelect: (person) => select(person.id),
+    // Un nom du chemin : le graphe le désigne, la carte reste sur la première personne.
+    onSelect: (person) => view.focusNode(person.id),
   });
   if (!kinship) {
     role("kinship-open")?.setAttribute("hidden", "");
     role("panel-kinship")?.setAttribute("hidden", "");
+  }
+
+  /** La carte est celle de la première personne du lien, tant que l'outil est ouvert. */
+  function followFirst() {
+    if (kinship?.isOpen()) state = { ...state, selection: kinship.state().de };
+    history.replaceState(state, "", pageUrl(state));
+    showSelection(false);
   }
 
   /**
@@ -217,10 +230,13 @@ function start(mount) {
     if (!person) {
       view.select(null);
       if (!showing) view.highlight(null);
-      panel?.hide();
+      if (kinship?.isOpen()) panel?.showBlank();
+      else panel?.hide();
       return;
     }
     view.select(person.id);
+    const button = role("panel-kinship");
+    if (button) button.hidden = !kinship || kinship.isOpen();
     if (!showing) view.highlight(neighborhood(family, person.id, panel ? panel.scope() : 1));
     panel?.show(person, relatives(family, person.id), {
       expandable: person.expandable,
@@ -246,6 +262,7 @@ function start(mount) {
     }
     const nodes = found ? pathNodes(path) : { ids: null };
     view.showPath(nodes.ids, nodes.around);
+    if (kinship?.isOpen()) state = { ...state, selection: kinship.state().de };
     if (state.selection !== null && !family.persons.has(state.selection)) {
       state = { ...state, selection: null };
       history.replaceState(state, "", pageUrl(state));
@@ -369,7 +386,16 @@ function start(mount) {
   });
 
   ui.fit?.addEventListener("click", () => view.fit());
-  ui.kinshipOpen?.addEventListener("click", () => kinship?.open());
+  ui.kinshipOpen?.addEventListener("click", () => {
+    if (!kinship || kinship.isOpen()) return;
+    const person = state.selection !== null ? family?.persons.get(state.selection) : null;
+    // L'outil s'ouvre dans la carte : avec la personne sélectionnée en premier, s'il y en a une.
+    if (person) kinship.pick(person);
+    else {
+      panel?.showBlank();
+      kinship.open();
+    }
+  });
 
   if (saver) {
     ui.reset?.addEventListener("click", async () => {
