@@ -182,6 +182,15 @@ def test_not_found_page_is_valid_html(client, vnu, url_name):
 
 
 @pytest.mark.django_db
+def test_unknown_document_page_is_valid_html(client, vnu):
+    url = reverse("core:document", args=[999])
+    response = client.get(url)
+
+    assert response.status_code == 404
+    assert_valid(response.content.decode(), vnu, f"page introuvable ({url})")
+
+
+@pytest.mark.django_db
 def test_place_change_form_is_valid_html(admin_client, vnu):
     """Fiche d'un lieu dans l'administration, avec le bouton « Géocoder » ajouté par le
     gabarit d'apps.geocoding (styles et formulaire) : seuls les messages connus de Django

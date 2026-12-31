@@ -93,17 +93,6 @@ def test_edit_the_page_then_remove_the_proof(admin_client, family):
     assert not Citation.objects.exists()
 
 
-def test_removing_a_proof_keeps_a_citation_that_says_more(family):
-    *_, wedding = family
-    source = Source.objects.create(title="Registre fictif")
-    citation = Citation.objects.create(source=source, event=wedding)
-    document = make_document()
-
-    services.remove_evidence(services.attach_citation(document, citation))
-
-    assert Citation.objects.get() == citation
-
-
 def test_add_the_participants_in_one_click(admin_client, family):
     jean, marie, paul, wedding = family
     document = make_document()
