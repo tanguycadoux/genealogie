@@ -1,0 +1,8 @@
+{% comment %}
+Liste déroulante d'un filtre. Paramètres : label, name, options (valeur, intitulé), value.
+{% endcomment %}<label class="flex flex-col gap-1"><span class="text-on-surface-variant">{{ label }}</span>
+  <select name="{{ name }}" class="h-9 w-full rounded-lg border border-outline bg-surface px-2">
+    <option value="">Tout</option>
+    {% for option, text in options %}<option value="{{ option }}"{% if option == value %} selected{% endif %}>{{ text }}</option>{% endfor %}
+  </select>
+</label>

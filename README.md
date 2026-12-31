@@ -65,6 +65,7 @@ Le lien « Personnes » de l'en-tête (`/personnes/`) liste toute la base, une l
 - Faute de naissance, le baptême est montré (« bapt. ») ; faute de décès, l'inhumation (« inh. »).
 - Une personne née il y a moins de 100 ans, sans décès connu, est notée « en vie ? » : ce n'est pas un manque.
 - Chaque en-tête trie la colonne (les valeurs absentes en dernier). On filtre par le nom, par « Date ou lieu manquant » et par « Sans preuve » (ni document ni source).
+- Le bouton à côté de chaque en-tête **filtre la colonne** : sexe ; dates « du … au … » (les dates qui peuvent tomber dans la période, « v. 1850 » compris) ou « exactement le » (les dates sans approximation), en année, mois ou jour ; lieu, lieux englobants compris ; renseignements manquants ou imprécis ; type de preuve et confiance ; avec ou sans document. Les filtres se cumulent, restent dans l'adresse de la page, et « Effacer les filtres » les retire tous.
 
 ### Graphe en réseau
 

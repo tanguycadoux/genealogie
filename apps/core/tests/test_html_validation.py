@@ -52,6 +52,12 @@ PAGES = [
     pytest.param("core:people", {}, {}, id="personnes"),
     pytest.param("core:people", {}, {"tri": "naissance", "ordre": "desc"}, id="personnes-triees"),
     pytest.param("core:people", {}, {"q": "absent"}, id="personnes-aucune"),
+    pytest.param(
+        "core:people",
+        {},
+        {"n_du": "1840", "pn_type": "avec", "d_le": "jamais"},
+        id="personnes-filtrees",
+    ),
     pytest.param("core:person", {"person_id": PAUL}, {}, id="fiche"),
     pytest.param("core:person", {"person_id": SEUL}, {}, id="fiche-sans-proches"),
     pytest.param("core:document", {"document_id": PDF}, {"page": "1"}, id="document-pdf"),

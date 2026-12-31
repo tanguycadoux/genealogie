@@ -141,6 +141,77 @@ def test_number_of_queries_does_not_depend_on_the_number_of_people(
         Citation.objects.create(source=source, event=created.birth)
         DocumentPerson.objects.create(document=document, person=created)
 
-    # Personnes, événements, citations, preuves et nombre de documents.
+    # Personnes, événements (et lieux), citations, preuves et nombre de documents.
     with django_assert_num_queries(5):
         client.get(reverse("core:people"))
+
+
+# Filtres par colonne
+
+
+@pytest.fixture
+def filtered(settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+    brittany = Place.objects.create(name="Finistère")
+    brest = Place.objects.create(name="Brest", parent=brittany)
+    precise = person("Précise", birth={"date": "12/03/1842", "place": brest})
+    person("Vague", birth={"date": "v. 1850"}, death={"date": "1900"})
+    person("Jeune", birth={"date": "1990"})
+    precise.sex = "F"
+    precise.save()
+    document = Document.objects.create(title="Acte", file=SimpleUploadedFile("a", b"%PDF-1.7\n"))
+    document_services.add_evidence(document, event=precise.birth, page=1, confidence=3)
+    Citation.objects.create(
+        source=Source.objects.create(title="Registre"),
+        event=Person.objects.get(given_names="Vague").death,
+    )
+
+
+@pytest.mark.parametrize(
+    ("params", "expected"),
+    [
+        ({"n_du": "1840", "n_au": "1843"}, ["Précise"]),
+        ({"n_du": "1855"}, ["Jeune", "Vague"]),  # « v. 1850 » peut être 1855
+        ({"n_le": "1842"}, ["Précise"]),
+        ({"n_le": "12/03/1842"}, ["Précise"]),
+        ({"n_le": "1850"}, []),  # une date approchée n'est pas exacte
+        ({"n_lieu": "finistere"}, ["Précise"]),
+        ({"n_etat": "sans_lieu"}, ["Jeune", "Vague"]),
+        ({"n_etat": "imprecise"}, ["Jeune", "Vague"]),
+        ({"n_etat": "complet"}, ["Précise"]),
+        ({"d_etat": "en_vie"}, ["Jeune"]),
+        ({"d_etat": "absent"}, ["Précise"]),
+        ({"pn_type": "document"}, ["Précise"]),
+        ({"pn_type": "aucune"}, ["Jeune", "Vague"]),
+        ({"pd_type": "source"}, ["Vague"]),
+        ({"pn_confiance": "3"}, ["Précise"]),
+        ({"pn_type": "source", "pn_confiance": "3"}, []),
+        ({"documents": "sans"}, ["Jeune", "Vague"]),
+        ({"sexe": "F"}, ["Précise"]),
+        ({"sexe": "autre", "documents": "avec"}, []),
+        ({"n_etat": "inconnu"}, ["Jeune", "Précise", "Vague"]),
+    ],
+)
+def test_column_filters(client, filtered, params, expected):
+    response = client.get(reverse("core:people"), params)
+
+    assert sorted(names(response)) == expected
+    assert response.context["total"] == 3
+
+
+def test_unreadable_date_is_reported_and_ignored(client, filtered):
+    response = client.get(reverse("core:people"), {"n_du": "bientôt"})
+
+    assert len(names(response)) == 3
+    assert "Date non comprise" in response.content.decode()
+
+
+def test_filters_stay_in_the_page_and_can_be_cleared(client, filtered):
+    params = {"n_lieu": "brest", "tri": "naissance"}
+
+    response = client.get(reverse("core:people"), params)
+
+    html = response.content.decode()
+    assert 'value="brest"' in html
+    assert "(filtre actif)" in html
+    assert f'href="{reverse("core:people")}?tri=naissance"' in html

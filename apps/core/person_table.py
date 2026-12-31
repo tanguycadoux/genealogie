@@ -145,6 +145,19 @@ def build_rows(people: list[Person], today: date) -> list[Row]:
     return rows
 
 
+def place_names(rows: list[Row]) -> list[str]:
+    """Les lieux des naissances et des décès, et leurs lieux englobants, pour les
+    suggestions du filtre."""
+    names = {
+        place.name
+        for row in rows
+        for vital in (row.birth, row.death)
+        if vital.event and vital.event.place
+        for place in vital.event.place.hierarchy()
+    }
+    return sorted(names, key=normalize_search_text)
+
+
 SORT_KEYS = {
     "nom": lambda row: _surname_first(row.person),
     "naissance": lambda row: row.birth.date_key,

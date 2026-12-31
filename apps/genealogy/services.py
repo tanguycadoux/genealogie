@@ -203,7 +203,7 @@ def load_vital_events(people: Iterable[Person]) -> None:
     )
     events = (
         Event.objects.filter(kind__in=Event.MAIN_PERSON_KINDS)
-        .select_related("place")
+        .select_related("place__parent__parent__parent")
         .prefetch_related(citations)
     )
     prefetch_related_objects(list(people), Prefetch("events", events, to_attr="_main_events"))
