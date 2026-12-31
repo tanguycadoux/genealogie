@@ -37,7 +37,11 @@ export function writeKinship(params, { de, a }) {
  * - `onChange(result)` : le lien affiché change (réponse de l'API, ou null) ;
  * - `onState({ de, a })` : les personnes choisies changent (à garder dans l'adresse) ;
  * - `onSelect(person)` : clic sur une personne du chemin.
- * Renvoie { set, pick, open, close, isOpen, state, result }, ou null sans le balisage.
+ *
+ * Une personne peut aussi être désignée dans l'affichage : le bouton « viser » d'une des
+ * deux places l'attend, et l'affichage passe chaque personne cliquée à `take`.
+ * Renvoie { set, pick, take, open, close, isOpen, state, result }, ou null sans le
+ * balisage.
  */
 export function createKinshipTool(find, config, { onChange, onState, onSelect }) {
   const root = find("kinship");
@@ -59,6 +63,8 @@ export function createKinshipTool(find, config, { onChange, onState, onSelect })
         chosen: find(`kinship-${name}-chosen`),
         name: find(`kinship-${name}-name`),
         clear: find(`kinship-${name}-clear`)?.querySelector("button"),
+        aim: find(`kinship-${name}-aim`),
+        hint: find(`kinship-${name}-hint`),
       },
     ]),
   );
@@ -66,6 +72,8 @@ export function createKinshipTool(find, config, { onChange, onState, onSelect })
   let state = { de: null, a: null };
   let result = null;
   let request = null;
+  // La place qui attend une personne désignée dans l'affichage, ou null.
+  let aiming = null;
   // Résumés connus des personnes choisies, pour écrire leur nom.
   const known = new Map();
 
@@ -90,29 +98,44 @@ export function createKinshipTool(find, config, { onChange, onState, onSelect })
     }
   }
 
+  /** Le nom cliquable d'une personne du chemin. */
+  function chainButton(id) {
+    const person = known.get(id);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className =
+      "rounded-lg px-1 text-left font-medium text-primary hover:bg-surface-container-high focus-visible:outline-2 focus-visible:outline-primary";
+    button.textContent = person.display_name;
+    button.addEventListener("click", () => onSelect?.(person));
+    return button;
+  }
+
   function showChain() {
     const items = result.chain.map((step) => {
-      const person = known.get(step.person);
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className =
-        "flex w-full flex-wrap items-baseline gap-x-2 rounded-lg px-2 py-1 text-left hover:bg-surface-container-high focus-visible:outline-2 focus-visible:outline-primary";
-      const name = document.createElement("span");
-      name.className = "font-medium text-primary";
-      name.textContent = person.display_name;
-      button.append(name);
+      const li = document.createElement("li");
+      li.className = "flex flex-wrap items-baseline gap-x-1 px-1 py-1";
+      step.persons.forEach((id, index) => {
+        if (index) li.append("et");
+        li.append(chainButton(id));
+      });
       if (step.relation) {
         const relation = document.createElement("span");
         relation.className = "text-sm text-on-surface-variant";
         relation.textContent = step.relation;
-        button.append(relation);
+        li.append(relation);
       }
-      button.addEventListener("click", () => onSelect?.(person));
-      const li = document.createElement("li");
-      li.append(button);
       return li;
     });
     ui.chain.replaceChildren(...items);
+  }
+
+  /** Attend une personne de l'affichage pour la place `name` ; null : n'attend plus. */
+  function aim(name) {
+    aiming = name;
+    for (const slot of SLOTS) {
+      slots[slot].aim?.setAttribute("aria-pressed", String(slot === name));
+      if (slots[slot].hint) slots[slot].hint.hidden = slot !== name;
+    }
   }
 
   /** Charge le résumé d'une personne seule choisie, pour son nom. */
@@ -155,6 +178,7 @@ export function createKinshipTool(find, config, { onChange, onState, onSelect })
 
   /** Choisit les deux personnes (identifiants ou null) ; ouvre l'outil s'il y en a une. */
   function set({ de = null, a = null }, { notify = false } = {}) {
+    aim(null);
     if (de !== null || a !== null) root.hidden = false;
     if (de === state.de && a === state.a) return;
     state = { de, a };
@@ -170,6 +194,7 @@ export function createKinshipTool(find, config, { onChange, onState, onSelect })
 
   /** Ferme l'outil et oublie les deux personnes. */
   function close() {
+    aim(null);
     root.hidden = true;
     request?.abort();
     state = { de: null, a: null };
@@ -187,8 +212,17 @@ export function createKinshipTool(find, config, { onChange, onState, onSelect })
     if (next.a === null) slots.a.searchInput.focus();
   }
 
+  /** Une personne cliquée dans l'affichage : vrai si une place l'attendait. */
+  function take(person) {
+    if (aiming === null) return false;
+    known.set(person.id, person);
+    set({ ...state, [aiming]: person.id }, { notify: true });
+    return true;
+  }
+
   for (const name of SLOTS) {
     const slot = slots[name];
+    slot.aim?.addEventListener("click", () => aim(aiming === name ? null : name));
     setUpSearch(config, slot, (person) => {
       known.set(person.id, person);
       set({ ...state, [name]: person.id }, { notify: true });
@@ -206,6 +240,11 @@ export function createKinshipTool(find, config, { onChange, onState, onSelect })
     "keydown",
     (event) => {
       if (event.key !== "Escape") return;
+      if (aiming !== null) {
+        event.stopPropagation();
+        aim(null);
+        return;
+      }
       const list = event.target.closest("form")?.querySelector("ul");
       if (!list || list.hidden) close();
     },
@@ -215,6 +254,7 @@ export function createKinshipTool(find, config, { onChange, onState, onSelect })
   return {
     set,
     pick,
+    take,
     open,
     close,
     isOpen: () => !root.hidden,

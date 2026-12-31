@@ -57,7 +57,8 @@ function remInPixels() {
 /**
  * Crée la vue dans `container` (élément positionné, qui contient déjà l'info-bulle
  * `tooltip`). Rappels :
- * - `onSelect(person)` : clic sur une personne, ou Entrée, Espace au clavier ;
+ * - `onSelect(person, { add })` : clic sur une personne, ou Entrée, Espace au clavier ;
+ *   `add` : avec Ctrl (ou Cmd), pour la choisir dans un lien de parenté ;
  * - `onCenter(person)` : double-clic sur une personne ;
  * - `onBackground()` : clic sur le fond du dessin ;
  * - `onSettle(nodes)` : la simulation est au repos (positions à enregistrer).
@@ -310,16 +311,16 @@ export function createView(
         // Le clic ne doit pas atteindre le fond, qui fermerait le panneau.
         event.stopPropagation();
         touched = true;
-        onSelect(node.person);
+        onSelect(node.person, { add: event.ctrlKey || event.metaKey });
       })
       .on("dblclick", (event, node) => {
         event.stopPropagation();
-        onCenter(node.person);
+        if (!event.ctrlKey && !event.metaKey) onCenter(node.person);
       })
       .on("keydown", (event, node) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
-          onSelect(node.person);
+          onSelect(node.person, { add: event.ctrlKey || event.metaKey });
         }
       })
       .on("focus", onFocus)
@@ -536,18 +537,21 @@ export function createView(
 
   /**
    * Met un chemin de parenté en évidence (`ids` : identifiants de ses nœuds) : ses arêtes
-   * en couleur, le reste atténué, et le zoom sur lui. null : plus de chemin.
+   * en couleur, le reste atténué, et le zoom sur lui. `around` : nœuds qui
+   * l'accompagnent (les parents d'une union traversée), non atténués, sans arête en
+   * couleur. null : plus de chemin.
    */
-  function showPath(ids) {
+  function showPath(ids, around = new Set()) {
     const onPath = (link) => ids !== null && ids.has(link.source.id) && ids.has(link.target.id);
-    highlight(ids);
+    const shown = ids === null ? null : new Set([...ids, ...around]);
+    highlight(shown);
     linkSelection.classed(ON_PATH, onPath).attr("stroke-width", (link) => {
       if (onPath(link)) return 3.5;
       return link.type === "partner" ? 2 : 1.5;
     });
     if (ids === null) return;
     touched = true;
-    fit(true, nodes.filter((node) => ids.has(node.id)));
+    fit(true, nodes.filter((node) => shown.has(node.id)));
   }
 
   /** Donne le focus au nœud d'une personne (au retour du panneau). */

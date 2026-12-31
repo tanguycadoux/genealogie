@@ -238,12 +238,15 @@ export function withPath(network, path) {
 }
 
 /**
- * Les identifiants de nœuds (« p12 », « u3 ») d'un chemin de parenté : ses personnes, dans
- * l'ordre de `chain`, et les unions traversées.
+ * Les nœuds d'un chemin de parenté. `ids` (« p12 », « u3 ») : les personnes par où il
+ * passe et les unions traversées. `around` : les parents communs d'où il redescend : le
+ * chemin passe par leur union, pas par eux.
  */
 export function pathNodes(path) {
-  return new Set([
-    ...path.chain.map((step) => `p${step.person}`),
-    ...path.unions.map((union) => `u${union.id}`),
-  ]);
+  const ids = new Set(path.unions.map((union) => `u${union.id}`));
+  const around = new Set();
+  for (const { persons } of path.chain) {
+    for (const id of persons) (persons.length > 1 ? around : ids).add(`p${id}`);
+  }
+  return { ids, around };
 }

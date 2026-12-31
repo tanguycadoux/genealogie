@@ -35,8 +35,8 @@ def test_contract(client):
         "sentence": "Marie DUPONT est la mère de Jean DUPONT.",
         "links": [{"kind": "blood", "label": "mère", "ancestors": [marie.pk]}],
         "chain": [
-            {"person": marie.pk, "relation": None},
-            {"person": jean.pk, "relation": "fils"},
+            {"persons": [marie.pk], "relation": None},
+            {"persons": [jean.pk], "relation": "fils"},
         ],
         "persons": [summary(marie, "F"), summary(jean, "M")],
         "unions": [

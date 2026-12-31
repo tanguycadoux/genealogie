@@ -78,14 +78,38 @@ def test_sentences(family, first, second, expected):
     assert sentence(family, first, second) == expected
 
 
+@pytest.mark.parametrize(
+    ("first", "second", "there", "back"),
+    [
+        ("Anne", "Jean", "la belle-fille", "le beau-père"),
+        ("Anne", "Léa", "la belle-sœur", "la belle-sœur"),
+        ("Claire", "Paul", "la belle-mère", "le beau-fils"),
+        ("Oncle", "Paul", "l'oncle par alliance", "le neveu par alliance"),
+        ("Anne", "Tante", "la nièce par alliance", "la tante par alliance"),
+    ],
+)
+def test_alliances_are_named_both_ways(family, first, second, there, back):
+    assert sentence(family, first, second) == f"{first} est {there} {of(second)}."
+    assert sentence(family, second, first) == f"{second} est {back} {of(first)}."
+
+
+def of(name: str) -> str:
+    return kinship_names.of_name(name)
+
+
+def chain(result) -> list[tuple[str, str | None]]:
+    return [(" et ".join(p.given_names for p in s.people), s.relation) for s in result.chain]
+
+
 def test_path_of_a_blood_link(family):
     result = services.kinship_between(family["Paul"], family["Cousine"])
 
     assert result.kind == "blood"
-    assert [(s.person.given_names, s.relation) for s in result.chain] == [
+    # Les deux grands-parents sont communs : le chemin passe par leur couple.
+    assert chain(result) == [
         ("Paul", None),
         ("Jean", "père"),
-        ("Gp", "père"),
+        ("Gp et Gm", "parents"),
         ("Tante", "fille"),
         ("Cousine", "fille"),
     ]
@@ -107,7 +131,13 @@ def test_married_cousins_have_both_links_and_the_shortest_path(family):
         ("partner", "femme"),
         ("blood", "cousine germaine"),
     ]
-    assert [s.person.given_names for s in result.chain] == ["Cousine", "Paul"]
+    assert chain(result) == [("Cousine", None), ("Paul", "mari")]
+
+
+def test_half_siblings_go_through_their_common_parent(family):
+    result = services.kinship_between(family["Tom"], family["Léa"])
+
+    assert chain(result) == [("Tom", None), ("Jean", "père"), ("Léa", "fille")]
 
 
 def test_divorce(family):
@@ -205,7 +235,7 @@ def test_number_of_queries_does_not_depend_on_the_path(django_assert_max_num_que
     with django_assert_max_num_queries(7):
         result = services.kinship_between(people[0], people[-1])
     with django_assert_max_num_queries(0):
-        assert [s.person.birth for s in result.chain] == [None] * length
+        assert [p.birth for s in result.chain for p in s.people] == [None] * length
 
 
 @pytest.mark.parametrize(

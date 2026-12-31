@@ -259,10 +259,13 @@ _IN_LAWS: dict[tuple, Term] = {
     ("partner", (0, 1)): Term("beau-père", "belle-mère"),
     ("partner", (1, 2)): Term("oncle par alliance", "tante par alliance"),
     ("partner", (2, 1)): Term("neveu par alliance", "nièce par alliance"),
-    # La personne est le parent, le frère ou l'enfant du conjoint.
+    # La personne est le parent, le frère, l'enfant, l'oncle ou le neveu du conjoint : les
+    # mêmes liens, dits dans l'autre sens.
     ((0, 1), "partner"): Term("beau-père", "belle-mère"),
     ((1, 1), "partner"): Term("beau-frère", "belle-sœur"),
     ((1, 0), "partner"): Term("beau-fils", "belle-fille"),
+    ((1, 2), "partner"): Term("oncle par alliance", "tante par alliance"),
+    ((2, 1), "partner"): Term("neveu par alliance", "nièce par alliance"),
     ("partner", (1, 1), "partner"): Term("beau-frère", "belle-sœur"),
 }
 
