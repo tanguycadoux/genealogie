@@ -78,7 +78,7 @@
           </li>
           {% url 'core:map' as map_url %}
           {% url 'core:migrations' as migrations_url %}
-          {# Les deux cartes, dans un menu ; mis en avant sur toutes leurs pages. Sans JavaScript, <details> s'ouvre et se ferme seul. #}
+          {# Les deux cartes, dans un menu (leurs fonds arrondis, en retrait, restent dans ses coins) ; mis en avant sur toutes leurs pages. Sans JavaScript, <details> s'ouvre et se ferme seul. #}
           <li>
             {% with view=request.resolver_match.url_name %}
             <details class="relative" data-menu>
@@ -87,10 +87,10 @@
                 <span class="sr-only sm:not-sr-only">Cartes</span>
                 {% include "components/icon.html" with name="arrow_drop_down" class="-mx-1 text-lg/none" %}
               </summary>
-              <ul class="absolute right-0 top-full z-50 mt-1 flex w-48 flex-col rounded-xl border border-outline-variant glass py-1 shadow-md">
+              <ul class="absolute right-0 top-full z-50 mt-1 flex w-48 flex-col rounded-xl border border-outline-variant glass p-1 shadow-md">
                 <li>
                   <a href="{{ map_url }}"
-                     class="flex h-10 items-center gap-2 px-4 text-sm font-medium {% if view == 'map' or view == 'map_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface hover:bg-surface-container-high{% endif %}"
+                     class="flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium {% if view == 'map' or view == 'map_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface hover:bg-surface-container-high{% endif %}"
                      {% if request.path == map_url %}aria-current="page"{% endif %}>
                     {% include "components/icon.html" with name="location_on" class="text-lg/none" %}
                     Lieux
@@ -98,7 +98,7 @@
                 </li>
                 <li>
                   <a href="{{ migrations_url }}"
-                     class="flex h-10 items-center gap-2 px-4 text-sm font-medium {% if view == 'migrations' or view == 'migrations_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface hover:bg-surface-container-high{% endif %}"
+                     class="flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium {% if view == 'migrations' or view == 'migrations_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface hover:bg-surface-container-high{% endif %}"
                      {% if request.path == migrations_url %}aria-current="page"{% endif %}>
                     {% include "components/icon.html" with name="route" class="text-lg/none" %}
                     Migrations

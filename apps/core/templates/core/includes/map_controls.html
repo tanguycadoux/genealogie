@@ -16,16 +16,7 @@ toute la famille ; kinship, pour le bouton « Lien de parenté » (carte des lie
     <h1 class="{% if subject %}px-2 text-lg font-medium{% else %}sr-only{% endif %}" data-role="title">{% if subject %}{{ subject }}{% else %}Carte{% endif %}</h1>
     <form class="relative flex items-center gap-1" role="search" data-role="search-form">
       <label for="carte-recherche" class="sr-only">Lignée d'une personne</label>
-      {# Le champ et sa loupe ne font qu'un : la loupe seule passerait pour un zoom. #}
-      <div class="mr-1 flex min-w-0 flex-1">
-        <input type="search" id="carte-recherche" name="q" maxlength="200" autocomplete="off"
-               placeholder="Rechercher" data-role="search-input"
-               class="h-10 w-full min-w-0 rounded-l-full rounded-r-none border border-outline bg-surface px-4 text-on-surface placeholder:text-on-surface-variant focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary">
-        <button type="submit" aria-label="Chercher" title="Chercher"
-                class="flex size-10 shrink-0 items-center justify-center rounded-r-full border border-l-0 border-outline bg-surface-container-low text-on-surface-variant hover:bg-surface-container focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary">
-          {% include "components/icon.html" with name="search" class="text-xl/none" %}
-        </button>
-      </div>
+      {% include "components/search_field.html" with id="carte-recherche" placeholder="Rechercher" role="search-input" class="mr-1 flex-1" only %}
       <span data-role="zoom-out" class="contents">
         <button type="button" aria-label="Dézoomer" title="Dézoomer" class="flex size-10 shrink-0 items-center justify-center rounded-full text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary">
           {% include "components/icon.html" with name="remove" class="text-xl/none" %}

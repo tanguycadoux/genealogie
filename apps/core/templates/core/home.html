@@ -11,14 +11,11 @@
       son nom ou ses prénoms pour ouvrir sa fiche. Accents et majuscules sont ignorés.
     </p>
 
-    <form method="get" action="{% url 'core:home' %}" role="search" class="flex flex-col gap-2 sm:flex-row sm:items-end">
-      <div class="flex flex-1 flex-col gap-1">
+    <form method="get" action="{% url 'core:home' %}" role="search" class="flex flex-col gap-2">
+      <div class="flex flex-col gap-1">
         <label for="q" class="text-sm font-medium text-on-surface-variant">Nom ou prénoms</label>
-        <input type="search" id="q" name="q" value="{{ query }}" maxlength="200"
-               placeholder="Par exemple : jean dupont" autocomplete="off"
-               class="h-10 w-full rounded-full border border-outline bg-surface px-4 text-on-surface placeholder:text-on-surface-variant focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        {% include "components/search_field.html" with id="q" value=query placeholder="Par exemple : jean dupont" only %}
       </div>
-      {% include "components/button.html" with label="Rechercher" icon="search" type="submit" %}
     </form>
 
     {% if query %}

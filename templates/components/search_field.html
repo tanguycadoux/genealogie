@@ -1,0 +1,21 @@
+{% comment %}
+Champ de recherche d'une personne : le champ et sa loupe (le bouton d'envoi) ne font qu'un.
+À placer dans un <form> ; le <label> du champ reste à la charge de l'appelant.
+
+Paramètres :
+  id (obligatoire) identifiant du champ, visé par son <label>.
+  value (facultatif) texte déjà saisi.
+  placeholder (facultatif) texte indicatif.
+  role (facultatif) data-role du champ, lu par les modules JavaScript.
+  class (facultatif) classes Tailwind du conteneur (largeur, marges).
+
+Exemple :
+  {% include "components/search_field.html" with id="q" value=query only %}
+{% endcomment %}<div class="flex min-w-0{% if class %} {{ class }}{% endif %}">
+  <input type="search" id="{{ id }}" name="q"{% if value %} value="{{ value }}"{% endif %} maxlength="200" autocomplete="off"{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}{% if role %} data-role="{{ role }}"{% endif %}
+         class="h-10 w-full min-w-0 rounded-l-full rounded-r-none border border-outline bg-surface px-4 text-on-surface placeholder:text-on-surface-variant focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary">
+  <button type="submit" aria-label="Chercher" title="Chercher"
+          class="flex size-10 shrink-0 items-center justify-center rounded-r-full border border-l-0 border-outline bg-surface-container-low text-on-surface-variant hover:bg-surface-container focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary">
+    {% include "components/icon.html" with name="search" class="text-xl/none" only %}
+  </button>
+</div>
