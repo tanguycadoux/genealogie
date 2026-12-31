@@ -16,7 +16,7 @@
     <div class="mx-auto max-w-5xl px-2 h-16 flex items-center justify-between gap-2 sm:gap-4 sm:px-4">
       <a href="{% url 'core:home' %}" class="flex items-center gap-2 text-xl font-medium text-on-surface">
         {% include "components/icon.html" with name="family_history" class="text-primary" %}
-        <span class="sr-only min-[28rem]:not-sr-only">Généalogie</span>
+        <span class="sr-only min-[31rem]:not-sr-only">Généalogie</span>
       </a>
       {# Liens de navigation : mêmes dimensions que components/button.html (hauteur 2,5rem, icône 1,125rem, marges 0,6875rem). #}
       {# Sur petit écran, l'icône seule : le texte reste lu par les lecteurs d'écran. #}
@@ -25,19 +25,19 @@
           {% url 'core:home' as home_url %}
           <li>
             <a href="{{ home_url }}"
-               class="inline-flex h-10 items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium {% if request.path == home_url %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
+               class="inline-flex h-10 items-center gap-2 rounded-full px-2 min-[25rem]:px-[0.6875rem] text-sm font-medium {% if request.path == home_url %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
                {% if request.path == home_url %}aria-current="page"{% endif %}>
               {% include "components/icon.html" with name="home" class="text-lg/none" %}
-              <span class="sr-only sm:not-sr-only">Accueil</span>
+              <span class="sr-only min-[62rem]:not-sr-only">Accueil</span>
             </a>
           </li>
           {% url 'core:people' as people_url %}
           <li>
             <a href="{{ people_url }}"
-               class="inline-flex h-10 items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium {% if request.path == people_url %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
+               class="inline-flex h-10 items-center gap-2 rounded-full px-2 min-[25rem]:px-[0.6875rem] text-sm font-medium {% if request.path == people_url %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
                {% if request.path == people_url %}aria-current="page"{% endif %}>
               {% include "components/icon.html" with name="table" class="text-lg/none" %}
-              <span class="sr-only sm:not-sr-only">Personnes</span>
+              <span class="sr-only min-[62rem]:not-sr-only">Personnes</span>
             </a>
           </li>
           {% url 'core:network' as network_url %}
@@ -45,10 +45,10 @@
           <li>
             {% with view=request.resolver_match.url_name %}
             <a href="{{ network_url }}"
-               class="inline-flex h-10 items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium {% if view == 'network' or view == 'network_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
+               class="inline-flex h-10 items-center gap-2 rounded-full px-2 min-[25rem]:px-[0.6875rem] text-sm font-medium {% if view == 'network' or view == 'network_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
                {% if request.path == network_url %}aria-current="page"{% endif %}>
               {% include "components/icon.html" with name="hub" class="text-lg/none" %}
-              <span class="sr-only sm:not-sr-only">Réseau</span>
+              <span class="sr-only min-[62rem]:not-sr-only">Réseau</span>
             </a>
             {% endwith %}
           </li>
@@ -57,9 +57,9 @@
           <li>
             {% with view=request.resolver_match.url_name %}
             <details class="relative" data-menu>
-              <summary class="flex h-10 cursor-pointer list-none items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium [&::-webkit-details-marker]:hidden {% if view == 'tree' or view == 'tree_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}">
+              <summary class="flex h-10 cursor-pointer list-none items-center gap-2 rounded-full px-2 min-[25rem]:px-[0.6875rem] text-sm font-medium [&::-webkit-details-marker]:hidden {% if view == 'tree' or view == 'tree_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}">
                 {% include "components/icon.html" with name="account_tree" class="text-lg/none" %}
-                <span class="sr-only sm:not-sr-only">Arbre</span>
+                <span class="sr-only min-[62rem]:not-sr-only">Arbre</span>
                 {% include "components/icon.html" with name="arrow_drop_down" class="-mx-1 text-lg/none" %}
               </summary>
               <ul class="absolute right-0 top-full z-50 mt-1 flex w-48 flex-col rounded-xl border border-outline-variant glass p-1 shadow-md">
@@ -90,10 +90,10 @@
           <li>
             {% with view=request.resolver_match.url_name %}
             <a href="{{ timeline_url }}"
-               class="inline-flex h-10 items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium {% if view == 'timeline' or view == 'timeline_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
+               class="inline-flex h-10 items-center gap-2 rounded-full px-2 min-[25rem]:px-[0.6875rem] text-sm font-medium {% if view == 'timeline' or view == 'timeline_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
                {% if request.path == timeline_url %}aria-current="page"{% endif %}>
               {% include "components/icon.html" with name="timeline" class="text-lg/none" %}
-              <span class="sr-only sm:not-sr-only">Frise</span>
+              <span class="sr-only min-[62rem]:not-sr-only">Frise</span>
             </a>
             {% endwith %}
           </li>
@@ -103,9 +103,9 @@
           <li>
             {% with view=request.resolver_match.url_name %}
             <details class="relative" data-menu>
-              <summary class="flex h-10 cursor-pointer list-none items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium [&::-webkit-details-marker]:hidden {% if view == 'map' or view == 'map_person' or view == 'migrations' or view == 'migrations_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}">
+              <summary class="flex h-10 cursor-pointer list-none items-center gap-2 rounded-full px-2 min-[25rem]:px-[0.6875rem] text-sm font-medium [&::-webkit-details-marker]:hidden {% if view == 'map' or view == 'map_person' or view == 'migrations' or view == 'migrations_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}">
                 {% include "components/icon.html" with name="map" class="text-lg/none" %}
-                <span class="sr-only sm:not-sr-only">Cartes</span>
+                <span class="sr-only min-[62rem]:not-sr-only">Cartes</span>
                 {% include "components/icon.html" with name="arrow_drop_down" class="-mx-1 text-lg/none" %}
               </summary>
               <ul class="absolute right-0 top-full z-50 mt-1 flex w-48 flex-col rounded-xl border border-outline-variant glass p-1 shadow-md">
@@ -131,9 +131,9 @@
           </li>
           <li>
             <a href="{% url 'admin:index' %}"
-               class="inline-flex h-10 items-center gap-2 rounded-full px-[0.6875rem] text-sm font-medium text-on-surface-variant hover:bg-surface-container-high">
+               class="inline-flex h-10 items-center gap-2 rounded-full px-2 min-[25rem]:px-[0.6875rem] text-sm font-medium text-on-surface-variant hover:bg-surface-container-high">
               {% include "components/icon.html" with name="admin_panel_settings" class="text-lg/none" %}
-              <span class="sr-only sm:not-sr-only">Administration</span>
+              <span class="sr-only min-[62rem]:not-sr-only">Administration</span>
             </a>
           </li>
         </ul>
