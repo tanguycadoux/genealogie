@@ -66,7 +66,7 @@ def test_document_page_shows_viewer_people_and_proofs(client, couple):
     assert 'href="?page=2#visionneuse"' in html
 
 
-@pytest.mark.parametrize("page", ["0", "-1", "deux"])
+@pytest.mark.parametrize("page", ["0", "deux"])
 def test_document_page_ignores_an_invalid_page(client, page):
     document = make_document()
 

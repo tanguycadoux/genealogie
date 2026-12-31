@@ -131,6 +131,18 @@ def test_deleting_keeps_citations_and_sources(family):
     assert not DocumentPerson.objects.exists()
 
 
+def test_removing_a_proof_keeps_a_citation_completed_since(family):
+    *_, wedding, _ = family
+    evidence = services.add_evidence(make_document(), event=wedding)
+    evidence.citation.page = "f. 12"
+    evidence.citation.save()
+
+    services.remove_evidence(evidence)
+
+    assert Citation.objects.get().page == "f. 12"
+    assert not Evidence.objects.exists()
+
+
 def test_same_person_with_two_roles_and_document_without_person(family):
     jean, *_ = family
     undated = make_document("Z non daté")
