@@ -1,0 +1,25 @@
+{% comment %}
+Outil « lien de parenté » (#65), rempli par static/js/shared/kinship.js, à placer à côté
+du dessin d'un affichage, avec le panneau de la personne sélectionnée. Caché tant qu'on ne
+l'ouvre pas.
+{% endcomment %}
+<section data-role="kinship" hidden aria-labelledby="parente-titre"
+         class="flex shrink-0 flex-col gap-3 rounded-t-2xl border-t border-outline-variant bg-surface-container-low p-4 shadow-lg lg:rounded-xl lg:border lg:shadow-none">
+  <div class="flex items-center justify-between gap-2">
+    <h2 id="parente-titre" class="text-lg font-medium">Lien de parenté</h2>
+    <span data-role="kinship-close">{% include "components/button.html" with label="Fermer" icon="close" variant="text" only %}</span>
+  </div>
+
+  <p class="font-medium empty:hidden" data-role="kinship-sentence" role="status" aria-live="polite"></p>
+
+  {% include "core/includes/kinship_slot.html" with role="de" label="Première personne" only %}
+  {% include "core/includes/kinship_slot.html" with role="a" label="Seconde personne" only %}
+
+  <div data-role="kinship-result" class="flex flex-col gap-2" hidden>
+    <span data-role="kinship-swap" class="self-start">{% include "components/button.html" with label="Inverser" icon="swap_vert" variant="outlined" only %}</span>
+    <details data-role="kinship-path">
+      <summary class="text-sm font-medium text-primary">Voir le chemin</summary>
+      <ol class="mt-1 flex flex-col" data-role="kinship-chain"></ol>
+    </details>
+  </div>
+</section>

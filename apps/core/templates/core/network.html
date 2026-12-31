@@ -26,6 +26,8 @@
     data-tree-url       gabarit de l'URL de l'arbre d'une personne (/arbre/{id}/)
     data-timeline-url   gabarit de l'URL de la frise d'une personne (/frise/{id}/)
     data-map-url        gabarit de l'URL de la carte d'une personne (/carte/{id}/)
+    data-kinship        gabarit de l'URL de l'API du lien de parenté, avec {id} et {other}
+    data-person-api     gabarit de l'URL de l'API d'une personne (/api/v1/personnes/{id})
     data-csrf           jeton CSRF des écritures, renvoyé dans l'en-tête X-CSRFToken
   Les éléments marqués data-role (titre, commandes, graphe…) sont facultatifs : le module
   les remplit ou les branche s'ils sont présents. Ceux qui n'ont de sens qu'avec
@@ -46,6 +48,8 @@
            data-tree-url="{{ mount.tree_url }}"
            data-timeline-url="{{ mount.timeline_url }}"
            data-map-url="{{ mount.map_url }}"
+           data-kinship="{{ mount.kinship }}"
+           data-person-api="{{ mount.person_api }}"
            data-csrf="{{ csrf_token }}">
     <header class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
       <div class="flex flex-col gap-0.5">
@@ -94,6 +98,7 @@
                  class="h-10 w-40 accent-primary">
         </div>
         <span data-role="whole">{% include "components/button.html" with label="Réseau entier" icon="hub" variant="outlined" class="aria-pressed:bg-secondary-container aria-pressed:text-on-secondary-container" only %}</span>
+        <span data-role="kinship-open">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="outlined" only %}</span>
         <span data-role="fit">{% include "components/button.html" with label="Tout voir" icon="fit_screen" variant="text" only %}</span>
         <span data-role="reset">{% include "components/button.html" with label="Réinitialiser la disposition" icon="restart_alt" variant="text" only %}</span>
       </div>
@@ -112,6 +117,7 @@
       <div class="pointer-events-none absolute z-10 hidden max-w-xs rounded-lg bg-on-surface px-3 py-2 text-sm text-surface shadow-md"
            data-role="tooltip" role="tooltip" id="reseau-info-bulle"></div>
 
+
       <div class="pointer-events-none absolute bottom-2 left-2 z-10 flex flex-col gap-1 rounded-lg bg-surface/90 px-3 py-2 text-xs text-on-surface-variant">
         <p class="flex items-center gap-2">
           <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><rect x="-5" y="-5" width="10" height="10" class="fill-male-container stroke-male" stroke-width="1.5"/></svg>Homme
@@ -127,14 +133,18 @@
       </div>
     </div>
 
+    {# La colonne de droite (grand écran) ou la feuille du bas : l'outil « lien de parenté », puis la personne sélectionnée. Sans l'un ni l'autre, elle disparaît. #}
+    <div class="fixed inset-x-0 bottom-0 z-30 hidden max-h-[45dvh] flex-col gap-3 overflow-y-auto has-[>:not([hidden])]:flex lg:static lg:z-auto lg:max-h-none lg:w-80 lg:shrink-0 lg:contain-size">
+    {% include "core/includes/kinship.html" only %}
+
     {% comment %}
-    Panneau de la personne sélectionnée, rempli par le module. Sur grand écran, contain-size :
-    sa hauteur suit celle du graphe (il défile au besoin) au lieu de l'agrandir.
+    Panneau de la personne sélectionnée, rempli par le module. La colonne, contain-size sur
+    grand écran, suit la hauteur du graphe (elle défile au besoin) au lieu de l'agrandir.
     Les liens « Ouvrir la fiche » et « Arbre » reçoivent l'adresse de la personne à chaque
     sélection (au départ, l'accueil et le choix de l'arbre : jamais de lien mort).
     {% endcomment %}
     <aside id="reseau-panneau" aria-labelledby="reseau-panneau-titre" data-role="panel" hidden
-           class="fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-4 overflow-y-auto rounded-t-2xl border-t border-outline-variant bg-surface-container-low p-4 shadow-lg lg:static lg:z-auto lg:max-h-none lg:w-80 lg:shrink-0 lg:rounded-xl lg:border lg:shadow-none lg:contain-size">
+           class="flex shrink-0 flex-col gap-4 rounded-t-2xl border-t border-outline-variant bg-surface-container-low p-4 shadow-lg lg:rounded-xl lg:border lg:shadow-none">
       <div class="flex items-start justify-between gap-2">
         <div class="flex flex-col gap-0.5">
           <h2 id="reseau-panneau-titre" tabindex="-1" data-role="panel-name" class="text-xl font-medium outline-none">Personne sélectionnée</h2>
@@ -152,6 +162,7 @@
         {% url "core:tree" as tree_placeholder_url %}
         <span data-role="panel-tree">{% include "components/button.html" with label="Arbre" icon="account_tree" href=tree_placeholder_url variant="outlined" only %}</span>
         {% url "core:timeline" as timeline_placeholder_url %}
+        <span data-role="panel-kinship">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="outlined" only %}</span>
         <span data-role="panel-timeline">{% include "components/button.html" with label="Frise" icon="timeline" href=timeline_placeholder_url variant="outlined" only %}</span>
         {% url "core:map" as map_placeholder_url %}
         <span data-role="panel-map">{% include "components/button.html" with label="Carte" icon="map" href=map_placeholder_url variant="outlined" only %}</span>
@@ -174,6 +185,7 @@
         D'autres proches sont hors du graphe : centrez le réseau ici pour les voir.
       </p>
     </aside>
+    </div>
     </div>
 
     <p class="text-sm text-on-surface-variant" data-role="help" hidden>

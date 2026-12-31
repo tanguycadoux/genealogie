@@ -14,9 +14,9 @@ import { eventLine, filiationLabel, sexLabel, unionLabel } from "../shared/peopl
 /**
  * Branche le panneau. `find(name)` trouve un élément [data-role=name] du point de
  * montage. Rappels : `onSelect(person)` (un proche cliqué), `onCenter(person)`,
- * `onScope(scope)` (portée changée), `onClose()`. Renvoie null s'il n'y a pas de panneau.
+ * `onScope(scope)` (portée changée), `onClose()`, `onKinship(person)` (lien de parenté). Renvoie null s'il n'y a pas de panneau.
  */
-export function createPanel(find, config, { onSelect, onCenter, onScope, onClose }) {
+export function createPanel(find, config, { onSelect, onCenter, onScope, onClose, onKinship }) {
   const root = find("panel");
   if (!root) return null;
   const ui = {
@@ -31,6 +31,7 @@ export function createPanel(find, config, { onSelect, onCenter, onScope, onClose
     map: find("panel-map")?.querySelector("a"),
     tree: find("panel-tree")?.querySelector("a"),
     timeline: find("panel-timeline")?.querySelector("a"),
+    kinship: find("panel-kinship")?.querySelector("button"),
     scope: find("scope"),
     scopeValue: find("scope-value"),
   };
@@ -38,6 +39,7 @@ export function createPanel(find, config, { onSelect, onCenter, onScope, onClose
 
   ui.close?.addEventListener("click", () => onClose());
   ui.center?.addEventListener("click", () => current && onCenter(current));
+  ui.kinship?.addEventListener("click", () => current && onKinship(current));
   ui.scope?.addEventListener("input", () => {
     if (ui.scopeValue) ui.scopeValue.textContent = ui.scope.value;
     onScope(Number(ui.scope.value));

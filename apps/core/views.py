@@ -215,6 +215,13 @@ def _url_template(name: str) -> str:
     return reverse(name, args=[sentinel]).replace(str(sentinel), "{id}")
 
 
+def _kinship_url_template() -> str:
+    """URL de l'API du lien de parenté, avec ``{id}`` et ``{other}``."""
+    first, second = 987654321, 123456789
+    url = reverse("api-v1:kinship", args=[first, second])
+    return url.replace(str(first), "{id}").replace(str(second), "{other}")
+
+
 def network(request, person_id=None):
     """Graphe en réseau, centré sur une personne (``/reseau/<id>/?degres=N``) ou réseau
     entier (``/reseau/``).
@@ -245,6 +252,8 @@ def network(request, person_id=None):
         "tree_url": _url_template("core:tree_person"),
         "timeline_url": _url_template("core:timeline_person"),
         "map_url": _url_template("core:map_person"),
+        "kinship": _kinship_url_template(),
+        "person_api": _url_template("api-v1:person"),
     }
     return render(request, "core/network.html", {"subject": subject, "mount": mount})
 

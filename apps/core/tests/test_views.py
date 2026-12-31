@@ -231,6 +231,8 @@ def test_network_page_centered_on_a_person(client, django_assert_num_queries):
         "tree-url": "/arbre/{id}/",
         "timeline-url": "/frise/{id}/",
         "map-url": "/carte/{id}/",
+        "kinship": "/api/v1/parente/{id}/{other}",
+        "person-api": "/api/v1/personnes/{id}",
         "csrf": attributes["csrf"],
     }
     # Jeton CSRF des écritures (positions) : dans la page, et le cookie est posé.

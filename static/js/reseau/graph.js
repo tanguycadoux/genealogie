@@ -47,6 +47,8 @@ export function buildGraph(network, previous = new Map(), currentYear = new Date
         type: "person",
         person,
         root: person.id === network.root,
+        // Ajoutée pour montrer un chemin de parenté : sa place n'est pas enregistrée.
+        transient: Boolean(person.transient),
         expandable: person.expandable,
         degree: person.degree,
         saved: saved && { x: saved.x, y: saved.y },
@@ -203,4 +205,45 @@ export function neighborhood(index, personId, scope) {
     if (inside >= Math.min(2, present.length) && inside > 0) ids.add(`u${union.id}`);
   }
   return ids;
+}
+
+/**
+ * Le réseau affiché, complété des personnes, unions et filiations d'un chemin de parenté
+ * (réponse de GET /api/v1/parente) qui n'y sont pas, au-delà des degrés demandés. Les
+ * personnes ajoutées sont marquées `transient`. Renvoie { network, added } (`added` :
+ * nombre de personnes ajoutées) ; le réseau d'origine n'est pas modifié. Sans rien à
+ * ajouter, `network` est le réseau d'origine.
+ */
+export function withPath(network, path) {
+  const persons = new Set(network.persons.map((person) => person.id));
+  const unions = new Set(network.unions.map((union) => union.id));
+  const filiations = new Set(network.filiations.map((f) => `${f.union}-${f.child}`));
+  const newPersons = path.persons
+    .filter((person) => !persons.has(person.id))
+    .map((person) => ({ ...person, degree: null, expandable: false, transient: true }));
+  const newUnions = path.unions.filter((union) => !unions.has(union.id));
+  const newFiliations = path.filiations.filter((f) => !filiations.has(`${f.union}-${f.child}`));
+  if (!newPersons.length && !newUnions.length && !newFiliations.length) {
+    return { network, added: 0 };
+  }
+  return {
+    network: {
+      ...network,
+      persons: [...network.persons, ...newPersons],
+      unions: [...network.unions, ...newUnions],
+      filiations: [...network.filiations, ...newFiliations],
+    },
+    added: newPersons.length,
+  };
+}
+
+/**
+ * Les identifiants de nœuds (« p12 », « u3 ») d'un chemin de parenté : ses personnes, dans
+ * l'ordre de `chain`, et les unions traversées.
+ */
+export function pathNodes(path) {
+  return new Set([
+    ...path.chain.map((step) => `p${step.person}`),
+    ...path.unions.map((union) => `u${union.id}`),
+  ]);
 }
