@@ -19,7 +19,8 @@
     data-ancestors      générations d'ascendants (?ascendants=) ; vide : défaut de l'API
     data-descendants    générations de descendants (?descendants=) ; vide : défaut de l'API
     data-siblings       « oui » ou « non » (?fratrie=) : montrer la fratrie de la personne centrale
-    data-view           vue (?vue=) : « arbre » ou « eventail » (éventail des ancêtres)
+    data-view           vue (?vue=) : « arbre » ou « eventail » (éventail des ancêtres), choisie dans
+                        le menu « Arbre » de l'en-tête
     data-generations    anneaux de l'éventail (?generations=) ; vide : tous
     data-radius         rayon de l'éventail (?rayon=) : « generation » ou « naissance »
     data-min-generations, data-max-generations  bornes des réglages des générations
@@ -90,17 +91,6 @@
       </form>
 
       <div class="flex flex-wrap items-end gap-3">
-        <fieldset class="flex flex-col gap-1" data-role="view">
-          <legend class="mb-1 text-sm font-medium text-on-surface-variant">Vue</legend>
-          <div class="flex h-10 overflow-hidden rounded-full border border-outline text-sm font-medium">
-            <label class="flex cursor-pointer items-center px-4 has-checked:bg-secondary-container has-checked:text-on-secondary-container has-focus-visible:underline">
-              <input type="radio" name="vue" value="arbre" class="sr-only"{% if mount.view == "arbre" %} checked{% endif %}>Arbre
-            </label>
-            <label class="flex cursor-pointer items-center border-l border-outline px-4 has-checked:bg-secondary-container has-checked:text-on-secondary-container has-focus-visible:underline">
-              <input type="radio" name="vue" value="eventail" class="sr-only"{% if mount.view == "eventail" %} checked{% endif %}>Éventail
-            </label>
-          </div>
-        </fieldset>
         <fieldset class="flex flex-col gap-1" data-role="radius" data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>
           <legend class="mb-1 text-sm font-medium text-on-surface-variant">Rayon</legend>
           <div class="flex h-10 overflow-hidden rounded-full border border-outline text-sm font-medium">

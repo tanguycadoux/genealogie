@@ -82,7 +82,6 @@ function start(mount) {
     siblings: role("siblings"),
     root: role("root")?.querySelector("button"),
     fit: role("fit")?.querySelector("button"),
-    views: role("view"),
     radius: role("radius"),
     generations: role("generations"),
     generationsValue: role("generations-value"),
@@ -157,9 +156,6 @@ function start(mount) {
     for (const part of mount.querySelectorAll("[data-view-only]")) {
       part.hidden = part.dataset.viewOnly !== state.view;
     }
-    for (const input of ui.views?.querySelectorAll("input") ?? []) {
-      input.checked = input.value === state.view;
-    }
     for (const input of ui.radius?.querySelectorAll("input") ?? []) {
       input.checked = input.value === state.radius;
     }
@@ -178,7 +174,7 @@ function start(mount) {
     onChange: () => showKinship(),
     onState: (people) => {
       state = { ...state, ...people };
-      history.replaceState(state, "", pageUrl(state));
+      writeAddress();
       followFirst();
     },
     // Un nom du chemin : l'arbre le désigne, s'il y est.
@@ -226,7 +222,7 @@ function start(mount) {
 
   function followFirst() {
     selectFirst();
-    history.replaceState(state, "", pageUrl(state));
+    writeAddress();
     showSelection(false);
   }
 
@@ -250,7 +246,9 @@ function start(mount) {
 
   function pageUrl(next) {
     const { person, ancestors, descendants, siblings, selection, de, a } = next;
-    if (person === null) return config.emptyUrl;
+    if (person === null) {
+      return next.view === FAN ? `${config.emptyUrl}?vue=${FAN}` : config.emptyUrl;
+    }
     const params = new URLSearchParams();
     if (ancestors !== null) params.set("ascendants", ancestors);
     if (descendants !== null) params.set("descendants", descendants);
@@ -264,10 +262,48 @@ function start(mount) {
     return params.size ? `${url}?${params}` : url;
   }
 
+  // Le menu « Arbre » de l'en-tête : ses liens suivent l'état de la page, et changent de
+  // vue sans la recharger (personne centrale, sélection et lien de parenté gardés).
+  const viewLinks = document.querySelectorAll("a[data-tree-view]");
+
+  function updateViewLinks() {
+    for (const link of viewLinks) {
+      const view = link.dataset.treeView;
+      link.href = pageUrl({ ...state, view });
+      link.toggleAttribute("data-active", view === state.view);
+      // « Page courante » seulement sans personne, comme les autres liens de l'en-tête.
+      if (view === state.view && state.person === null) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
+  }
+
+  /** Écrit l'état dans l'adresse (nouvelle entrée d'historique avec `push`). */
+  function writeAddress(push = false) {
+    history[push ? "pushState" : "replaceState"](state, "", pageUrl(state));
+    updateViewLinks();
+  }
+
+  for (const link of viewLinks) {
+    link.addEventListener("click", (event) => {
+      // Ctrl, Cmd ou Maj : le lien s'ouvre ailleurs, comme d'ordinaire.
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      link.closest("details")?.removeAttribute("open");
+      const view = link.dataset.treeView;
+      if (view === state.view) return;
+      if (state.person !== null) navigate({ ...state, view });
+      else {
+        state = { ...state, view };
+        writeAddress();
+        showViewParts();
+      }
+    });
+  }
+
   /** Va vers un nouvel état : nouvelle entrée de l'historique, puis chargement. */
   function navigate(next) {
     state = next;
-    history.pushState(state, "", pageUrl(state));
+    writeAddress(true);
     load();
   }
 
@@ -275,7 +311,7 @@ function start(mount) {
   function select(personId, { focus = false } = {}) {
     const previous = state.selection;
     state = { ...state, selection: personId };
-    history.replaceState(state, "", pageUrl(state));
+    writeAddress();
     showSelection(focus);
     if (personId === null && previous !== null && focus) view?.focusPerson(previous);
   }
@@ -307,7 +343,7 @@ function start(mount) {
     selectFirst();
     // Une sélection hors de l'arbre affiché est oubliée.
     if (state.selection !== null && !card(state.selection)) state = { ...state, selection: null };
-    history.replaceState(state, "", pageUrl(state));
+    writeAddress();
     // Le panneau d'abord : il réduit la zone de l'arbre, sur laquelle le zoom se règle.
     showSelection(false);
     showMissing(result, path);
@@ -468,6 +504,7 @@ function start(mount) {
       if (state.de === null && state.a === null) kinship.close();
       else kinship.set(state);
     }
+    updateViewLinks();
     load();
   });
 
@@ -500,13 +537,6 @@ function start(mount) {
     else navigate({ ...state, siblings });
   });
 
-  ui.views?.addEventListener("change", (event) => {
-    const next = { ...state, view: event.target.value };
-    if (state.person === null) {
-      state = next;
-      showViewParts();
-    } else navigate(next);
-  });
   ui.radius?.addEventListener("change", (event) => {
     const next = { ...state, radius: event.target.value };
     if (state.person === null) state = next;
@@ -534,6 +564,7 @@ function start(mount) {
   setUpSearch(config, ui, (person) => navigate({ ...state, person: person.id, selection: null }));
 
   history.replaceState(state, "", location.href);
+  updateViewLinks();
   showViewParts();
   kinship?.set({ de: state.de, a: state.a });
   load();
