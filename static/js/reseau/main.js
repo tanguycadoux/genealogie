@@ -158,26 +158,21 @@ function start(mount) {
   }
 
   /**
-   * Un clic sur une personne du graphe : pour la place de l'outil qui l'attend ; avec Ctrl,
-   * pour un lien de parenté ; sinon elle est sélectionnée.
+   * Un clic sur une personne du graphe : pour la place de l'outil qui l'attend, s'il y en a
+   * une. Sinon elle est sélectionnée et, l'outil ouvert, devient la première personne d'un
+   * nouveau lien. Avec Ctrl, elle est la seconde (outil fermé : après la personne déjà
+   * sélectionnée).
    */
   function choose(person, add) {
     if (kinship?.take(person)) return;
     if (!add || !kinship) {
+      if (kinship?.isOpen()) kinship.set({ de: person.id, a: null }, { notify: true });
       select(person.id, { focus: true });
       return;
     }
-    const { de, a } = kinship.state();
-    const first = state.selection;
-    if (de !== null && a !== null) {
-      // Deux personnes déjà choisies : une nouvelle sélection commence.
-      kinship.set({ de: person.id, a: null }, { notify: true });
-    } else if (de === null && a === null && first !== null && first !== person.id) {
-      // Une personne déjà sélectionnée, puis Ctrl+clic sur une autre : les deux.
-      kinship.set({ de: first, a: person.id }, { notify: true });
-    } else if (person.id !== de) {
-      kinship.pick(person);
-    }
+    const first = kinship.isOpen() ? kinship.state().de : state.selection;
+    if (first === null) kinship.pick(person);
+    else if (first !== person.id) kinship.set({ de: first, a: person.id }, { notify: true });
   }
 
   function setSaveStatus(text) {
