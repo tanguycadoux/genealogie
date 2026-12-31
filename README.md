@@ -123,7 +123,7 @@ Après une mise à jour du dépôt (`git pull`, changement de branche), relancer
 
 ## Documents
 
-Dans l'administration, « Documents » ajoute un scan ou une photo (PDF, JPEG, PNG ou WebP, 50 Mo au plus) : de préférence le PDF complet plutôt qu'une capture d'une page. Sur la page d'un document :
+Dans l'administration, « Documents » ajoute un scan ou une photo (PDF, JPEG, PNG ou WebP, 50 Mo au plus) : de préférence le PDF complet plutôt qu'une capture d'une page. Pour un acte photographié en plusieurs images (recto et verso, deux pages d'un registre), les choisir ensemble (Ctrl + clic) : elles sont réunies sans perte en un PDF d'une page par image, dans l'ordre des noms de fichiers (`page2` avant `page10`), 50 Mo au plus en tout. Sur la page d'un document :
 
 - **Où trouver l'original** : le dépôt, la cote et le lien se saisissent sur le document. La source correspondante est créée et tenue à jour d'elle-même ; « Rattacher à une source existante » ne sert que si plusieurs fichiers viennent du même registre, ou si l'acte est déjà cité par un import.
 - **Personnes** : toutes celles qui y figurent, chacune avec son rôle.

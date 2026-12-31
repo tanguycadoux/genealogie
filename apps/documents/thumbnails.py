@@ -9,13 +9,13 @@ import io
 import logging
 import os
 import tempfile
-import threading
 from pathlib import Path
 
 import pypdfium2
 from PIL import Image, ImageOps
 
 from apps.documents import files
+from apps.documents.assemble import pdfium_lock
 
 logger = logging.getLogger(__name__)
 
@@ -23,10 +23,6 @@ logger = logging.getLogger(__name__)
 # écrans à haute densité).
 SIZE = 400
 CONTENT_TYPE = "image/jpeg"
-
-# PDFium ne supporte pas les appels simultanés, et le serveur traite les requêtes en
-# parallèle.
-_pdfium_lock = threading.Lock()
 
 
 def exists(document) -> bool:
@@ -51,7 +47,7 @@ def generate(document) -> bool:
 
 
 def _render_pdf(content: bytes) -> Image.Image:
-    with _pdfium_lock:
+    with pdfium_lock:
         pdf = pypdfium2.PdfDocument(content)
         try:
             page = pdf[0]
