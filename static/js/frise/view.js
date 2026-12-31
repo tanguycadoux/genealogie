@@ -31,6 +31,8 @@ const MIN_COLUMN_SCALE = 0.12;
 const MAX_ZOOM = 120;
 const ZOOM_STEP = 1.5;
 const PAN_STEP = 60;
+// Classe des éléments atténués, hors du chemin de parenté.
+const DIMMED = "opacity-15";
 
 const SEXES = {
   M: { fill: "fill-male", stroke: "stroke-male", stop: "[stop-color:var(--color-male)]" },
@@ -56,9 +58,11 @@ function fitText(element) {
 
 /**
  * Crée la vue dans `container` (élément positionné, qui contient déjà l'info-bulle).
- * Rappels : `onSelect(person)`, `onCenter(person)`, `onBackground()`, `onPeriod(from, to)`
- * (années visibles, après chaque mouvement).
- * Renvoie { render, fit, home, zoomBy, showPeriod, select, focusPerson }.
+ * Rappels : `onSelect(person, { add })` (`add` : avec Ctrl ou Cmd, pour la choisir dans un
+ * lien de parenté), `onCenter(person)`, `onBackground()`, `onPeriod(from, to)` (années
+ * visibles, après chaque mouvement).
+ * Renvoie { render, fit, home, zoomBy, showPeriod, select, focusPerson, showPath,
+ * showPerson }.
  */
 export function createView(container, { tooltip, panelId, onSelect, onCenter, onBackground, onPeriod }) {
   const svg = d3
@@ -86,6 +90,8 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
   const gridLayer = svg.append("g").attr("aria-hidden", "true");
   const scene = svg.append("g");
   const linkLayer = scene.append("g").attr("fill", "none");
+  // Traits du chemin de parenté, par-dessus les autres et sous les barres.
+  const pathLayer = scene.append("g").attr("fill", "none").attr("aria-hidden", "true");
   const barLayer = scene.append("g");
   const axisLayer = svg.append("g").attr("aria-hidden", "true");
   const axisBackground = axisLayer.append("rect").attr("width", AXIS).attr("class", "fill-surface-container");
@@ -98,6 +104,8 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
   let touched = false;
   let frame = null;
   let selected = null;
+  // Chemin de parenté montré (voir showPath), ou null.
+  let path = null;
 
   const size = () => container.getBoundingClientRect();
   const y = (year) => (year - layout.minYear) * view.zoom;
@@ -320,6 +328,104 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
     }
   }
 
+  /** Les barres d'un chemin : celles de ses personnes et des parents qui l'accompagnent. */
+  function pathBars() {
+    if (!path) return [];
+    return layout.bars.filter((bar) => path.ids.has(bar.person.id) || path.around.has(bar.person.id));
+  }
+
+  /** Met le chemin en évidence : le reste atténué, ses traits en couleur. */
+  function drawPath() {
+    // Rien du chemin n'est sur la frise : elle reste telle quelle.
+    const shown = new Set(pathBars());
+    const active = shown.size > 0;
+    linkLayer.classed(DIMMED, active);
+    barSelection.classed(DIMMED, (bar) => active && !shown.has(bar));
+    barSelection.select("[data-path]").classed("hidden", (bar) => !path?.ids.has(bar.person.id));
+
+    const middle = (bar) => barX(bar) + BAR / 2;
+    const onPath = (bar) => Boolean(bar) && path.ids.has(bar.person.id);
+    const segments = [];
+    const dots = [];
+    if (active) {
+      for (const link of layout.childLinks) {
+        if (!path.filiations.has(`${link.union}-${link.child.person.id}`)) continue;
+        // Le trait part du parent par où passe le chemin : l'autre parent est sur son point.
+        const from = !onPath(link.parent) && onPath(link.other) ? link.other : link.parent;
+        const year = childYear(link.child);
+        segments.push({ d: `M${middle(from)},${y(year)}H${middle(link.child)}` });
+        if (link.other) dots.push({ x: middle(link.other), y: y(year) });
+      }
+      for (const link of layout.unionLinks) {
+        if (!path.unions.has(link.union.id) || !onPath(link.from) || !onPath(link.to)) continue;
+        segments.push({ d: `M${middle(link.from)},${y(link.year)}H${middle(link.to)}` });
+      }
+    }
+    pathLayer
+      .selectAll("path")
+      .data(segments)
+      .join("path")
+      .attr("class", "stroke-primary")
+      .attr("stroke-width", 3.5)
+      .attr("d", (segment) => segment.d);
+    pathLayer
+      .selectAll("circle")
+      .data(dots)
+      .join("circle")
+      .attr("cx", (dot) => dot.x)
+      .attr("cy", (dot) => dot.y)
+      .attr("r", 4)
+      .attr("class", "fill-surface stroke-primary")
+      .attr("stroke-width", 2);
+  }
+
+  /** Amène les barres données dans la zone : colonnes resserrées et temps dézoomé au besoin. */
+  function frameBars(bars) {
+    const { width, height } = size();
+    if (!bars.length || !width || !height) return;
+    const room = width - AXIS;
+    const first = Math.min(...bars.map((bar) => bar.column));
+    const count = Math.max(...bars.map((bar) => bar.column)) + 1 - first;
+    if (count * COLUMN * view.columns > room) {
+      view.columns = Math.max(MIN_COLUMN_SCALE, (room - 16) / (count * COLUMN));
+    }
+    const left = columnX(first);
+    const right = columnX(first + count);
+    if (view.x + left < 0 || view.x + right > room) view.x = (room - left - right) / 2;
+    // Les naissances du chemin, d'où partent ses traits, doivent toutes être visibles.
+    const tops = bars.map((bar) => bar.top);
+    const last = view.year + (height - 2 * TOP) / view.zoom;
+    if (Math.min(...tops) < view.year || Math.max(...tops) > last) {
+      view.zoom = fitZoom();
+      view.year = layout.minYear;
+    }
+    touched = true;
+  }
+
+  /**
+   * Met un chemin de parenté en évidence et le cadre. `next` : { ids (personnes du chemin),
+   * around (parents d'une union traversée), unions, filiations (« union-enfant ») }, ou
+   * null pour le retirer.
+   */
+  function showPath(next) {
+    path = next;
+    if (!layout) return;
+    frameBars(pathBars());
+    drawnScale = "";
+    drawPath();
+    schedule();
+  }
+
+  /** Amène une personne dans la zone et lui donne le focus ; faux si elle n'y est pas. */
+  function showPerson(personId) {
+    const bar = layout?.bars.find((candidate) => candidate.person.id === personId && !candidate.repeat);
+    if (!bar) return false;
+    reveal(bar);
+    update();
+    focusPerson(personId);
+    return true;
+  }
+
   function drawGeometry() {
     drawLinks();
     barSelection.each(function (bar) {
@@ -335,6 +441,7 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
         for (const [name, value] of Object.entries(box)) frame.setAttribute(name, value);
       }
     });
+    drawPath();
   }
 
   function createBars() {
@@ -354,17 +461,17 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
       })
       .on("click", (event, bar) => {
         event.stopPropagation();
-        onSelect(bar.person);
+        onSelect(bar.person, { add: event.ctrlKey || event.metaKey });
       })
       .on("dblclick", (event, bar) => {
         event.stopPropagation();
-        onCenter(bar.person);
+        if (!event.ctrlKey && !event.metaKey) onCenter(bar.person);
       })
       .on("keydown", (event, bar) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
           event.stopPropagation();
-          onSelect(bar.person);
+          onSelect(bar.person, { add: event.ctrlKey || event.metaKey });
         }
       })
       .on("pointerenter", (event, bar) => onPointerEnter(event, barLines(bar)))
@@ -379,6 +486,8 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
       .on("blur", hideTooltip);
     barSelection.selectAll("*").remove();
 
+    barSelection.append("rect").attr("data-frame", "").attr("data-path", "").attr("rx", 6)
+      .attr("class", "hidden fill-none stroke-primary").attr("stroke-width", 1.5);
     barSelection.append("rect").attr("data-frame", "").attr("data-selection", "").attr("rx", 6)
       .attr("class", "hidden fill-none stroke-primary").attr("stroke-width", 3);
     barSelection.append("rect").attr("data-frame", "").attr("rx", 6)
@@ -598,7 +707,9 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
     layout = next;
     touched = false;
     drawnScale = "";
+    path = null;
     linkLayer.selectAll("*").remove();
+    pathLayer.selectAll("*").remove();
     barLayer.selectAll("*").remove();
     createBars();
     const count = new Set(layout.bars.map((bar) => bar.person.id)).size;
@@ -632,5 +743,7 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
     showPeriod,
     select,
     focusPerson,
+    showPath,
+    showPerson,
   };
 }
