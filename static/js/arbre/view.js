@@ -7,26 +7,13 @@
 // dur ici. Tailwind lit ce fichier (@source dans app.css) : les classes doivent y être
 // écrites en entier.
 
-// D3 v7, copie locale (static/vendor/d3/, voir le README) : le bundle UMD définit
-// `globalThis.d3` quand on l'importe.
-import "../../vendor/d3/d3.min.js";
-
 import { lifeYears, personLines, siblingLabel, unionLines } from "../shared/people.js";
+import { createCanvas, DIMMED, fitText, sexStyle } from "./canvas.js";
 import { CARD_HEIGHT, CARD_WIDTH } from "./layout.js";
 
+// D3, chargé par canvas.js.
 const d3 = globalThis.d3;
 
-// Couleurs et symbole selon le sexe (le symbole seul suffit à les distinguer, sans
-// couleur), comme dans le graphe en réseau.
-const SEX_STYLES = {
-  M: { symbol: d3.symbolSquare, card: "fill-male-container stroke-male", mark: "fill-male" },
-  F: { symbol: d3.symbolCircle, card: "fill-female-container stroke-female", mark: "fill-female" },
-};
-const OTHER_SEX_STYLE = {
-  symbol: d3.symbolDiamond,
-  card: "fill-surface-container-high stroke-outline",
-  mark: "fill-outline",
-};
 // Traits des filiations : plein (biologique), tirets (adoptive, d'accueil, autre),
 // pointillés (nature inconnue : lien incertain).
 const FILIATION_DASHES = { biological: null, unknown: "2 3" };
@@ -39,28 +26,7 @@ const TEXT_WIDTH = CARD_WIDTH - 28;
 const MIN_FIT_SCALE = 0.45;
 const DETAIL_SCALE = 0.9;
 // Chemin de parenté : ses traits en couleur, le reste atténué.
-const DIMMED = "opacity-15";
 const ON_PATH = "stroke-primary!";
-
-/** Vrai si la personne a demandé moins d'animations (réglage du système). */
-function prefersReducedMotion() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-/** Taille d'un rem en pixels : pour placer l'info-bulle en rem. */
-function remInPixels() {
-  return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-}
-
-/** Raccourcit le texte d'un élément <text> pour qu'il tienne dans `width` (avec « … »). */
-function fitText(element, width) {
-  let text = element.textContent;
-  if (element.getComputedTextLength() <= width) return;
-  while (text.length > 1 && element.getComputedTextLength() > width) {
-    text = text.slice(0, -1);
-    element.textContent = `${text.trimEnd()}…`;
-  }
-}
 
 /**
  * Crée la vue dans `container` (élément positionné, qui contient déjà l'info-bulle
@@ -70,70 +36,23 @@ function fitText(element, width) {
  * - `onCenter(person)` : double-clic sur une carte ;
  * - `onBackground()` : clic sur le fond du dessin.
  * `panelId` : identifiant du panneau que la sélection ouvre (aria-controls).
- * Renvoie { render, fit, focusRoot, select, showPath, focusPerson }.
+ * Renvoie { render, fit, focusRoot, select, showPath, focusPerson, destroy }.
  */
 export function createView(container, { tooltip, panelId, onSelect, onCenter, onBackground }) {
-  const svg = d3
-    .select(container)
-    .insert("svg", ":first-child")
-    .attr("class", "absolute inset-0 size-full touch-none select-none")
-    .attr("role", "group")
-    .attr("aria-label", "Arbre généalogique");
-  const scene = svg.append("g");
+  const canvas = createCanvas(container, {
+    tooltip,
+    label: "Arbre généalogique",
+    maxZoom: 4,
+    onBackground,
+    onHome: () => home(false),
+  });
+  const { svg, scene, hideTooltip, onPointerEnter, transformFor, apply } = canvas;
   const linkLayer = scene.append("g").attr("fill", "none");
   const unionLayer = scene.append("g");
   const cardLayer = scene.append("g");
 
   let layout = null;
   let cardSelection = cardLayer.selectAll("g");
-
-  // Pas de viewBox : une unité du dessin vaut un pixel, et le zoom (transform de la
-  // scène) fait le reste. Tant qu'on n'a pas touché au dessin, il est réajusté quand la
-  // zone change de taille (mise en page qui se termine, fenêtre, panneau).
-  let touched = false;
-  new ResizeObserver(() => {
-    if (!touched) home(false);
-  }).observe(container);
-
-  // Zoom (molette, pincement) et déplacement (glisser le fond). Pas de zoom au
-  // double-clic : il sert à recentrer l'arbre. D3 n'envoie pas de clic après un
-  // déplacement.
-  const zoom = d3
-    .zoom()
-    .scaleExtent([0.03, 4])
-    .on("zoom", (event) => {
-      scene.attr("transform", event.transform);
-      if (event.sourceEvent) touched = true;
-    });
-  svg.call(zoom).on("dblclick.zoom", null);
-  svg.on("click", () => onBackground());
-
-  // Info-bulle : quelques lignes de texte, placées près du point (x, y), en pixels
-  // relatifs à la zone, convertis en rem.
-  function showTooltip(lines, x, y) {
-    tooltip.replaceChildren(
-      ...lines.map((line, index) => {
-        const p = document.createElement("p");
-        p.textContent = line;
-        if (index === 0) p.className = "font-medium";
-        return p;
-      }),
-    );
-    tooltip.classList.remove("hidden");
-    const rem = remInPixels();
-    const box = container.getBoundingClientRect();
-    const margin = 0.75 * rem;
-    let left = x + margin;
-    let top = y + margin;
-    if (left + tooltip.offsetWidth > box.width) left = Math.max(0, x - margin - tooltip.offsetWidth);
-    if (top + tooltip.offsetHeight > box.height) top = Math.max(0, y - margin - tooltip.offsetHeight);
-    tooltip.style.left = `${left / rem}rem`;
-    tooltip.style.top = `${top / rem}rem`;
-  }
-
-  function hideTooltip() {
-    tooltip.classList.add("hidden");
-  }
 
   /** Lignes de l'info-bulle d'une carte : la personne, puis sa place dans l'arbre. */
   function cardLines(card) {
@@ -147,18 +66,6 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
       lines.push("Implexe : atteinte par plusieurs chemins");
     }
     return lines;
-  }
-
-  function onPointerEnter(event, lines) {
-    if (event.pointerType === "touch") return;
-    const box = container.getBoundingClientRect();
-    showTooltip(lines, event.clientX - box.left, event.clientY - box.top);
-  }
-
-  function onFocus(event, card) {
-    const box = container.getBoundingClientRect();
-    const own = event.currentTarget.getBoundingClientRect();
-    showTooltip(cardLines(card), own.right - box.left, own.bottom - box.top);
   }
 
   function drawLinks() {
@@ -229,7 +136,7 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
       .on("click", (event, card) => {
         // Le clic ne doit pas atteindre le fond, qui fermerait le panneau.
         event.stopPropagation();
-        touched = true;
+        canvas.touched = true;
         onSelect(card.person, { add: event.ctrlKey || event.metaKey });
       })
       .on("dblclick", (event, card) => {
@@ -245,11 +152,11 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
       })
       .on("pointerenter", (event, card) => onPointerEnter(event, cardLines(card)))
       .on("pointerleave", hideTooltip)
-      .on("focus", onFocus)
+      .on("focus", (event, card) => canvas.onFocus(event, cardLines(card)))
       .on("blur", hideTooltip);
     cardSelection.selectAll("*").remove();
 
-    const style = (card) => SEX_STYLES[card.person.sex] ?? OTHER_SEX_STYLE;
+    const style = (card) => sexStyle(card.person);
     const box = (selection, inset, attributes) =>
       selection
         .append("rect")
@@ -331,29 +238,6 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
       .text((card) => `×${card.places}`);
   }
 
-  /** Transformation qui montre la zone (x, y, largeur, hauteur) du dessin, centrée. */
-  function transformFor(x, y, width, height, maxScale) {
-    const box = container.getBoundingClientRect();
-    const margin = 40;
-    const scale = Math.min(
-      maxScale,
-      box.width / (width + 2 * margin),
-      box.height / (height + 2 * margin),
-    );
-    return {
-      scale,
-      transform: d3.zoomIdentity
-        .translate(box.width / 2, box.height / 2)
-        .scale(scale)
-        .translate(-(x + width / 2), -(y + height / 2)),
-    };
-  }
-
-  function apply(transform, animate) {
-    const target = !animate || prefersReducedMotion() ? svg : svg.transition().duration(500);
-    target.call(zoom.transform, transform);
-  }
-
   /** Tout l'arbre à l'écran (zoom au plus 1). */
   function fit(animate = true) {
     if (!layout) return;
@@ -363,12 +247,7 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
 
   /** La personne centrale au milieu, à une échelle lisible. */
   function focusRoot(animate = true) {
-    if (!layout) return;
-    const box = container.getBoundingClientRect();
-    apply(
-      d3.zoomIdentity.translate(box.width / 2, box.height / 2).scale(DETAIL_SCALE),
-      animate,
-    );
+    if (layout) apply(canvas.centeredOn(DETAIL_SCALE), animate);
   }
 
   /** Vue de départ : tout l'arbre s'il reste lisible, sinon la personne centrale. */
@@ -384,7 +263,7 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
   function render(next) {
     hideTooltip();
     layout = next;
-    touched = false;
+    canvas.touched = false;
     drawLinks();
     drawUnions();
     drawCards();
@@ -427,7 +306,7 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
     if (path === null) return;
     const cards = layout.cards.filter((card) => has(card.person.id));
     if (!cards.length) return;
-    touched = true;
+    canvas.touched = true;
     const xs = cards.map((card) => card.x);
     const ys = cards.map((card) => card.y);
     const x = Math.min(...xs) - CARD_WIDTH / 2;
@@ -448,15 +327,16 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
   return {
     render,
     fit: () => {
-      touched = true;
+      canvas.touched = true;
       fit();
     },
     focusRoot: () => {
-      touched = true;
+      canvas.touched = true;
       focusRoot();
     },
     select,
     showPath,
     focusPerson,
+    destroy: canvas.destroy,
   };
 }
