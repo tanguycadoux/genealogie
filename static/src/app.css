@@ -85,6 +85,40 @@
   }
 }
 
+/*
+ * Barre de défilement d'un élément aux coins arrondis (panneaux, listes déroulantes) :
+ * fine, sans flèches et en retrait des coins, pour ne pas en déborder. Sans les
+ * pseudo-éléments ::-webkit-scrollbar (Firefox), la barre fine du navigateur.
+ */
+@utility scroll-inset {
+  &::-webkit-scrollbar {
+    width: 0.625rem;
+    height: 0.625rem;
+  }
+
+  &::-webkit-scrollbar-track,
+  &::-webkit-scrollbar-corner {
+    margin: 0.75rem;
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background-color: var(--color-outline-variant);
+    background-clip: padding-box;
+  }
+
+  &::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-outline);
+  }
+
+  /* « scrollbar-width » désactiverait les pseudo-éléments : réservé à qui ne les a pas. */
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+  }
+}
+
 @layer base {
   body {
     @apply bg-surface text-on-surface antialiased;

@@ -26,6 +26,7 @@
 // disposition » efface tout.
 
 import { ApiError, getJSON, urlFor } from "../shared/api.js";
+import { setUpBox } from "../shared/box.js";
 import { lifeDates } from "../shared/people.js";
 import { createKinshipTool, readKinship, writeKinship } from "../shared/kinship.js";
 import { setUpSearch } from "../shared/search.js";
@@ -60,7 +61,9 @@ function start(mount) {
   const ui = {
     title: role("title"),
     dates: role("dates"),
-    personLink: role("person-link"),
+    box: role("box"),
+    toggle: role("toggle"),
+    toggleName: role("toggle-name"),
     controls: role("controls"),
     status: role("status"),
     graph: role("graph"),
@@ -80,11 +83,9 @@ function start(mount) {
   };
   if (!ui.graph || !ui.tooltip) return;
 
-  // Ce qui n'a de sens qu'avec JavaScript est caché par la page : on le montre. Le lien
-  // vers la fiche de la personne centrale, lui, ne sert que sans JavaScript : le panneau
-  // de la personne sélectionnée le remplace (un seul « Ouvrir la fiche » à l'écran).
+  // Ce qui n'a de sens qu'avec JavaScript est caché par la page : on le montre.
   for (const element of [ui.controls, ui.graph, ui.help]) element?.removeAttribute("hidden");
-  if (ui.personLink) ui.personLink.hidden = true;
+  const openBox = setUpBox(ui.toggle, ui.box, () => ui.searchInput?.focus());
 
   // État affiché : la personne centrale (null : réseau entier), les degrés choisis
   // (null : défaut de l'API) et la personne sélectionnée (null : aucune). Il est aussi
@@ -126,6 +127,8 @@ function start(mount) {
 
   const view = createView(ui.graph, {
     tooltip: ui.tooltip,
+    panel: ui.panel,
+    controls: ui.box,
     panelId: ui.panel?.id,
     onSelect: (person, { add }) => choose(person, add),
     onCenter: center,
@@ -255,6 +258,8 @@ function start(mount) {
       central: person.id === network.root,
       focus,
     });
+    // La carte, posée sur le graphe, ne doit pas cacher la personne.
+    view.keepVisible(person.id);
   }
 
   /**
@@ -302,6 +307,7 @@ function start(mount) {
     const title = root ? `Réseau · ${root.display_name}` : "Réseau entier";
     if (ui.title) ui.title.textContent = title;
     if (ui.dates) ui.dates.textContent = root ? lifeDates(root) : "";
+    if (ui.toggleName) ui.toggleName.textContent = root ? root.display_name : "";
     document.title = `${title}${titleSuffix}`;
     if (ui.degrees) {
       ui.degrees.disabled = !root;
@@ -400,6 +406,7 @@ function start(mount) {
 
   ui.fit?.addEventListener("click", () => view.fit());
   ui.kinshipOpen?.addEventListener("click", () => {
+    openBox(false);
     if (!kinship || kinship.isOpen()) return;
     const person = state.selection !== null ? family?.persons.get(state.selection) : null;
     // L'outil s'ouvre dans la carte : avec la personne sélectionnée en premier, s'il y en a une.
@@ -433,9 +440,10 @@ function start(mount) {
     role("reset")?.setAttribute("hidden", "");
   }
 
-  setUpSearch(config, ui, (person) =>
-    navigate({ ...state, person: person.id, selection: null }),
-  );
+  setUpSearch(config, ui, (person) => {
+    openBox(false);
+    navigate({ ...state, person: person.id, selection: null });
+  });
 
   history.replaceState(state, "", location.href);
   kinship?.set({ de: state.de, a: state.a });
