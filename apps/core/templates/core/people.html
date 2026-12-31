@@ -17,8 +17,7 @@
       <div role="search" class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
         <div class="flex flex-col gap-1 sm:w-72">
           <label for="q" class="text-sm font-medium text-on-surface-variant">Nom ou prénoms</label>
-          <input type="search" id="q" name="q" value="{{ query }}" maxlength="200" autocomplete="off"
-                 class="h-10 w-full rounded-full border border-outline bg-surface px-4 text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          {% include "components/search_field.html" with id="q" value=query only %}
         </div>
         <fieldset class="flex flex-wrap items-center gap-x-4 gap-y-2 sm:h-10">
           <legend class="sr-only">Filtres d’ensemble</legend>

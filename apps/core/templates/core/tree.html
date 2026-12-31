@@ -74,14 +74,11 @@
     </noscript>
 
     <div class="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-end" data-role="controls" hidden>
-      <form class="relative flex flex-1 items-end gap-2" role="search" data-role="search-form">
+      <form class="relative flex min-w-64 flex-1 items-end gap-2" role="search" data-role="search-form">
         <div class="flex flex-1 flex-col gap-1">
           <label for="arbre-recherche" class="text-sm font-medium text-on-surface-variant">Centrer sur une personne</label>
-          <input type="search" id="arbre-recherche" name="q" maxlength="200" autocomplete="off"
-                 placeholder="Nom ou prénoms" data-role="search-input"
-                 class="h-10 w-full rounded-full border border-outline bg-surface px-4 text-on-surface placeholder:text-on-surface-variant focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+          {% include "components/search_field.html" with id="arbre-recherche" placeholder="Nom ou prénoms" role="search-input" only %}
         </div>
-        {% include "components/button.html" with label="Chercher" icon="search" type="submit" variant="outlined" only %}
         <ul class="absolute left-0 right-0 top-full z-20 mt-1 flex max-h-72 flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant bg-surface-container-low py-1 shadow-md"
             data-role="search-results" aria-label="Personnes trouvées" hidden></ul>
       </form>
