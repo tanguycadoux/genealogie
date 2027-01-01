@@ -11,7 +11,8 @@
  * - `name(datum)` : son nom pour les lecteurs d'écran (suivi de « afficher son résumé ») ;
  * - `lines(datum)` : les lignes de son info-bulle ;
  * - `tooltip` : l'élément de l'info-bulle ; `panelId` : celui du panneau qu'elle ouvre ;
- * - `hints` : { onPointerEnter(event, lines), onFocus(event, lines), hide() } ;
+ * - `hints` : { onPointerEnter(event, lines), onFocus(event, lines), hideTooltip() } (la zone de
+ *   dessin de canvas.js les a) ;
  * - `onSelect(person, { add })`, `onCenter(person)` ;
  * - `onClick(datum)`, facultatif : avant la sélection à la souris ;
  * - `onFocus(event, datum)`, facultatif : à la place de l'info-bulle au focus.
@@ -44,10 +45,10 @@ export function bindPerson(
       onSelect(person(datum), { add: adds(event) });
     })
     .on("pointerenter", (event, datum) => hints.onPointerEnter(event, lines(datum)))
-    .on("pointerleave", () => hints.hide())
+    .on("pointerleave", () => hints.hideTooltip())
     .on("focus", (event, datum) => {
       if (onFocus) onFocus(event, datum);
       else hints.onFocus(event, lines(datum));
     })
-    .on("blur", () => hints.hide());
+    .on("blur", () => hints.hideTooltip());
 }

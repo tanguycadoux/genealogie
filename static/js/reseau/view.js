@@ -8,6 +8,7 @@
 // écrites en entier.
 
 import { createCanvas, prefersReducedMotion } from "../shared/canvas.js";
+import { bindPerson } from "../shared/gestures.js";
 import { DIMMED, ON_PATH, sexColor, sexStyle } from "../shared/marks.js";
 import { personLines, unionLines } from "../shared/people.js";
 import { radiusOf } from "./years.js";
@@ -229,36 +230,23 @@ export function createView(
     unions.append("circle").attr("r", UNION_RADIUS).attr("class", "fill-outline");
 
     const persons = nodeSelection.filter((node) => node.type === "person");
-    persons
-      .attr("class", "group cursor-pointer outline-none transition-opacity motion-reduce:transition-none")
-      .attr("tabindex", 0)
-      .attr("role", "button")
-      .attr("aria-controls", panelId || null)
-      .attr("aria-describedby", tooltip.id || null)
-      .attr("aria-label", (node) => {
-        const name = node.person.display_name;
-        return node.root
-          ? `${name}, personne centrale : afficher son résumé`
-          : `${name} : afficher son résumé`;
-      })
-      .on("click", (event, node) => {
-        // Le clic ne doit pas atteindre le fond, qui fermerait le panneau.
-        event.stopPropagation();
+    persons.attr(
+      "class",
+      "group cursor-pointer outline-none transition-opacity motion-reduce:transition-none",
+    );
+    bindPerson(persons, {
+      name: (node) =>
+        node.root ? `${node.person.display_name}, personne centrale` : node.person.display_name,
+      lines: linesOf,
+      tooltip,
+      panelId,
+      hints: canvas,
+      onClick: () => {
         canvas.touched = true;
-        onSelect(node.person, { add: event.ctrlKey || event.metaKey });
-      })
-      .on("dblclick", (event, node) => {
-        event.stopPropagation();
-        if (!event.ctrlKey && !event.metaKey) onCenter(node.person);
-      })
-      .on("keydown", (event, node) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onSelect(node.person, { add: event.ctrlKey || event.metaKey });
-        }
-      })
-      .on("focus", (event, node) => canvas.onFocus(event, linesOf(node)))
-      .on("blur", hideTooltip);
+      },
+      onSelect,
+      onCenter,
+    });
 
     // Personne centrale : un halo.
     persons

@@ -15,6 +15,7 @@
 import "../../vendor/d3/d3.min.js";
 
 import { fitText } from "../shared/canvas.js";
+import { bindPerson } from "../shared/gestures.js";
 import { overlaps } from "../shared/minimap-geometry.js";
 import { createMinimap } from "../shared/minimap.js";
 import { DIMMED, filiationDash, SEX_STYLES, sexColor, sexKey } from "../shared/marks.js";
@@ -528,41 +529,29 @@ export function createView(container, { tooltip, panelId, panel, controls, minim
       .selectAll("g.bar")
       .data(layout.bars, (bar) => `${bar.key}-${bar.person.id}`)
       .join("g")
-      .attr("class", "bar group cursor-pointer outline-none")
-      .attr("tabindex", 0)
-      .attr("role", "button")
-      .attr("aria-controls", panelId || null)
-      .attr("aria-describedby", tooltip.id || null)
-      .attr("aria-label", (bar) => {
+      .attr("class", "bar group cursor-pointer outline-none");
+    bindPerson(barSelection, {
+      name: (bar) => {
         const roles = { root: ", personne centrale", partner: ", conjoint", ancestor: ", ascendant" };
         const who = roles[bar.role] ?? "";
-        return `${bar.person.display_name}${who}, ${lifeYears(bar.person) || "sans date"} : afficher son résumé`;
-      })
-      .on("click", (event, bar) => {
-        event.stopPropagation();
-        onSelect(bar.person, { add: event.ctrlKey || event.metaKey });
-      })
-      .on("dblclick", (event, bar) => {
-        event.stopPropagation();
-        if (!event.ctrlKey && !event.metaKey) onCenter(bar.person);
-      })
-      .on("keydown", (event, bar) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          event.stopPropagation();
-          onSelect(bar.person, { add: event.ctrlKey || event.metaKey });
-        }
-      })
-      .on("pointerenter", (event, bar) => onPointerEnter(event, barLines(bar)))
-      .on("pointerleave", hideTooltip)
-      .on("focus", function (event, bar) {
-        if (!this.matches(":focus-visible")) return;
+        return `${bar.person.display_name}${who}, ${lifeYears(bar.person) || "sans date"}`;
+      },
+      lines: barLines,
+      tooltip,
+      panelId,
+      hints: { onPointerEnter, hideTooltip },
+      onSelect,
+      onCenter,
+      // Au clavier : la barre est d'abord amenée dans la zone, l'info-bulle à côté d'elle.
+      onFocus: (event, bar) => {
+        const element = event.currentTarget;
+        if (!element.matches(":focus-visible")) return;
         reveal(bar);
         update();
-        const own = this.getBoundingClientRect();
+        const own = element.getBoundingClientRect();
         showTooltip(barLines(bar), own.right - size().left, Math.max(0, own.top - size().top));
-      })
-      .on("blur", hideTooltip);
+      },
+    });
     barSelection.selectAll("*").remove();
 
     barSelection.append("rect").attr("data-frame", "").attr("data-path", "").attr("rx", 6)
