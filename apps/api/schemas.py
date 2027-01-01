@@ -185,6 +185,13 @@ class Filiation(Schema):
     )
 
 
+class Depth(Schema):
+    """Nombre de générations connues de part et d'autre de la personne centrale."""
+
+    ancestors: int = Field(description="Générations d'ascendants connues.")
+    descendants: int = Field(description="Générations de descendants connues.")
+
+
 class Tree(Schema):
     """Arbre centré sur une personne : ascendants, descendants, leurs unions et partenaires."""
 
@@ -192,6 +199,11 @@ class Tree(Schema):
     ancestors: int = Field(description="Nombre de générations d'ascendants demandé.")
     descendants: int = Field(description="Nombre de générations de descendants demandé.")
     siblings: bool = Field(description="Vrai si la fratrie de la personne centrale est incluse.")
+    depth: Depth | None = Field(
+        None,
+        description="Générations connues, au-delà même de celles demandées ; seulement avec "
+        "``profondeur=true``, null sinon.",
+    )
     persons: list[TreePerson] = Field(
         description="Toutes les personnes de l'arbre, chacune une seule fois, par id croissant."
     )
@@ -277,6 +289,11 @@ class Timeline(Schema):
     root: int = Field(description="Identifiant de la personne centrale.")
     ancestors: int = Field(description="Nombre de générations d'ascendants demandé.")
     descendants: int = Field(description="Nombre de générations de descendants demandé.")
+    depth: Depth | None = Field(
+        None,
+        description="Générations connues, au-delà même de celles demandées ; seulement avec "
+        "``profondeur=true``, null sinon.",
+    )
     partner_events: bool = Field(
         description="Vrai si les événements des conjoints hors lignée sont inclus."
     )
@@ -369,6 +386,11 @@ class MapFilter(Schema):
         description="Branche : ascendants, descendants, ou null pour les deux."
     )
     generations: int = Field(description="Nombre de générations parcourues dans la branche.")
+    depth: int | None = Field(
+        None,
+        description="Générations connues dans la branche (la plus longue des deux sans "
+        "``branch``) ; seulement avec ``profondeur=true``, null sinon.",
+    )
 
 
 class MapSummary(Schema):
@@ -479,6 +501,11 @@ class Network(Schema):
     degrees: int | None = Field(
         description="Nombre de degrés demandé autour de la personne centrale ; null pour "
         "toute la base."
+    )
+    depth: int | None = Field(
+        None,
+        description="Degré de la personne reliée la plus éloignée, au-delà même des degrés "
+        "demandés ; seulement avec ``profondeur=true``, null sinon.",
     )
     limit: int = Field(description="Nombre de personnes au plus.")
     truncated: bool = Field(

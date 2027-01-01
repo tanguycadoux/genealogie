@@ -226,3 +226,46 @@ def test_map_marker_lists_the_events_of_the_place(open_page):
     expect(panel.locator("[data-role=panel-events]")).to_contain_text("KERIVEL")
     page.keyboard.press("Escape")
     expect(panel).to_be_hidden()
+
+
+# Toutes les générations par défaut (#163) : le curseur s'arrête à ce qui est connu (3
+# générations au-dessus de Paul, 3 au-dessous), et son dernier cran vaut « tout ».
+
+
+def loaded(page):
+    """Attend la fin du chargement en cours (le point de montage est « occupé » pendant)."""
+    expect(page.locator("[aria-busy=true]")).to_have_count(0)
+
+
+DEPTH_SLIDERS = [
+    pytest.param("/arbre/1/", "ancestors", "ascendants", "3", "tous", id="arbre"),
+    pytest.param("/frise/1/", "ancestors", "ascendants", "3", "tous", id="frise"),
+    pytest.param("/carte/1/", "generations", "generations", "3", "toutes", id="carte"),
+    pytest.param("/carte/migrations/1/", "generations", "generations", "3", "toutes", id="migr"),
+    pytest.param("/reseau/1/", "degrees", "degres", None, "tous", id="reseau"),
+]
+
+
+@pytest.mark.parametrize(("path", "role", "parameter", "known", "everything"), DEPTH_SLIDERS)
+def test_depth_slider_goes_down_and_back_up_to_everything(
+    open_page, path, role, parameter, known, everything
+):
+    page = open_page(path)
+    loaded(page)
+    slider = page.locator(f"[data-role={role}]")
+    label = page.locator(f"[data-role={role}-value]")
+    expect(label).to_have_text(everything)
+    top = slider.get_attribute("max")
+    assert top == known or (known is None and 3 <= int(top) < 20)
+    assert slider.input_value() == top
+
+    slider.fill("1")
+    loaded(page)
+    assert f"{parameter}=1" in page.url
+    expect(label).to_have_text("1")
+    assert slider.get_attribute("max") == top
+
+    slider.fill(top)
+    loaded(page)
+    assert f"{parameter}=" not in page.url
+    expect(label).to_have_text(everything)

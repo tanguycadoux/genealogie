@@ -119,7 +119,7 @@ Chaque dossier sépare de la même façon ce qui change pour des raisons différ
 
 Seul le réseau enregistre quelque chose : ailleurs, les positions sont calculées à chaque chargement.
 
-`shared/` réunit l'accès à l'API (`api.js`), la mise en forme des personnes (`people.js`), la recherche (`search.js`), l'outil « lien de parenté » (`kinship.js`), les boîtes et menus (`box.js`, `menu.js`), les années de naissance estimées (`birth-years.js`) et le dessin commun : la zone avec son zoom et son cadrage (`canvas.js`), l'info-bulle (`tooltip.js`), les couleurs, symboles et traits (`marks.js`).
+`shared/` réunit l'accès à l'API (`api.js`), la mise en forme des personnes (`people.js`), la recherche (`search.js`), l'outil « lien de parenté » (`kinship.js`), les boîtes et menus (`box.js`, `menu.js`), les curseurs de générations et de degrés (`depth.js`), les années de naissance estimées (`birth-years.js`) et le dessin commun : la zone avec son zoom et son cadrage (`canvas.js`), l'info-bulle (`tooltip.js`), les couleurs, symboles et traits (`marks.js`).
 
 **Un même geste fait la même chose** sur le réseau, l'arbre et la frise : un clic sélectionne, un double-clic recentre, Ctrl+clic choisit la seconde personne d'un lien de parenté, Échap ou un clic sur le fond ferme. Le chemin de parenté se montre sur l'affichage en cours. L'arbre et la frise n'ajoutent personne : ils nomment les absents et proposent le réseau, qui, lui, se complète.
 

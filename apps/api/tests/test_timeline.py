@@ -132,9 +132,9 @@ def test_defaults_and_maximum(client):
 @pytest.mark.parametrize(
     ("params", "parameter", "message"),
     [
-        ({"descendants": "11"}, "descendants", "doit être inférieur ou égal à 10."),
+        ({"descendants": "101"}, "descendants", "doit être inférieur ou égal à 100."),
         ({"descendants": "-1"}, "descendants", "doit être supérieur ou égal à 0."),
-        ({"ascendants": "11"}, "ascendants", "doit être inférieur ou égal à 10."),
+        ({"ascendants": "101"}, "ascendants", "doit être inférieur ou égal à 100."),
         ({"conjoints": "peut-être"}, "conjoints", "doit valoir true ou false."),
     ],
 )

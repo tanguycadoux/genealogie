@@ -49,10 +49,10 @@ toute la famille ; kinship, pour le bouton « Lien de parenté » (carte des lie
       <div class="flex min-w-0 flex-1 flex-col gap-1">
         <p class="text-sm font-medium text-on-surface-variant">
           <label for="carte-generations">Générations</label> :
-          <output for="carte-generations" data-role="generations-value">{% if mount.generations != "" %}{{ mount.generations }}{% else %}–{% endif %}</output>
+          <output for="carte-generations" data-role="generations-value">{% if mount.generations != "" %}{{ mount.generations }}{% else %}toutes{% endif %}</output>
         </p>
         <input type="range" id="carte-generations" min="{{ mount.min_generations }}" max="{{ mount.max_generations }}" step="1"
-               value="{% if mount.generations != "" %}{{ mount.generations }}{% else %}{{ mount.min_generations }}{% endif %}" data-role="generations"
+               value="{% if mount.generations != "" %}{{ mount.generations }}{% else %}{{ mount.max_generations }}{% endif %}" data-role="generations"
                class="h-10 w-full accent-primary">
       </div>
     </div>

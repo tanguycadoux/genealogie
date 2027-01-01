@@ -19,6 +19,7 @@
 
 import { setUpBox } from "../shared/box.js";
 import { ApiError, getJSON, urlFor } from "../shared/api.js";
+import { depthSetting, labelDepth, showDepthSlider } from "../shared/depth.js";
 import { createKinshipTool, readKinship, writeKinship } from "../shared/kinship.js";
 import { setUpSearch } from "../shared/search.js";
 import { createPanel } from "./panel.js";
@@ -48,6 +49,7 @@ function start(mount) {
     personUrl: mount.dataset.personUrl,
     pageUrl: mount.dataset.pageUrl,
     wholeUrl: mount.dataset.wholeUrl,
+    allGenerations: integer(mount.dataset.allGenerations),
     kinship: mount.dataset.kinship,
     person: mount.dataset.personApi,
     pathEventLimit: integer(mount.dataset.pathEventLimit),
@@ -321,8 +323,13 @@ function start(mount) {
     if (ui.lineage) ui.lineage.hidden = state.person === null;
     if (ui.whole) ui.whole.hidden = state.person === null;
     if (ui.branch) ui.branch.value = state.branch ?? "";
-    if (ui.generations && data?.filter) ui.generations.value = data.filter.generations;
-    if (ui.generationsValue && ui.generations) ui.generationsValue.textContent = ui.generations.value;
+    if (ui.generations && data?.filter) {
+      showDepthSlider(ui.generations, ui.generationsValue, {
+        setting: state.generations,
+        known: data.filter.depth,
+        all: "toutes",
+      });
+    }
   }
 
   function statusText({ summary }, count) {
@@ -354,7 +361,12 @@ function start(mount) {
         config.api,
         current.person === null
           ? {}
-          : { personne: current.person, branche: current.branch, generations: current.generations },
+          : {
+              personne: current.person,
+              branche: current.branch,
+              generations: current.generations ?? config.allGenerations,
+              profondeur: true,
+            },
         { signal },
       );
       const list = placesWithEvents(data);
@@ -405,10 +417,10 @@ function start(mount) {
     explore({ branch: ui.branch.value || null });
   });
   ui.generations?.addEventListener("input", () => {
-    if (ui.generationsValue) ui.generationsValue.textContent = ui.generations.value;
+    labelDepth(ui.generations, ui.generationsValue, "toutes");
   });
   ui.generations?.addEventListener("change", () => {
-    explore({ generations: integer(ui.generations.value) });
+    explore({ generations: depthSetting(ui.generations) });
   });
   ui.whole?.querySelector("button")?.addEventListener("click", () => {
     explore({ person: null });

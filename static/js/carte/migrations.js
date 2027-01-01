@@ -6,6 +6,7 @@
 // d'année ne recharge rien. L'adresse suit comme sur la carte des lieux.
 
 import { ApiError, getJSON, urlFor } from "../shared/api.js";
+import { depthSetting, labelDepth, showDepthSlider } from "../shared/depth.js";
 import { setUpSearch } from "../shared/search.js";
 import { births, journeys, snapshot, yearRange } from "./journeys.js";
 import { createView } from "./migrations-view.js";
@@ -35,6 +36,7 @@ function start(mount) {
     personUrl: mount.dataset.personUrl,
     pageUrl: mount.dataset.pageUrl,
     wholeUrl: mount.dataset.wholeUrl,
+    allGenerations: integer(mount.dataset.allGenerations),
   };
   const role = (name) => mount.querySelector(`[data-role="${name}"]`);
   const ui = {
@@ -167,8 +169,13 @@ function start(mount) {
     if (ui.lineage) ui.lineage.hidden = state.person === null;
     if (ui.whole) ui.whole.hidden = state.person === null;
     if (ui.branch) ui.branch.value = state.branch ?? "";
-    if (ui.generations && data?.filter) ui.generations.value = data.filter.generations;
-    if (ui.generationsValue && ui.generations) ui.generationsValue.textContent = ui.generations.value;
+    if (ui.generations && data?.filter) {
+      showDepthSlider(ui.generations, ui.generationsValue, {
+        setting: state.generations,
+        known: data.filter.depth,
+        all: "toutes",
+      });
+    }
   }
 
   function statusText({ people, moveCount, undated }) {
@@ -226,7 +233,12 @@ function start(mount) {
         config.api,
         current.person === null
           ? {}
-          : { personne: current.person, branche: current.branch, generations: current.generations },
+          : {
+              personne: current.person,
+              branche: current.branch,
+              generations: current.generations ?? config.allGenerations,
+              profondeur: true,
+            },
         { signal },
       );
       list = journeys(placesWithEvents(data), new Date().getFullYear());
@@ -268,10 +280,10 @@ function start(mount) {
     navigate({ ...state, branch: ui.branch.value || null, place: null });
   });
   ui.generations?.addEventListener("input", () => {
-    if (ui.generationsValue) ui.generationsValue.textContent = ui.generations.value;
+    labelDepth(ui.generations, ui.generationsValue, "toutes");
   });
   ui.generations?.addEventListener("change", () => {
-    navigate({ ...state, generations: integer(ui.generations.value), place: null });
+    navigate({ ...state, generations: depthSetting(ui.generations), place: null });
   });
   ui.whole?.querySelector("button")?.addEventListener("click", () => {
     navigate({ ...state, person: null, place: null });

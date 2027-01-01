@@ -168,6 +168,7 @@ def test_filter_by_person_and_branch(client, lineage, params, expected, branch):
         "person": lineage["Paul"].pk,
         "branch": branch,
         "generations": params["generations"],
+        "depth": None,
     }
     assert [u["id"] for u in result["unions"]] == [lineage["union"].pk]
     assert "Conjointe" in {p["given_names"] for p in result["persons"]}
@@ -219,9 +220,9 @@ def test_route_of_a_person_can_be_rebuilt(client):
     ("params", "parameter", "message"),
     [
         (
-            {"generations": "11", "personne": "1"},
+            {"generations": "101", "personne": "1"},
             "generations",
-            "doit être inférieur ou égal à 10.",
+            "doit être inférieur ou égal à 100.",
         ),
         ({"generations": "-1", "personne": "1"}, "generations", "doit être supérieur ou égal à 0."),
         ({"limite": "0"}, "limite", "doit être supérieur ou égal à 1."),

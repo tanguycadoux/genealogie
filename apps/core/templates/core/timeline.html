@@ -19,8 +19,8 @@
     data-api            gabarit de l'URL de l'API de la frise (/api/v1/frise/{id})
     data-search         URL de la recherche de personnes (/api/v1/personnes)
     data-person         identifiant de la personne centrale ; vide : à choisir par la recherche
-    data-ancestors      générations d'ascendants (?ascendants=) ; vide : celles de data-default-ancestors
-    data-default-ancestors  générations d'ascendants par défaut
+    data-ancestors      générations d'ascendants (?ascendants=) ; vide : toutes
+    data-all-generations  demandées sans réglage dans l'adresse : toutes
     data-descendants    générations de descendants (?descendants=) ; vide : défaut de l'API
     data-partners       « oui » ou « non » (?conjoints=) : montrer les conjoints
     data-person-url     gabarit de l'URL d'une fiche (/personnes/{id}/)
@@ -40,7 +40,7 @@
            data-search="{{ mount.search }}"
            data-person="{{ mount.person }}"
            data-ancestors="{{ mount.ancestors }}"
-           data-default-ancestors="{{ mount.default_ancestors }}"
+           data-all-generations="{{ mount.all_generations }}"
            data-descendants="{{ mount.descendants }}"
            data-partners="{{ mount.partners }}"
            data-person-url="{{ mount.person_url }}"
@@ -105,19 +105,19 @@
             <div class="flex min-w-0 flex-1 flex-col">
               <p class="text-sm font-medium text-on-surface-variant">
                 <label for="frise-ascendants">Ascendants</label> :
-                <output for="frise-ascendants" data-role="ancestors-value">{% if mount.ancestors != "" %}{{ mount.ancestors }}{% else %}–{% endif %}</output>
+                <output for="frise-ascendants" data-role="ancestors-value">{% if mount.ancestors != "" %}{{ mount.ancestors }}{% else %}tous{% endif %}</output>
               </p>
               <input type="range" id="frise-ascendants" min="{{ mount.min_generations }}" max="{{ mount.max_generations }}" step="1"
-                     value="{% if mount.ancestors != "" %}{{ mount.ancestors }}{% else %}{{ mount.min_generations }}{% endif %}" data-role="ancestors"
+                     value="{% if mount.ancestors != "" %}{{ mount.ancestors }}{% else %}{{ mount.max_generations }}{% endif %}" data-role="ancestors"
                      class="h-8 w-full accent-primary">
             </div>
             <div class="flex min-w-0 flex-1 flex-col">
               <p class="text-sm font-medium text-on-surface-variant">
                 <label for="frise-descendants">Descendants</label> :
-                <output for="frise-descendants" data-role="descendants-value">{% if mount.descendants != "" %}{{ mount.descendants }}{% else %}–{% endif %}</output>
+                <output for="frise-descendants" data-role="descendants-value">{% if mount.descendants != "" %}{{ mount.descendants }}{% else %}tous{% endif %}</output>
               </p>
               <input type="range" id="frise-descendants" min="{{ mount.min_generations }}" max="{{ mount.max_generations }}" step="1"
-                     value="{% if mount.descendants != "" %}{{ mount.descendants }}{% else %}{{ mount.min_generations }}{% endif %}" data-role="descendants"
+                     value="{% if mount.descendants != "" %}{{ mount.descendants }}{% else %}{{ mount.max_generations }}{% endif %}" data-role="descendants"
                      class="h-8 w-full accent-primary">
             </div>
           </div>

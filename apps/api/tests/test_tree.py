@@ -2,7 +2,7 @@
 
 import pytest
 
-from apps.genealogy.limits import MAX_ANCESTORS, MAX_GENERATIONS
+from apps.genealogy.limits import MAX_GENERATIONS
 from apps.genealogy.models import Event, Filiation, Person, Place, Union
 
 pytestmark = pytest.mark.django_db
@@ -203,9 +203,9 @@ def test_defaults_and_maximum(client):
 
 
 def test_all_ancestors_can_be_asked_for(client):
-    people = chain(MAX_GENERATIONS + 4)
+    people = chain(14)
 
-    tree = get_tree(client, people[-1], ascendants=MAX_ANCESTORS, descendants=0)
+    tree = get_tree(client, people[-1], ascendants=MAX_GENERATIONS, descendants=0)
 
     assert len(tree["persons"]) == len(people)
 
@@ -216,7 +216,7 @@ def test_all_ancestors_can_be_asked_for(client):
 @pytest.mark.parametrize(
     ("params", "parameter", "message"),
     [
-        ({"ascendants": "51"}, "ascendants", "doit être inférieur ou égal à 50."),
+        ({"ascendants": "101"}, "ascendants", "doit être inférieur ou égal à 100."),
         ({"descendants": "-1"}, "descendants", "doit être supérieur ou égal à 0."),
         ({"ascendants": "deux"}, "ascendants", "doit être un nombre entier."),
         ({"descendants": "1.5"}, "descendants", "doit être un nombre entier."),
@@ -367,3 +367,35 @@ def test_queries_bounded_by_generation_not_by_person(client, django_assert_max_n
     assert len(lineage) == 1 + (2 + 4 + 8) + (width + width**2 + width**3)
     assert all(p["birth"]["place"]["name"] == "Brest" for p in tree["persons"])
     assert all(u["marriage"]["date"]["text"] == "1870" for u in tree["unions"])
+
+
+# Profondeur connue (#163) : la même réponse pour la frise, la carte et l'arbre.
+
+
+def test_depth_is_given_beyond_what_is_asked(client):
+    people = chain(15)
+    middle = people[5]
+
+    tree = get_tree(client, middle, ascendants=1, descendants=2, profondeur="true")
+    timeline = client.get(f"/api/v1/frise/{middle.pk}?descendants=1&profondeur=true").json()
+    both = client.get(f"/api/v1/carte?personne={middle.pk}&generations=1&profondeur=true").json()
+    up = client.get(f"/api/v1/carte?personne={middle.pk}&branche=ascendants&profondeur=true").json()
+
+    known = {tree["depth"]["ancestors"], tree["depth"]["descendants"]}
+    assert known == {5, 9}
+    assert len(tree["persons"]) == 4
+    assert timeline["depth"] == tree["depth"]
+    assert both["filter"]["depth"] == max(known)
+    assert up["filter"]["depth"] == tree["depth"]["ancestors"]
+    assert get_tree(client, middle)["depth"] is None
+
+
+@pytest.mark.parametrize("degres", [1, 200])
+def test_network_depth(client, degres):
+    people = chain(15)
+
+    network = client.get(
+        f"/api/v1/reseau?personne={people[5].pk}&degres={degres}&profondeur=true"
+    ).json()
+
+    assert network["depth"] == 9
