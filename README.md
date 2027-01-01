@@ -289,7 +289,7 @@ Ils ouvrent chaque affichage à plusieurs tailles de fenêtre, sur une famille f
 
 ### Validation HTML
 
-Les pages principales sont validées par le [Nu Html Checker](https://validator.github.io/validator/) du W3C, **exécuté en local** (jamais le service en ligne, qui recevrait des données familiales). Installer une fois sa version autonome (Linux ou Windows x86_64, sans Java ; téléchargement d'environ 65 Mo, version épinglée et somme de contrôle vérifiée, placée dans `.vnu/`, non versionné) :
+Les pages principales sont validées par le [Nu Html Checker](https://validator.github.io/validator/) du W3C, **exécuté en local** (jamais le service en ligne, qui recevrait des données familiales). L'installer une fois, avec le Java qui le fait tourner (Linux ou Windows x86_64 ; environ 90 Mo à télécharger, versions épinglées et sommes de contrôle vérifiées, le tout dans `.vnu/`, non versionné) :
 
 ```bash
 python manage.py install_validator
@@ -298,7 +298,7 @@ pytest apps/core/tests/test_html_validation.py   # ou simplement pytest
 
 Sans validateur, ces tests sont ignorés (`pytest -rs` affiche pourquoi) ; avec `REQUIRE_HTML_VALIDATOR=1`, comme en CI, ils échouent. Erreurs et avertissements font échouer le test, avec la ligne et le message du validateur. Sur une autre plateforme, indiquer un exécutable `vnu` installé autrement dans `VNU_PATH`.
 
-Les pages validées sont listées dans `PAGES`, en tête de `apps/core/tests/test_html_validation.py` : une ligne par page, ajoutée dans la PR qui crée la page ; la clôture d'un milestone qui touche au HTML vérifie que cette liste couvre ses pages. Les pages de l'administration n'y sont pas, car le balisage propre à Django produit des messages que le projet ne maîtrise pas ; celles qui contiennent un gabarit à nous (la fiche d'un lieu, avec le bouton « Géocoder ») sont validées à part, en écartant ces seuls messages connus. La version du validateur est épinglée dans `apps/core/html_validation.py`.
+Les pages validées sont listées dans `PAGES`, en tête de `apps/core/tests/test_html_validation.py` : une ligne par page, ajoutée dans la PR qui crée la page ; la clôture d'un milestone qui touche au HTML vérifie que cette liste couvre ses pages. Les pages de l'administration n'y sont pas, car le balisage propre à Django produit des messages que le projet ne maîtrise pas ; celles qui contiennent un gabarit à nous (la fiche d'un lieu, avec le bouton « Géocoder ») sont validées à part, en écartant ces seuls messages connus. Les versions du validateur et de Java sont épinglées dans `apps/core/html_validation.py`.
 
 ## Contribuer
 

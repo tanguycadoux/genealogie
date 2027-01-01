@@ -21,7 +21,13 @@ import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
-from apps.core.html_validation import ValidatorNotFound, find_vnu, validate_html
+from apps.core.html_validation import (
+    JAVA_ARCHIVES,
+    VNU_ARCHIVE,
+    ValidatorNotFound,
+    find_vnu,
+    validate_html,
+)
 from apps.core.views import SEARCH_LIMIT
 from apps.documents import services
 from apps.documents.models import Document, DocumentPerson
@@ -263,3 +269,9 @@ def test_validator_reports_errors(vnu):
 
     assert any("div" in message.message for message in messages)
     assert all(message.line for message in messages)
+
+
+@pytest.mark.parametrize("archive", [VNU_ARCHIVE, *JAVA_ARCHIVES.values()], ids=lambda a: a.url)
+def test_validator_is_not_downloaded_from_a_moving_address(archive):
+    """Sous « latest », le contenu change à chaque version et l'empreinte ne correspond plus."""
+    assert "latest" not in archive.url
