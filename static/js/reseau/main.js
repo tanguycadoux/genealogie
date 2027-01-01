@@ -76,7 +76,6 @@ function start(mount) {
     degrees: role("degrees"),
     degreesValue: role("degrees-value"),
     whole: role("whole")?.querySelector("button"),
-    fit: role("fit")?.querySelector("button"),
     reset: role("reset")?.querySelector("button"),
     saveStatus: role("save-status"),
     kinshipOpen: role("kinship-open")?.querySelector("button"),
@@ -132,6 +131,7 @@ function start(mount) {
     tooltip: ui.tooltip,
     panel: ui.panel,
     controls: ui.box,
+    minimap: role("minimap"),
     panelId: ui.panel?.id,
     onSelect: (person, { add }) => choose(person, add),
     onCenter: center,
@@ -419,7 +419,6 @@ function start(mount) {
     else if (lastPerson !== null) navigate({ ...state, person: lastPerson });
   });
 
-  ui.fit?.addEventListener("click", () => view.fit());
   ui.kinshipOpen?.addEventListener("click", () => {
     openBox(false);
     if (!kinship || kinship.isOpen()) return;

@@ -67,9 +67,6 @@ function start(mount) {
     generations: role("generations"),
     generationsValue: role("generations-value"),
     whole: role("whole"),
-    fit: role("fit")?.querySelector("button"),
-    zoomIn: role("zoom-in")?.querySelector("button"),
-    zoomOut: role("zoom-out")?.querySelector("button"),
     toggle: role("toggle"),
     box: role("box"),
     toggleName: role("toggle-name"),
@@ -111,6 +108,7 @@ function start(mount) {
 
   const view = createView(ui.map, {
     tiles: config.tiles,
+    minimap: role("minimap"),
     onSelect: (placeId) => select(placeId, { focus: true }),
     // Un clic dans le vide efface tout : le lieu et le lien de parenté. Sauf quand l'outil
     // attend une personne : le clic l'a seulement manquée.
@@ -425,9 +423,6 @@ function start(mount) {
   ui.whole?.querySelector("button")?.addEventListener("click", () => {
     explore({ person: null });
   });
-  ui.fit?.addEventListener("click", () => view.fit(role("panel")));
-  ui.zoomIn?.addEventListener("click", () => view.zoomIn());
-  ui.zoomOut?.addEventListener("click", () => view.zoomOut());
 
   const openBox = setUpBox(ui.toggle, ui.box, () => ui.searchInput?.focus());
 

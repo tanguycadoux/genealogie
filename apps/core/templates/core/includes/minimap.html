@@ -1,0 +1,26 @@
+{% comment %}
+Vue d'ensemble et zoom, en bas à droite de chaque affichage (module
+static/js/shared/minimap.js, qui la montre, la place et la dessine). Aucun paramètre.
+{% endcomment %}
+<div data-role="minimap" role="group" aria-label="Zoom et vue d'ensemble" hidden
+     class="glass-behind absolute bottom-3 right-3 z-10 flex flex-col items-end rounded-2xl border border-outline-variant shadow-md">
+  <div data-minimap="overview" tabindex="0" role="group" aria-label="Vue d'ensemble : flèches pour se déplacer, plus et moins pour zoomer"
+       class="relative m-1 mb-0 h-28 w-40 cursor-pointer touch-none self-stretch overflow-hidden rounded-xl bg-surface/60 focus-visible:outline-2 focus-visible:outline-primary sm:h-32 sm:w-48">
+    <canvas class="absolute inset-0 size-full" aria-hidden="true"></canvas>
+    <div data-minimap="frame" class="pointer-events-none absolute left-0 top-0 rounded-sm border-2 border-primary bg-primary/10"></div>
+  </div>
+  <div class="flex p-0.5">
+    <button type="button" data-minimap="zoom-out" aria-label="Dézoomer" title="Dézoomer" class="flex size-10 items-center justify-center rounded-full text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary">
+      {% include "components/icon.html" with name="remove" class="text-xl/none" only %}
+    </button>
+    <button type="button" data-minimap="zoom-in" aria-label="Zoomer" title="Zoomer" class="flex size-10 items-center justify-center rounded-full text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary">
+      {% include "components/icon.html" with name="add" class="text-xl/none" only %}
+    </button>
+    <button type="button" data-minimap="fit" aria-label="Tout voir" title="Tout voir" class="flex size-10 items-center justify-center rounded-full text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary">
+      {% include "components/icon.html" with name="fit_screen" class="text-xl/none" only %}
+    </button>
+    <button type="button" data-minimap="toggle" aria-expanded="true" class="flex size-10 items-center justify-center rounded-full text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary">
+      {% include "components/icon.html" with name="map" class="text-xl/none" only %}
+    </button>
+  </div>
+</div>

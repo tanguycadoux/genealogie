@@ -46,11 +46,8 @@ def scrolls(page) -> bool:
 
 
 def show_all(page):
-    """« Tout voir » ; sur un téléphone, il est dans la boîte repliée des réglages."""
-    button = page.locator("[data-role=fit] button").first
-    if not button.is_visible():
-        page.locator("[data-role=toggle]").click()
-    button.click()
+    """« Tout voir », le bouton de la vue d'ensemble."""
+    page.locator("[data-minimap=fit]").click()
 
 
 def person(page, name):

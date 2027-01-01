@@ -8,7 +8,7 @@
 // écrites en entier.
 
 import { createCanvas, prefersReducedMotion } from "../shared/canvas.js";
-import { DIMMED, ON_PATH, sexStyle } from "../shared/marks.js";
+import { DIMMED, ON_PATH, sexColor, sexStyle } from "../shared/marks.js";
 import { personLines, unionLines } from "../shared/people.js";
 import { radiusOf } from "./years.js";
 
@@ -40,12 +40,12 @@ const RING_LABEL_SIZE = 11;
  * `panelId` : identifiant du panneau que la sélection ouvre (aria-controls) ; `panel` : ce
  * panneau, posé sur le graphe, à côté duquel le dessin est cadré, comme à côté de la boîte
  * des commandes `controls`.
- * Renvoie { render, fit, positions, select, highlight, showPath, focusNode, keepVisible,
+ * Renvoie { render, positions, select, highlight, showPath, focusNode, keepVisible,
  * isDragging }.
  */
 export function createView(
   container,
-  { tooltip, panelId, panel, controls, onSelect, onCenter, onBackground, onSettle = () => {} },
+  { tooltip, panelId, panel, controls, minimap, onSelect, onCenter, onBackground, onSettle = () => {} },
 ) {
   const canvas = createCanvas(container, {
     tooltip,
@@ -56,6 +56,11 @@ export function createView(
     panel,
     onBackground,
     onHome: () => fit(false),
+    minimap,
+    onFit: () => {
+      canvas.touched = true;
+      fit();
+    },
     onZoom: (scale) => sizeRingLabels(scale),
   });
   const { svg, scene, hideTooltip } = canvas;
@@ -129,7 +134,20 @@ export function createView(
       .attr("x2", (link) => link.target.x)
       .attr("y2", (link) => link.target.y);
     nodeSelection.attr("transform", (node) => `translate(${node.x},${node.y})`);
+    canvas.refreshOverview();
   }
+
+  /** Les personnes, pour la vue d'ensemble. */
+  const overviewMarks = () =>
+    nodes
+      .filter((node) => node.type === "person")
+      .map((node) => ({
+        x: node.x - 8,
+        y: node.y - 8,
+        width: 16,
+        height: 16,
+        color: node.root ? "--color-primary" : sexColor(node.person),
+      }));
 
   /** Dessine les cercles de repère, jusqu'au-delà de la personne la plus ancienne. */
   function drawRings() {
@@ -409,6 +427,7 @@ export function createView(
       "aria-label",
       `Graphe en réseau : ${nodes.filter((node) => node.type === "person").length} personne(s)`,
     );
+    canvas.setOverview(overviewMarks);
     fit();
 
     simulation.on("tick", draw);
@@ -482,7 +501,6 @@ export function createView(
 
   return {
     render,
-    fit: () => fit(),
     positions,
     select,
     highlight,

@@ -15,7 +15,9 @@
 import "../../vendor/d3/d3.min.js";
 
 import { fitText } from "../shared/canvas.js";
-import { DIMMED, filiationDash, SEX_STYLES, sexKey } from "../shared/marks.js";
+import { overlaps } from "../shared/minimap-geometry.js";
+import { createMinimap } from "../shared/minimap.js";
+import { DIMMED, filiationDash, SEX_STYLES, sexColor, sexKey } from "../shared/marks.js";
 import { lifeYears, personLines, unionLines } from "../shared/people.js";
 import { createTooltip } from "../shared/tooltip.js";
 import { dateNotes, yearsLabel } from "./notes.js";
@@ -42,14 +44,15 @@ const PAN_STEP = 60;
 /**
  * Crée la vue dans `container` (élément positionné, qui contient déjà l'info-bulle).
  * `panel` et `controls`, facultatifs : le panneau de la personne et la boîte des réglages,
- * posés sur la frise, qui se cadre alors à côté.
+ * posés sur la frise, qui se cadre alors à côté. `minimap`, facultatif : la boîte de la vue
+ * d'ensemble (shared/minimap.js), où la frise se voit en entier, colonnes à leur taille.
  * Rappels : `onSelect(person, { add })` (`add` : avec Ctrl ou Cmd, pour la choisir dans un
  * lien de parenté), `onCenter(person)`, `onBackground()`, `onPeriod(from, to)` (années
  * visibles, après chaque mouvement).
- * Renvoie { render, fit, home, zoomBy, showPeriod, select, focusPerson, showPath,
+ * Renvoie { render, home, showPeriod, select, focusPerson, showPath,
  * showPerson }.
  */
-export function createView(container, { tooltip, panelId, panel, controls, onSelect, onCenter, onBackground, onPeriod }) {
+export function createView(container, { tooltip, panelId, panel, controls, minimap, onSelect, onCenter, onBackground, onPeriod }) {
   const svg = d3
     .select(container)
     .insert("svg", ":first-child")
@@ -158,7 +161,9 @@ export function createView(container, { tooltip, panelId, panel, controls, onSel
     const { height } = freeArea();
     const first = layout.minYear - TOP / view.zoom;
     const last = layout.maxYear - (height - 2 * TOP) / view.zoom;
-    view.year = last < first ? first : Math.min(last, Math.max(first, view.year));
+    // La première année reste permise même sur une frise plus courte que la place (« Tout
+    // voir » au-dessus de la vue d'ensemble).
+    view.year = Math.min(Math.max(last, layout.minYear), Math.max(first, view.year));
     const total = layout.columns * COLUMN * view.columns;
     view.x = Math.min(width - AXIS - 40, Math.max(40 - total, view.x));
   }
@@ -177,12 +182,50 @@ export function createView(container, { tooltip, panelId, panel, controls, onSel
     scene.attr("transform", `translate(${AXIS + view.x},${offsetY()})`);
     placeLabels();
     drawAxis();
+    overview.update();
     onPeriod(view.year + 0, Math.min(layout.maxYear, view.year + (freeArea().height - TOP) / view.zoom));
   }
 
   function schedule() {
     frame ??= requestAnimationFrame(update);
   }
+
+  // La vue d'ensemble a ses deux axes indépendants : les colonnes, à leur taille (pas
+  // resserrées), et les années. Le zoom n'y change donc que la hauteur du cadre.
+  const overview = createMinimap(minimap, {
+    container,
+    stretch: true,
+    viewport() {
+      const { width, height } = size();
+      return {
+        x: -view.x / view.columns,
+        y: view.year - TOP / view.zoom,
+        width: (width - AXIS) / view.columns,
+        height: height / view.zoom,
+      };
+    },
+    centerOn(x, year) {
+      if (!layout) return;
+      const { width, height } = size();
+      view.x = (width - AXIS) / 2 - x * view.columns;
+      view.year = year - (height / 2 - TOP) / view.zoom;
+      touched = true;
+      hideTooltip();
+      schedule();
+    },
+    zoomIn: () => zoomBy(ZOOM_STEP),
+    zoomOut: () => zoomBy(1 / ZOOM_STEP),
+    fit: () => fit(),
+  });
+
+  const overviewMarks = () =>
+    layout.bars.map((bar) => ({
+      x: bar.column * COLUMN + 6,
+      y: bar.top,
+      width: BAR,
+      height: bar.bottom - bar.top,
+      color: bar.role === "root" ? "--color-primary" : sexColor(bar.person),
+    }));
 
   function drawAxis() {
     const { width, height } = size();
@@ -580,7 +623,8 @@ export function createView(container, { tooltip, panelId, panel, controls, onSel
   function zoomBy(factor, at = size().height / 2) {
     if (!layout) return;
     const year = view.year + (at - TOP) / view.zoom;
-    view.zoom = Math.min(MAX_ZOOM, Math.max(fitZoom(), view.zoom * factor));
+    // « Tout voir » peut être plus serré que fitZoom() (place de la vue d'ensemble).
+    view.zoom = Math.min(MAX_ZOOM, Math.max(Math.min(view.zoom, fitZoom()), view.zoom * factor));
     view.year = year - (at - TOP) / view.zoom;
     touched = true;
     hideTooltip();
@@ -669,19 +713,55 @@ export function createView(container, { tooltip, panelId, panel, controls, onSel
     schedule();
   }
 
-  /** Toute la frise : la période entière et, s'il le faut, des colonnes resserrées. */
-  function fit() {
-    if (!layout) return;
-    view.zoom = fitZoom();
+  /** Toute la frise dans une zone de `room` sur `height` (axe et marges exclus en largeur). */
+  function fitIn(room, height) {
+    view.zoom = Math.max(0.2, (height - 2 * TOP) / Math.max(1, layout.maxYear - layout.minYear));
     view.year = layout.minYear;
-    const room = freeArea().width - AXIS;
     view.columns = Math.min(1, squeeze(layout.bars, 0, layout.columns, room));
     // Fenêtre trop étroite pour éviter la boîte, ou pour garder la marge de gauche à côté de
     // la dernière barre (colonnes déjà au plus serré) : tout voir passe avant.
     const x = Math.max(8, Math.min(clearing(layout.bars), room - 8 - columnX(layout.columns)));
     view.x = Math.max(0, Math.min(x, room - columnX(layout.columns - 1) - BAR - 12));
+  }
+
+  /** Vrai si une barre passe sous `box` (dans le repère de la zone). */
+  function hides(box) {
+    return layout.bars.some((bar) =>
+      overlaps(box, {
+        x: AXIS + view.x + columnX(bar.column),
+        y: TOP + (bar.top - view.year) * view.zoom,
+        width: COLUMN * view.columns,
+        height: (bar.bottom - bar.top) * view.zoom,
+      }),
+    );
+  }
+
+  /**
+   * Toute la frise : la période entière et, s'il le faut, des colonnes resserrées. Si des
+   * barres passaient sous la vue d'ensemble, elle se serre au-dessus ou à côté d'elle,
+   * selon ce qui la laisse la plus grande.
+   */
+  function fit() {
+    if (!layout) return;
+    const { width, height } = freeArea();
+    fitIn(width - AXIS, height);
     touched = true;
     schedule();
+    const rect = overview.rect();
+    if (!rect) return;
+    const area = size();
+    const corner = { x: rect.left - area.left, y: rect.top - area.top, width: rect.width, height: rect.height };
+    if (!hides(corner)) return;
+    const parts = [
+      [width - AXIS, Math.min(height, corner.y)],
+      [Math.min(width, corner.x) - AXIS, height],
+    ];
+    const gain = (part) => {
+      fitIn(...part);
+      return view.zoom * view.columns;
+    };
+    const [above, beside] = parts.map(gain);
+    fitIn(...parts[above >= beside ? 0 : 1]);
   }
 
   /** Montre la période de l'année `from` à l'année `to`. */
@@ -749,6 +829,7 @@ export function createView(container, { tooltip, panelId, panel, controls, onSel
     pathLayer.selectAll("*").remove();
     barLayer.selectAll("*").remove();
     createBars();
+    overview.setContent(overviewMarks);
     const count = new Set(layout.bars.map((bar) => bar.person.id)).size;
     svg.attr(
       "aria-label",
@@ -776,12 +857,10 @@ export function createView(container, { tooltip, panelId, panel, controls, onSel
 
   return {
     render,
-    fit,
     home: () => {
       touched = true;
       home();
     },
-    zoomBy: (direction) => zoomBy(direction > 0 ? ZOOM_STEP : 1 / ZOOM_STEP),
     showPeriod,
     select,
     focusPerson,

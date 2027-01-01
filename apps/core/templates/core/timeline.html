@@ -74,6 +74,8 @@
              data-role="tooltip" role="tooltip" id="frise-info-bulle"></div>
       </div>
 
+      {% include "core/includes/minimap.html" only %}
+
       {% comment %}
       Boîte des réglages ; sur petit écran, repliée en un bouton loupe, qui reste en bas (la boîte
       s'ouvre au-dessus de lui). En bas à gauche : la
@@ -87,7 +89,7 @@
           <span class="truncate text-sm font-medium text-on-surface empty:hidden" data-role="toggle-name">{% if subject %}{{ subject }}{% endif %}</span>
         </button>
         {# Fenêtre très basse : la boîte défile plutôt que d'en sortir. #}
-        <div id="frise-commandes" data-role="box"
+        <div id="frise-commandes" data-role="box" data-minimap-avoid
              class="glass-behind relative hidden min-h-0 w-80 max-w-full flex-col gap-2 rounded-2xl border border-outline-variant p-2 shadow-md sm:flex [@media(max-height:34rem)]:overflow-y-auto [@media(max-height:34rem)]:scroll-inset">
           <div class="px-2">
             <h1 class="text-lg font-medium" data-role="title">{% if subject %}Frise · {{ subject }}{% else %}Frise{% endif %}</h1>
@@ -140,10 +142,7 @@
               Conjoints
             </label>
             <div class="flex">
-              <span data-role="zoom-out">{% include "core/includes/frise_button.html" with label="Dézoomer" icon="zoom_out" only %}</span>
-              <span data-role="zoom-in">{% include "core/includes/frise_button.html" with label="Zoomer" icon="zoom_in" only %}</span>
               <span data-role="root">{% include "core/includes/frise_button.html" with label="Personne centrale" icon="center_focus_strong" only %}</span>
-              <span data-role="fit">{% include "core/includes/frise_button.html" with label="Tout voir" icon="fit_screen" only %}</span>
             </div>
           </div>
           <span data-role="kinship-open" class="self-start">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="text" only %}</span>
@@ -196,7 +195,7 @@
                 Le temps descend : les ascendants sont au-dessus, à gauche de la personne centrale
                 (ses parents juste avant elle), les descendants au-dessous, à droite. Un trait part d'un
                 parent à la naissance de chaque enfant, avec un point sur la barre de l'autre parent ;
-                les enfants sont rangés du plus jeune au plus âgé. Molette ou pincement pour zoomer sur le temps, glisser pour se déplacer (au
+                les enfants sont rangés du plus jeune au plus âgé. Molette ou pincement pour zoomer sur le temps, glisser pour se déplacer, ou passer par la vue d'ensemble en bas à droite (au
                 clavier : flèches, plus et moins). Cliquez sur une personne (ou Entrée) pour afficher
                 son résumé ; double-cliquez (ou « Centrer la frise ici ») pour centrer la frise sur elle.
                 Ctrl+clic (Cmd sur Mac) sur deux personnes donne leur lien de parenté ; le lien
@@ -215,7 +214,7 @@
     Les liens « Ouvrir la fiche », « Arbre » et « Réseau » reçoivent l'adresse de la personne à chaque
     sélection (au départ, l'accueil et le réseau entier : jamais de lien mort).
     {% endcomment %}
-    <aside id="frise-panneau" aria-labelledby="frise-panneau-titre" data-role="panel" hidden
+    <aside id="frise-panneau" data-minimap-avoid aria-labelledby="frise-panneau-titre" data-role="panel" hidden
            class="glass [&[data-blank]_[data-person-part]]:hidden [&:not([data-blank])_[data-slot=de]]:hidden [&:not([data-blank])_[data-role=kinship-close]]:hidden *:shrink-0 fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-4 overflow-y-auto scroll-inset rounded-t-2xl border-t border-outline-variant p-4 shadow-lg lg:absolute lg:inset-x-auto lg:bottom-auto lg:right-3 lg:top-3 lg:max-h-[calc(100%-1.5rem)] lg:w-80 lg:rounded-2xl lg:border">
       <div class="flex items-start justify-between gap-2" data-person-part>
         <div class="flex flex-col gap-0.5">

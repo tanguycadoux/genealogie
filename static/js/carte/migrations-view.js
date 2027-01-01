@@ -3,7 +3,7 @@
 // par couple de lieux, de l'ancien vers le nouveau.
 
 import "../../vendor/leaflet/leaflet.js";
-import { createBasemap, DEFAULT_CENTER, DEFAULT_ZOOM, FIT_MAX_ZOOM } from "./basemap.js";
+import { createBasemap, createOverview, DEFAULT_CENTER, DEFAULT_ZOOM, FIT_MAX_ZOOM, mapPoint } from "./basemap.js";
 
 const L = globalThis.L;
 
@@ -39,8 +39,9 @@ function tone(move, year) {
 }
 
 /** Voir basemap.js. `onSelect(placeId)` : clic (ou Entrée) sur un lieu. */
-export function createView(container, { tiles, onSelect, onBackground, onTilesError }) {
+export function createView(container, { tiles, minimap, onSelect, onBackground, onTilesError }) {
   const map = createBasemap(container, { tiles, onBackground, onTilesError });
+  const overview = createOverview(map, { minimap, onFit: () => fit() });
   const lines = L.layerGroup().addTo(map);
   const markers = new Map();
   const markerLayer = L.layerGroup().addTo(map);
@@ -168,17 +169,42 @@ export function createView(container, { tiles, onSelect, onBackground, onTilesEr
       marker.addTo(markerLayer);
     }
     highlight();
+    showOverview(places, moves);
+  }
+
+  /** Les lieux et les trajets, pour la vue d'ensemble. */
+  function showOverview(places, moves) {
+    const lines = moves.map((move) => {
+      const path = curve(move)
+        .points.map((point) => mapPoint(map, point))
+        .map(({ x, y }, index) => `${index ? "L" : "M"}${x},${y}`)
+        .join("");
+      const ends = [move.from, move.to].map((place) => mapPoint(map, position(place)));
+      return {
+        x: Math.min(ends[0].x, ends[1].x),
+        y: Math.min(ends[0].y, ends[1].y),
+        width: Math.abs(ends[0].x - ends[1].x),
+        height: Math.abs(ends[0].y - ends[1].y),
+        path,
+        stroke: true,
+        color: move.root ? "--color-tertiary" : "--color-outline",
+      };
+    });
+    const dots = places.map(({ place }) => ({ ...mapPoint(map, position(place)), color: "--color-primary", min: 5 }));
+    overview.setContent([...lines, ...dots]);
   }
 
   /** Retient les lieux à cadrer (ceux de toute la période), et cadre la carte sur eux. */
   function frame(places) {
     bounds = places.length ? L.latLngBounds(places.map(({ place }) => position(place))) : null;
+    // Avant le cadrage, qui évite la vue d'ensemble.
+    showOverview(places, []);
     fit();
   }
 
   function fit() {
     map.invalidateSize();
-    if (bounds) map.fitBounds(bounds, { ...padding(), maxZoom: FIT_MAX_ZOOM });
+    if (bounds) map.fitBounds(bounds, { ...overview.padding(padding()), maxZoom: FIT_MAX_ZOOM });
     else map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
   }
 
@@ -190,9 +216,6 @@ export function createView(container, { tiles, onSelect, onBackground, onTilesEr
   return {
     render,
     frame,
-    fit,
     select,
-    zoomIn: () => map.zoomIn(),
-    zoomOut: () => map.zoomOut(),
   };
 }

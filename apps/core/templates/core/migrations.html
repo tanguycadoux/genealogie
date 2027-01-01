@@ -52,8 +52,10 @@
 
         {% include "core/includes/map_controls.html" with whole_label="Toute la famille" %}
 
+        {% include "core/includes/minimap.html" only %}
+
         {# Barre des années et décompte, en bas, au-dessus de l'attribution sur petit écran. #}
-        <div class="glass-behind absolute bottom-7 left-3 right-3 z-10 flex flex-col gap-1 rounded-2xl border border-outline-variant py-2 pl-3 pr-2 text-sm text-on-surface-variant shadow-md sm:bottom-6 sm:right-auto sm:w-[36rem] sm:max-w-[calc(100%-1.5rem)]">
+        <div data-minimap-avoid class="glass-behind absolute bottom-7 left-3 right-3 z-10 flex flex-col gap-1 rounded-2xl border border-outline-variant py-2 pl-3 pr-2 text-sm text-on-surface-variant shadow-md sm:bottom-6 sm:right-auto sm:w-[36rem] sm:max-w-[calc(100%-1.5rem)]">
           <div class="flex flex-wrap items-center gap-x-3" data-role="timebar" hidden>
             <p class="w-32 font-medium text-on-surface">
               <label for="migrations-annee">Année</label> :
@@ -98,7 +100,7 @@
       </div>
 
       {# La hauteur du panneau suit son contenu, sans dépasser la carte (il défile au besoin). #}
-      <aside aria-labelledby="carte-panneau-titre" data-role="panel" hidden
+      <aside data-minimap-avoid aria-labelledby="carte-panneau-titre" data-role="panel" hidden
              class="glass fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-3 overflow-y-auto scroll-inset rounded-t-2xl border-t border-outline-variant p-4 shadow-lg lg:absolute lg:inset-x-auto lg:bottom-auto lg:right-3 lg:top-3 lg:max-h-[calc(100%-3rem)] lg:w-80 lg:rounded-2xl lg:border">
         <div class="flex items-start justify-between gap-2">
           <div class="flex flex-col gap-0.5">

@@ -5,7 +5,7 @@
 
 import "../../vendor/leaflet/leaflet.js";
 import "../../vendor/leaflet.markercluster/leaflet.markercluster.js";
-import { createBasemap, DEFAULT_CENTER, DEFAULT_ZOOM, FIT_MAX_ZOOM } from "./basemap.js";
+import { createBasemap, createOverview, DEFAULT_CENTER, DEFAULT_ZOOM, FIT_MAX_ZOOM, mapPoint } from "./basemap.js";
 
 const L = globalThis.L;
 
@@ -34,8 +34,9 @@ function label(place, count) {
  * `onSelect(placeId)`, `onBackground()`, `onTilesError()` (fond indisponible, hors ligne
  * par exemple : les marqueurs restent).
  */
-export function createView(container, { tiles, onSelect, onBackground, onTilesError }) {
+export function createView(container, { tiles, minimap, onSelect, onBackground, onTilesError }) {
   const map = createBasemap(container, { tiles, onBackground, onTilesError });
+  const overview = createOverview(map, { minimap, onFit: () => fit(onFitPanel) });
   /** Marges des cadrages, pour que les lieux ne passent pas sous les commandes. */
   const padding = () => ({
     paddingTopLeft: container.clientWidth >= 640 ? [420, 40] : [40, 64],
@@ -52,6 +53,8 @@ export function createView(container, { tiles, onSelect, onBackground, onTilesEr
 
   let markers = new Map();
   let selected = null;
+  // Le panneau à côté duquel « Tout voir » cadre (celui du dernier dessin).
+  let onFitPanel = null;
 
   function highlight() {
     for (const [id, marker] of markers) {
@@ -75,7 +78,7 @@ export function createView(container, { tiles, onSelect, onBackground, onTilesEr
       if (cover.width < area.width / 2) right = Math.max(right, area.right - cover.left + 40);
       else bottom = Math.max(bottom, area.bottom - cover.top + 40);
     }
-    return { paddingTopLeft, paddingBottomRight: [right, bottom] };
+    return overview.padding({ paddingTopLeft, paddingBottomRight: [right, bottom] });
   }
 
   /** Cadre la carte sur les marqueurs `list`, à côté de `panel` s'il est ouvert. */
@@ -114,6 +117,10 @@ export function createView(container, { tiles, onSelect, onBackground, onTilesEr
       markers.set(place.id, marker);
     }
     cluster.addLayers([...markers.values()]);
+    onFitPanel = panel;
+    overview.setContent(
+      [...markers.values()].map((marker) => ({ ...mapPoint(map, marker.getLatLng()), color: "--color-primary", min: 5 })),
+    );
     fit(panel);
   }
 
@@ -154,8 +161,5 @@ export function createView(container, { tiles, onSelect, onBackground, onTilesEr
     if (list.length) frame(list, panel);
   }
 
-  const zoomIn = () => map.zoomIn();
-  const zoomOut = () => map.zoomOut();
-
-  return { render, fit, zoomIn, zoomOut, select, reveal, keepVisible, focusPlaces };
+  return { render, select, reveal, keepVisible, focusPlaces };
 }

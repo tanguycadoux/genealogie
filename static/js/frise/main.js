@@ -73,10 +73,7 @@ function start(mount) {
     period: role("period"),
     periodFrom: role("period-from"),
     periodTo: role("period-to"),
-    zoomIn: button("zoom-in"),
-    zoomOut: button("zoom-out"),
     root: button("root"),
-    fit: button("fit"),
     searchForm: role("search-form"),
     searchInput: role("search-input"),
     searchResults: role("search-results"),
@@ -115,6 +112,7 @@ function start(mount) {
     panelId: role("panel")?.id,
     panel: role("panel"),
     controls: ui.box,
+    minimap: role("minimap"),
     onSelect: (person, { add }) => choose(person, add),
     onCenter: center,
     // Un clic dans le vide efface tout : la sélection et le lien de parenté. Sauf quand
@@ -311,7 +309,7 @@ function start(mount) {
       }
     }
     if (ui.partners) ui.partners.checked = state.partners;
-    for (const control of [ui.zoomIn, ui.zoomOut, ui.root, ui.fit, ui.kinshipOpen]) {
+    for (const control of [ui.root, ui.kinshipOpen]) {
       if (control) control.disabled = !root;
     }
   }
@@ -425,15 +423,11 @@ function start(mount) {
     if (from === null || to === null) return;
     view.showPeriod(Math.min(from, to), Math.max(from, to, Math.min(from, to) + 1));
   });
-  ui.zoomIn?.addEventListener("click", () => view.zoomBy(1));
-  ui.zoomOut?.addEventListener("click", () => view.zoomBy(-1));
   // Sur petit écran, la boîte se replie pour laisser voir le résultat.
-  for (const [control, frame] of [[ui.root, view.home], [ui.fit, view.fit]]) {
-    control?.addEventListener("click", () => {
-      openBox(false);
-      frame();
-    });
-  }
+  ui.root?.addEventListener("click", () => {
+    openBox(false);
+    view.home();
+  });
   ui.kinshipOpen?.addEventListener("click", () => {
     if (!kinship || kinship.isOpen() || !layout) return;
     openBox(false);

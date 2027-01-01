@@ -72,8 +72,10 @@
 
         {% include "core/includes/map_controls.html" with whole_label="Tous les lieux" kinship=True %}
 
+        {% include "core/includes/minimap.html" only %}
+
         {# Décompte des événements et aide, en bas à gauche, au-dessus de l'attribution sur petit écran. #}
-        <div class="glass-behind absolute bottom-7 left-3 z-10 flex max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-2xl border border-outline-variant py-1 pl-3 pr-1 text-sm text-on-surface-variant shadow-md sm:bottom-3 sm:max-w-lg">
+        <div data-minimap-avoid class="glass-behind absolute bottom-7 left-3 z-10 flex max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-2xl border border-outline-variant py-1 pl-3 pr-1 text-sm text-on-surface-variant shadow-md sm:bottom-3 sm:max-w-lg">
           <div>
             <p data-role="status" role="status" aria-live="polite"></p>
             <p class="text-error" data-role="tiles-status" role="status" hidden>
@@ -100,7 +102,7 @@
       </div>
 
       {# La hauteur du panneau suit son contenu, sans dépasser la carte (il défile au besoin). #}
-      <aside aria-labelledby="carte-panneau-titre" data-role="panel" hidden
+      <aside data-minimap-avoid aria-labelledby="carte-panneau-titre" data-role="panel" hidden
              class="glass [&[data-blank]_[data-place-part]]:hidden [&[data-blank]_[data-role=kinship]]:border-t-0 [&[data-blank]_[data-role=kinship]]:pt-0 [&:not([data-blank])_[data-role=kinship-close]]:hidden fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-3 overflow-y-auto scroll-inset rounded-t-2xl border-t border-outline-variant p-4 shadow-lg lg:absolute lg:inset-x-auto lg:bottom-auto lg:right-3 lg:top-3 lg:max-h-[calc(100%-3rem)] lg:w-80 lg:rounded-2xl lg:border">
         <div class="flex items-start justify-between gap-2" data-place-part>
           <div class="flex flex-col gap-0.5">
