@@ -18,124 +18,23 @@
         {% include "components/icon.html" with name="family_history" class="text-primary" %}
         <span class="sr-only min-[31rem]:not-sr-only">Généalogie</span>
       </a>
-      {# Liens de navigation : mêmes dimensions que components/button.html (hauteur 2,5rem, icône 1,125rem, marges 0,6875rem). #}
-      {# Sur petit écran, l'icône seule : le texte reste lu par les lecteurs d'écran. #}
+      {# Les listes de classes des liens et des menus sont dans components/nav_link.html et nav_menu.html. #}
       <nav aria-label="Navigation principale">
         <ul class="flex items-center sm:gap-1">
           {% url 'core:home' as home_url %}
-          <li>
-            <a href="{{ home_url }}"
-               class="inline-flex h-10 items-center gap-2 rounded-full px-2 min-[25rem]:px-[0.6875rem] text-sm font-medium {% if request.path == home_url %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
-               {% if request.path == home_url %}aria-current="page"{% endif %}>
-              {% include "components/icon.html" with name="home" class="text-lg/none" %}
-              <span class="sr-only min-[62rem]:not-sr-only">Accueil</span>
-            </a>
-          </li>
+          <li>{% include "components/nav_link.html" with href=home_url icon="home" label="Accueil" views="home" %}</li>
           {% url 'core:people' as people_url %}
-          <li>
-            <a href="{{ people_url }}"
-               class="inline-flex h-10 items-center gap-2 rounded-full px-2 min-[25rem]:px-[0.6875rem] text-sm font-medium {% if request.path == people_url %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
-               {% if request.path == people_url %}aria-current="page"{% endif %}>
-              {% include "components/icon.html" with name="table" class="text-lg/none" %}
-              <span class="sr-only min-[62rem]:not-sr-only">Personnes</span>
-            </a>
-          </li>
+          <li>{% include "components/nav_link.html" with href=people_url icon="table" label="Personnes" views="people" %}</li>
           {% url 'core:network' as network_url %}
           {# Mis en avant sur toutes les pages du réseau (entier ou centré) ; « page courante » sur le réseau entier. #}
-          <li>
-            {% with view=request.resolver_match.url_name %}
-            <a href="{{ network_url }}"
-               class="inline-flex h-10 items-center gap-2 rounded-full px-2 min-[25rem]:px-[0.6875rem] text-sm font-medium {% if view == 'network' or view == 'network_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
-               {% if request.path == network_url %}aria-current="page"{% endif %}>
-              {% include "components/icon.html" with name="hub" class="text-lg/none" %}
-              <span class="sr-only min-[62rem]:not-sr-only">Réseau</span>
-            </a>
-            {% endwith %}
-          </li>
-          {% url 'core:tree' as tree_url %}
-          {# Les vues de l'arbre, dans un menu comme les cartes. Depuis la page de l'arbre, les liens gardent la personne centrale, et son module (static/js/arbre/) change de vue sans recharger la page. #}
-          <li>
-            {% with view=request.resolver_match.url_name %}
-            <details class="relative" data-menu>
-              <summary class="flex h-10 cursor-pointer list-none items-center gap-2 rounded-full px-2 min-[25rem]:px-[0.6875rem] text-sm font-medium [&::-webkit-details-marker]:hidden {% if view == 'tree' or view == 'tree_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}">
-                {% include "components/icon.html" with name="account_tree" class="text-lg/none" %}
-                <span class="sr-only min-[62rem]:not-sr-only">Arbre</span>
-                {% include "components/icon.html" with name="arrow_drop_down" class="-mx-1 text-lg/none" %}
-              </summary>
-              <ul class="absolute right-0 top-full z-50 mt-1 flex w-48 flex-col rounded-xl border border-outline-variant glass p-1 shadow-md">
-                <li>
-                  <a href="{% if view == 'tree_person' %}{{ request.path }}{% else %}{{ tree_url }}{% endif %}" data-tree-view="arbre"
-                     class="flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-on-surface not-data-active:hover:bg-surface-container-high data-active:bg-secondary-container data-active:text-on-secondary-container"
-                     {% if view == 'tree' or view == 'tree_person' %}{% if request.GET.vue != 'eventail' %} data-active{% endif %}{% endif %}
-                     {% if request.path == tree_url and request.GET.vue != 'eventail' %} aria-current="page"{% endif %}>
-                    {% include "components/icon.html" with name="account_tree" class="text-lg/none" %}
-                    Arbre classique
-                  </a>
-                </li>
-                <li>
-                  <a href="{% if view == 'tree_person' %}{{ request.path }}{% else %}{{ tree_url }}{% endif %}?vue=eventail" data-tree-view="eventail"
-                     class="flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-on-surface not-data-active:hover:bg-surface-container-high data-active:bg-secondary-container data-active:text-on-secondary-container"
-                     {% if view == 'tree' or view == 'tree_person' %}{% if request.GET.vue == 'eventail' %} data-active{% endif %}{% endif %}
-                     {% if request.path == tree_url and request.GET.vue == 'eventail' %} aria-current="page"{% endif %}>
-                    {% include "components/icon.html" with name="donut_large" class="text-lg/none" %}
-                    Éventail
-                  </a>
-                </li>
-              </ul>
-            </details>
-            {% endwith %}
-          </li>
+          <li>{% include "components/nav_link.html" with href=network_url icon="hub" label="Réseau" views="network network_person" %}</li>
+          <li>{% include "nav/tree_menu.html" with icon="account_tree" label="Arbre" views="tree tree_person" %}</li>
           {% url 'core:timeline' as timeline_url %}
           {# Mis en avant sur toutes les pages de la frise ; « page courante » sur /frise/ (choix de la personne). #}
-          <li>
-            {% with view=request.resolver_match.url_name %}
-            <a href="{{ timeline_url }}"
-               class="inline-flex h-10 items-center gap-2 rounded-full px-2 min-[25rem]:px-[0.6875rem] text-sm font-medium {% if view == 'timeline' or view == 'timeline_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
-               {% if request.path == timeline_url %}aria-current="page"{% endif %}>
-              {% include "components/icon.html" with name="timeline" class="text-lg/none" %}
-              <span class="sr-only min-[62rem]:not-sr-only">Frise</span>
-            </a>
-            {% endwith %}
-          </li>
-          {% url 'core:map' as map_url %}
-          {% url 'core:migrations' as migrations_url %}
-          {# Les deux cartes, dans un menu (leurs fonds arrondis, en retrait, restent dans ses coins) ; mis en avant sur toutes leurs pages. Sans JavaScript, <details> s'ouvre et se ferme seul. #}
-          <li>
-            {% with view=request.resolver_match.url_name %}
-            <details class="relative" data-menu>
-              <summary class="flex h-10 cursor-pointer list-none items-center gap-2 rounded-full px-2 min-[25rem]:px-[0.6875rem] text-sm font-medium [&::-webkit-details-marker]:hidden {% if view == 'map' or view == 'map_person' or view == 'migrations' or view == 'migrations_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}">
-                {% include "components/icon.html" with name="map" class="text-lg/none" %}
-                <span class="sr-only min-[62rem]:not-sr-only">Cartes</span>
-                {% include "components/icon.html" with name="arrow_drop_down" class="-mx-1 text-lg/none" %}
-              </summary>
-              <ul class="absolute right-0 top-full z-50 mt-1 flex w-48 flex-col rounded-xl border border-outline-variant glass p-1 shadow-md">
-                <li>
-                  <a href="{{ map_url }}"
-                     class="flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium {% if view == 'map' or view == 'map_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface hover:bg-surface-container-high{% endif %}"
-                     {% if request.path == map_url %}aria-current="page"{% endif %}>
-                    {% include "components/icon.html" with name="location_on" class="text-lg/none" %}
-                    Lieux
-                  </a>
-                </li>
-                <li>
-                  <a href="{{ migrations_url }}"
-                     class="flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium {% if view == 'migrations' or view == 'migrations_person' %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface hover:bg-surface-container-high{% endif %}"
-                     {% if request.path == migrations_url %}aria-current="page"{% endif %}>
-                    {% include "components/icon.html" with name="route" class="text-lg/none" %}
-                    Migrations
-                  </a>
-                </li>
-              </ul>
-            </details>
-            {% endwith %}
-          </li>
-          <li>
-            <a href="{% url 'admin:index' %}"
-               class="inline-flex h-10 items-center gap-2 rounded-full px-2 min-[25rem]:px-[0.6875rem] text-sm font-medium text-on-surface-variant hover:bg-surface-container-high">
-              {% include "components/icon.html" with name="admin_panel_settings" class="text-lg/none" %}
-              <span class="sr-only min-[62rem]:not-sr-only">Administration</span>
-            </a>
-          </li>
+          <li>{% include "components/nav_link.html" with href=timeline_url icon="timeline" label="Frise" views="timeline timeline_person" %}</li>
+          <li>{% include "nav/maps_menu.html" with icon="map" label="Cartes" views="map map_person migrations migrations_person" %}</li>
+          {% url 'admin:index' as admin_url %}
+          <li>{% include "components/nav_link.html" with href=admin_url icon="admin_panel_settings" label="Administration" %}</li>
         </ul>
       </nav>
     </div>

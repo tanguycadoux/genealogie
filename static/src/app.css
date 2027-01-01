@@ -86,6 +86,22 @@
 }
 
 /*
+ * Carte de contenu inspirée de Material 3 : coins arrondis, bordure et fond un peu plus
+ * soutenu que la page. La marge intérieure et la disposition restent dans le gabarit.
+ */
+@utility card {
+  @apply rounded-xl border border-outline-variant bg-surface-container-low;
+}
+
+/*
+ * Bulle d'aide ou de légende du bloc en bas à gauche, au-dessus de son bouton : montrée au
+ * survol ou au focus (le conteneur porte « group ») ; sa largeur reste dans le gabarit.
+ */
+@utility help-bubble {
+  @apply glass scroll-inset invisible absolute bottom-full left-0 z-30 mb-1 max-h-[calc(100dvh-var(--dock-space,0px)-6rem)] overflow-y-auto rounded-xl border border-outline-variant p-3 shadow-md group-hover:visible group-focus-within:visible;
+}
+
+/*
  * Barre de défilement d'un élément aux coins arrondis (panneaux, listes déroulantes) :
  * fine, sans flèches et en retrait des coins, pour ne pas en déborder. Sans les
  * pseudo-éléments ::-webkit-scrollbar (Firefox), la barre fine du navigateur.

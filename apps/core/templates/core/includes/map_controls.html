@@ -5,12 +5,7 @@ toute la famille ; kinship, pour le bouton « Lien de parenté » (carte des lie
 {% endcomment %}
 {# Boîte des commandes, en haut à gauche ; sur petit écran, repliée en un bouton loupe. #}
 <div class="absolute left-3 top-3 z-20 flex max-h-[calc(100%-var(--dock-space,0px)-1.5rem)] max-w-[calc(100%-1.5rem)] flex-col gap-2 has-[[data-role=search-results]:not([hidden])]:z-25" data-role="controls" hidden>
-  <button type="button" data-role="toggle" aria-controls="carte-commandes" aria-expanded="false" aria-label="Recherche et réglages"
-          class="flex h-11 min-w-11 items-center justify-center gap-2 self-start rounded-full border border-outline-variant glass px-3 text-primary shadow-md sm:hidden">
-    {% include "components/icon.html" with name="search" class="text-xl/none" %}
-    {# Nom de la personne choisie, visible quand la boîte est repliée. #}
-    <span class="truncate text-sm font-medium text-on-surface empty:hidden" data-role="toggle-name">{% if subject %}{{ subject }}{% endif %}</span>
-  </button>
+  {% include "core/includes/box_toggle.html" with controls="carte-commandes" %}
   <div id="carte-commandes" data-role="box"
        class="glass-behind relative hidden min-h-0 w-96 max-w-full flex-col gap-2 rounded-2xl border border-outline-variant p-2 shadow-md sm:flex">
     <h1 class="{% if subject %}shrink-0 px-2 text-lg font-medium{% else %}sr-only{% endif %}" data-role="title">{% if subject %}{{ subject }}{% else %}Carte{% endif %}</h1>
@@ -35,13 +30,7 @@ toute la famille ; kinship, pour le bouton « Lien de parenté » (carte des lie
           </select>
         </div>
         <div class="flex min-w-0 flex-1 flex-col gap-1">
-          <p class="text-sm font-medium text-on-surface-variant">
-            <label for="carte-generations">Générations</label> :
-            <output for="carte-generations" data-role="generations-value">{% if mount.generations != "" %}{{ mount.generations }}{% else %}toutes{% endif %}</output>
-          </p>
-          <input type="range" id="carte-generations" min="{{ mount.min_generations }}" max="{{ mount.max_generations }}" step="1"
-                 value="{% if mount.generations != "" %}{{ mount.generations }}{% else %}{{ mount.max_generations }}{% endif %}" data-role="generations"
-                 class="h-10 w-full accent-primary">
+          {% include "components/range.html" with id="carte-generations" label="Générations" role="generations" min=mount.min_generations max=mount.max_generations value=mount.generations start=mount.max_generations empty_label="toutes" class="h-10" only %}
         </div>
       </div>
       <div class="flex flex-wrap gap-1 empty:hidden">

@@ -1,4 +1,0 @@
-{% comment %}
-Bouton réduit à son icône, dans la boîte de réglages de la frise. Paramètres : label (nom
-accessible et info-bulle), icon, type (facultatif, « button » par défaut).
-{% endcomment %}<button type="{{ type|default:'button' }}" aria-label="{{ label }}" title="{{ label }}" class="flex size-10 shrink-0 items-center justify-center rounded-full text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-40">{% include "components/icon.html" with name=icon class="text-xl/none" only %}</button>

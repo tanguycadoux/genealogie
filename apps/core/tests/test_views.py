@@ -613,3 +613,15 @@ def test_tree_page_offers_the_kinship_tool(client, family):
 
     for role in ("kinship-open", "panel-kinship", "kinship", "kinship-missing"):
         assert f'data-role="{role}"' in html
+
+
+def test_person_page_highlights_nothing_in_the_navigation(client):
+    # « person » est un morceau de « network_person » ou « tree_person » : les liens de la
+    # navigation comparent des noms d'URL entiers.
+    paul = Person.objects.create(given_names="Paul")
+
+    html = client.get(reverse("core:person", args=[paul.pk])).content.decode()
+
+    navigation = re.search(r"<nav .*?</nav>", html, re.S)[0]
+    # Restent les variantes « data-active: » du menu « Arbre », inactives ici.
+    assert not re.search(r"(?<!:)\bbg-secondary-container\b", navigation)
