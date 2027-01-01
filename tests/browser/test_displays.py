@@ -31,16 +31,10 @@ def graphs():
 
 
 def pages_and_sizes():
-    """Chaque page à chaque taille. L'arbre et l'éventail défilent encore dans une petite
-    fenêtre (#120) : l'échec y est attendu, et l'essai échouera le jour où ce sera corrigé,
-    pour rappeler de retirer cette exception."""
-    too_tall = pytest.mark.xfail(strict=True, reason="la page défile (#120)")
+    """Chaque page à chaque taille."""
     for name, path in {**GRAPHS, **MAPS}.items():
         for size in SIZES:
-            known = name in ("arbre", "eventail") and size.id != "bureau"
-            yield pytest.param(
-                path, *size.values, id=f"{name}-{size.id}", marks=[too_tall] if known else []
-            )
+            yield pytest.param(path, *size.values, id=f"{name}-{size.id}")
 
 
 def scrolls(page) -> bool:
@@ -156,6 +150,31 @@ def test_two_ctrl_clicks_tell_the_kinship(open_page, path):
 
     page.keyboard.press("Escape")
     expect(person(page, "Mère de Paul b")).to_have_css("opacity", "1")
+
+
+@pytest.mark.parametrize("zoomed", [False, True], ids=["intact", "zoome"])
+@pytest.mark.parametrize("path", [GRAPHS["arbre"], GRAPHS["eventail"]], ids=["arbre", "eventail"])
+def test_panel_does_not_hide_the_selected_person(open_page, path, zoomed):
+    """Le panneau est posé sur le dessin, recadré à côté, ou déplacé s'il a déjà été réglé."""
+    page = open_page(path, (1280, 590))
+    if zoomed:
+        show_all(page)
+        area = page.locator("[data-role=graph]").bounding_box()
+        page.mouse.move(area["x"] + area["width"] / 2, area["y"] + area["height"] / 2)
+        page.mouse.down()
+        page.mouse.move(area["x"] + area["width"] / 2 + 250, area["y"] + area["height"] / 2)
+        page.mouse.up()
+    # La personne la plus à droite : la première que le panneau couvrirait.
+    people = page.locator("[data-role=graph] [role=button]")
+    rightmost = max(people.all(), key=lambda item: item.locator(SYMBOL).first.bounding_box()["x"])
+    rightmost.focus()
+    page.keyboard.press("Enter")
+    panel = page.locator("[data-role=panel]")
+    expect(panel).to_be_visible()
+    page.wait_for_timeout(100)
+
+    box = rightmost.locator(SYMBOL).first.bounding_box()
+    assert box["x"] + box["width"] / 2 < panel.bounding_box()["x"]
 
 
 def test_map_marker_lists_the_events_of_the_place(open_page):

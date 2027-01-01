@@ -30,12 +30,19 @@ const DETAIL_SCALE = 0.9;
  *   `add` : avec Ctrl (ou Cmd), pour la choisir dans un lien de parenté ;
  * - `onCenter(person)` : double-clic sur une carte ;
  * - `onBackground()` : clic sur le fond du dessin.
- * `panelId` : identifiant du panneau que la sélection ouvre (aria-controls).
- * Renvoie { render, fit, focusRoot, select, showPath, focusPerson, destroy }.
+ * `panelId` : identifiant du panneau que la sélection ouvre (aria-controls) ; `panel` : ce
+ * panneau, posé sur le dessin, à côté duquel il est cadré, comme à côté de la boîte des
+ * commandes `controls`.
+ * Renvoie { render, fit, focusRoot, select, frame, showPath, focusPerson, destroy }.
  */
-export function createView(container, { tooltip, panelId, onSelect, onCenter, onBackground }) {
+export function createView(
+  container,
+  { tooltip, panelId, panel, controls, onSelect, onCenter, onBackground },
+) {
   const canvas = createCanvas(container, {
     tooltip,
+    controls,
+    panel,
     label: "Arbre généalogique",
     maxZoom: 4,
     onBackground,
@@ -47,6 +54,8 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
   const cardLayer = scene.append("g");
 
   let layout = null;
+  // La carte cliquée en dernier : d'une personne à plusieurs places, celle à garder visible.
+  let clickedCard = null;
   let cardSelection = cardLayer.selectAll("g");
 
   /** Lignes de l'info-bulle d'une carte : la personne, puis sa place dans l'arbre. */
@@ -129,7 +138,8 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
       .on("click", (event, card) => {
         // Le clic ne doit pas atteindre le fond, qui fermerait le panneau.
         event.stopPropagation();
-        canvas.touched = true;
+        canvas.clicked();
+        clickedCard = card.key;
         onSelect(card.person, { add: event.ctrlKey || event.metaKey });
       })
       .on("dblclick", (event, card) => {
@@ -243,18 +253,43 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
     if (layout) apply(canvas.centeredOn(DETAIL_SCALE), animate);
   }
 
+  /** Tout l'arbre dans la place libre, s'il y reste lisible ; sinon null. */
+  function wholeTransform() {
+    const { minX, maxX, minY, maxY } = layout.bounds;
+    const { scale, transform } = transformFor(minX, minY, maxX - minX, maxY - minY, 1);
+    return scale >= MIN_FIT_SCALE ? transform : null;
+  }
+
   /** Vue de départ : tout l'arbre s'il reste lisible, sinon la personne centrale. */
   function home(animate = true) {
     if (!layout) return;
-    const { minX, maxX, minY, maxY } = layout.bounds;
-    const { scale, transform } = transformFor(minX, minY, maxX - minX, maxY - minY, 1);
-    if (scale >= MIN_FIT_SCALE) apply(transform, animate);
+    const transform = wholeTransform();
+    if (transform) apply(transform, animate);
     else focusRoot(animate);
+  }
+
+  /**
+   * Le panneau vient de s'ouvrir, de changer ou de se fermer (`personId` : la personne
+   * sélectionnée, ou null). Tant qu'on n'a pas touché au dessin, il est recadré à côté ; un
+   * arbre trop grand pour être vu en entier, ou un dessin déjà réglé, n'est déplacé que si
+   * le panneau cache la personne.
+   */
+  function frame(personId) {
+    canvas.afterClick(() => {
+      const places = layout.cards.filter((card) => card.person.id === personId);
+      const card =
+        places.find((item) => item.key === clickedCard) ??
+        places.find((item) => !item.repeat) ??
+        places[0];
+      if (!canvas.touched && (!card || wholeTransform())) home();
+      else if (card) canvas.keepVisible(card.x, card.y);
+    });
   }
 
   /** Dessine une disposition (résultat de layoutTree), puis règle la vue de départ. */
   function render(next) {
     hideTooltip();
+    canvas.cancelFraming();
     layout = next;
     canvas.touched = false;
     drawLinks();
@@ -297,6 +332,8 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
       highlighted.classed(ON_PATH, true).attr("stroke-width", 3.5).raise();
     }
     if (path === null) return;
+    // Le cadrage du chemin l'emporte sur celui de la sélection.
+    canvas.cancelFraming();
     const cards = layout.cards.filter((card) => has(card.person.id));
     if (!cards.length) return;
     canvas.touched = true;
@@ -320,14 +357,17 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
   return {
     render,
     fit: () => {
+      canvas.cancelFraming();
       canvas.touched = true;
       fit();
     },
     focusRoot: () => {
+      canvas.cancelFraming();
       canvas.touched = true;
       focusRoot();
     },
     select,
+    frame,
     showPath,
     focusPerson,
     destroy: canvas.destroy,

@@ -9,6 +9,9 @@ import { createTooltip } from "./tooltip.js";
 
 const d3 = globalThis.d3;
 
+// Délai du double-clic (ms), pendant lequel le dessin ne bouge pas sous le pointeur.
+const DOUBLE_CLICK = 500;
+
 /** Vrai si la personne a demandé moins d'animations (réglage du système). */
 export function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -31,6 +34,9 @@ export function fitText(element, width) {
  * le panneau de la personne, s'ils sont posés sur le dessin, qui se cadre alors à côté ;
  * `onBackground()` : clic sur le fond ; `onHome()` : la zone a changé de taille sans qu'on
  * ait touché au dessin, à réajuster ; `onZoom(échelle)`, facultatif.
+ *
+ * L'affichage met `touched` à vrai quand la personne a choisi ce qu'elle regarde (zoom,
+ * déplacement, « Tout voir »…), et appelle `clicked()` à chaque clic sur une personne.
  */
 export function createCanvas(
   container,
@@ -50,6 +56,23 @@ export function createCanvas(
   // bouge sous le pointeur (entre les deux clics d'un double-clic, par exemple).
   const { hide, onPointerEnter, onFocus } = createTooltip(container, tooltip);
   const canvas = { svg, scene, touched: false, hideTooltip: hide, onPointerEnter, onFocus };
+  let clickedAt = -Infinity;
+  let framing = null;
+  canvas.clicked = () => {
+    clickedAt = performance.now();
+  };
+  /** Annule un cadrage en attente (afterClick). */
+  canvas.cancelFraming = () => clearTimeout(framing);
+  /**
+   * Appelle `frame()`, qui déplace le dessin : tout de suite, ou, après un clic sur une
+   * personne, une fois passé le délai d'un double-clic.
+   */
+  canvas.afterClick = (frame) => {
+    canvas.cancelFraming();
+    const wait = clickedAt + DOUBLE_CLICK - performance.now();
+    if (wait > 0) framing = setTimeout(frame, wait);
+    else frame();
+  };
   const observer = new ResizeObserver(() => {
     if (!canvas.touched) onHome();
   });
@@ -135,6 +158,7 @@ export function createCanvas(
   /** Retire le dessin (changement de vue). */
   canvas.destroy = () => {
     observer.disconnect();
+    canvas.cancelFraming();
     canvas.hideTooltip();
     svg.remove();
   };

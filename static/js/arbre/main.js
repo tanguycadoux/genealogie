@@ -25,6 +25,7 @@
 // Les positions sont calculées (layout.js) à chaque chargement : rien n'est enregistré.
 
 import { ApiError, getJSON, urlFor } from "../shared/api.js";
+import { setUpBox } from "../shared/box.js";
 import { createKinshipTool, readKinship, writeKinship } from "../shared/kinship.js";
 import { lifeDates } from "../shared/people.js";
 import { setUpSearch } from "../shared/search.js";
@@ -67,8 +68,10 @@ function start(mount) {
   const ui = {
     title: role("title"),
     dates: role("dates"),
-    personLink: role("person-link"),
     controls: role("controls"),
+    toggle: role("toggle"),
+    toggleName: role("toggle-name"),
+    box: role("box"),
     status: role("status"),
     graph: role("graph"),
     tooltip: role("tooltip"),
@@ -94,11 +97,9 @@ function start(mount) {
   };
   if (!ui.graph || !ui.tooltip) return;
 
-  // Ce qui n'a de sens qu'avec JavaScript est caché par la page : on le montre. Le lien
-  // vers la fiche de la personne centrale ne sert que sans JavaScript : le panneau le
-  // remplace (un seul « Ouvrir la fiche » à l'écran).
+  // Ce qui n'a de sens qu'avec JavaScript est caché par la page : on le montre.
   ui.controls?.removeAttribute("hidden");
-  if (ui.personLink) ui.personLink.hidden = true;
+  const openBox = setUpBox(ui.toggle, ui.box, () => ui.searchInput?.focus());
 
   // État affiché : la personne centrale (null : aucune, il faut en choisir une), les
   // générations d'ascendants et de descendants (null : défaut de l'API), la fratrie, et
@@ -130,6 +131,8 @@ function start(mount) {
   const callbacks = {
     tooltip: ui.tooltip,
     panelId: ui.panel?.id,
+    panel: ui.panel,
+    controls: ui.box,
     onSelect: (person, { add }) => choose(person, add),
     onCenter: center,
     // Un clic dans le vide efface tout : la sélection et le lien de parenté. Sauf quand
@@ -321,6 +324,7 @@ function start(mount) {
       view?.select(null);
       if (kinship?.isOpen()) panel?.showBlank();
       else panel?.hide();
+      view?.frame(null);
       return;
     }
     view?.select(person.person.id);
@@ -332,6 +336,8 @@ function start(mount) {
       others: person.others,
       focus,
     });
+    // Le panneau, posé sur le dessin, ne doit pas cacher la personne.
+    view.frame(person.person.id);
   }
 
   /** Met en évidence le chemin de parenté de l'outil sur l'arbre affiché (ou le retire). */
@@ -386,6 +392,8 @@ function start(mount) {
     const root = tree?.persons.find((person) => person.id === tree.root) ?? null;
     const title = root ? `Arbre · ${root.display_name}` : "Arbre";
     if (ui.title) ui.title.textContent = title;
+    // Sur petit écran, le nom reste lisible sur le bouton de la boîte repliée.
+    if (ui.toggleName) ui.toggleName.textContent = root?.display_name ?? "";
     if (ui.dates) ui.dates.textContent = root ? lifeDates(root) : "";
     document.title = `${title}${titleSuffix}`;
     const fan = state.view === FAN;
@@ -450,6 +458,8 @@ function start(mount) {
       panel?.hide();
       showHeader();
       setStatus("Choisissez une personne pour afficher son arbre.");
+      // La recherche est le seul geste possible : la boîte est ouverte, même sur téléphone.
+      openBox(true);
       ui.searchInput?.focus();
       return;
     }
@@ -482,6 +492,8 @@ function start(mount) {
       ui.graph.hidden = false;
       if (ui.help) ui.help.hidden = false;
       useView(current.view);
+      // Un panneau resté de l'arbre précédent fausserait le cadrage.
+      if (state.selection === null && !kinship?.isOpen()) panel?.hide();
       view.render(layout);
       // Le chemin de parenté reprend sa place sur le nouvel arbre.
       showKinship();
@@ -550,6 +562,7 @@ function start(mount) {
   ui.root?.addEventListener("click", () => view?.focusRoot());
   ui.fit?.addEventListener("click", () => view?.fit());
   ui.kinshipOpen?.addEventListener("click", () => {
+    openBox(false);
     if (!kinship || kinship.isOpen()) return;
     const person = state.selection !== null ? card(state.selection)?.person : null;
     // L'outil s'ouvre dans le panneau : avec la personne sélectionnée en premier, s'il y en a une.
@@ -560,7 +573,10 @@ function start(mount) {
     }
   });
 
-  setUpSearch(config, ui, (person) => navigate({ ...state, person: person.id, selection: null }));
+  setUpSearch(config, ui, (person) => {
+    openBox(false);
+    navigate({ ...state, person: person.id, selection: null });
+  });
 
   history.replaceState(state, "", location.href);
   updateViewLinks();
