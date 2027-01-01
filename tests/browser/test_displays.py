@@ -66,7 +66,7 @@ def symbol(page, name):
     return person(page, name).locator(SYMBOL).first
 
 
-@pytest.mark.parametrize(("path", "size"), pages_and_sizes())
+@pytest.mark.parametrize(("path", "size"), list(pages_and_sizes()))
 def test_page_fits_in_the_window(open_page, path, size):
     page = open_page(path, size)
     expect(page.locator("[data-role=graph], [data-role=map]").first).to_be_visible()
