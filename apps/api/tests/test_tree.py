@@ -2,7 +2,7 @@
 
 import pytest
 
-from apps.api.api import MAX_ANCESTORS, MAX_GENERATIONS
+from apps.genealogy.limits import MAX_ANCESTORS, MAX_GENERATIONS
 from apps.genealogy.models import Event, Filiation, Person, Place, Union
 
 pytestmark = pytest.mark.django_db

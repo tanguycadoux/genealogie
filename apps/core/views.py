@@ -22,37 +22,30 @@ from apps.documents import services as document_services
 from apps.documents import thumbnails
 from apps.documents.files import CONTENT_TYPES, thumbnail_name
 from apps.documents.models import Document, DocumentPerson
-from apps.genealogy import services
+from apps.genealogy import limits, services
 from apps.genealogy.models import Event, Person
+from apps.layouts.services import MAX_BATCH
 
 # Nombre de résultats affichés par la recherche ; au-delà, on invite à préciser.
 SEARCH_LIMIT = 50
 # Longueur maximale prise en compte dans le texte cherché.
 QUERY_MAX_LENGTH = 200
-# Degrés proposés par le graphe en réseau (l'API en accepte de 0 à 10 ; 0, la personne
-# seule, n'a pas d'intérêt pour un graphe).
-NETWORK_MIN_DEGREES = 1
-NETWORK_MAX_DEGREES = 10
-# Générations d'ascendants et de descendants proposées par l'arbre (bornes de l'API).
-TREE_MIN_GENERATIONS = 0
-TREE_MAX_GENERATIONS = 10
+# Réglages des affichages : les maximums et les valeurs par défaut sont ceux de
+# apps.genealogy.limits, que l'API applique aussi. Seuls les minimums sont propres aux pages.
+# Degrés du graphe en réseau : 0, la personne seule, n'a pas d'intérêt pour un graphe.
+MIN_DEGREES = 1
+# Générations de l'arbre, de la frise et de la carte.
+MIN_GENERATIONS = 0
 # Valeurs de ``?fratrie=`` : la fratrie de la personne centrale est montrée par défaut.
 TREE_SIBLINGS = {"oui": True, "non": False}
 #: Vues de la page de l'arbre (``?vue=``) : la première par défaut.
 TREE_VIEWS = ("arbre", "eventail")
 #: Rayons de l'éventail (``?rayon=``) : le premier par défaut.
 FAN_RADII = ("generation", "naissance")
-#: Anneaux de l'éventail (``?generations=`` ; au plus : la limite des ascendants de l'API).
+#: Anneaux de l'éventail (``?generations=``), au moins.
 FAN_MIN_GENERATIONS = 1
-FAN_MAX_GENERATIONS = 50
-# Générations d'ascendants et de descendants proposées par la frise (bornes de l'API).
-TIMELINE_MIN_GENERATIONS = 0
-TIMELINE_MAX_GENERATIONS = 10
 # Valeurs de ``?conjoints=`` : les conjoints sont montrés par défaut.
 TIMELINE_PARTNERS = {"oui": True, "non": False}
-# Générations proposées par la carte centrée sur une personne (bornes de l'API).
-MAP_MIN_GENERATIONS = 0
-MAP_MAX_GENERATIONS = 10
 # Valeurs de ``?branche=`` ; absente : les deux branches.
 MAP_BRANCHES = ("ascendants", "descendants")
 # Fond de carte : les tuiles d'OpenStreetMap, seule ressource que le navigateur demande
@@ -306,6 +299,17 @@ def _bounded_int(value: str, low: int, high: int) -> int | None:
     return number if low <= number <= high else None
 
 
+def _setting(request, name: str, low: int, high: int) -> int | str:
+    """Réglage d'un affichage lu dans l'adresse, pour un attribut ``data-*`` ; vide s'il est
+    absent, invalide ou hors bornes."""
+    value = _bounded_int(request.GET.get(name, ""), low, high)
+    return "" if value is None else value
+
+
+def _generations(request, name: str) -> int | str:
+    return _setting(request, name, MIN_GENERATIONS, limits.MAX_GENERATIONS)
+
+
 def _url_template(name: str) -> str:
     """URL d'une page par personne, avec ``{id}`` à la place de l'identifiant :
     « /personnes/{id}/ »."""
@@ -336,17 +340,15 @@ def network(request, person_id=None):
         "api": reverse("api-v1:network"),
         "search": reverse("api-v1:search"),
         "person": subject.pk if subject else "",
-        "degrees": _bounded_int(
-            request.GET.get("degres", ""), NETWORK_MIN_DEGREES, NETWORK_MAX_DEGREES
-        )
-        or "",
-        "min_degrees": NETWORK_MIN_DEGREES,
-        "max_degrees": NETWORK_MAX_DEGREES,
+        "degrees": _setting(request, "degres", MIN_DEGREES, limits.MAX_DEGREES),
+        "min_degrees": MIN_DEGREES,
+        "max_degrees": limits.MAX_DEGREES,
         # Gabarits d'URL : le module remplace {id} par l'identifiant d'une personne.
         "person_url": _url_template("core:person"),
         "page_url": _url_template("core:network_person"),
         "whole_url": reverse("core:network"),
         "positions": reverse("api-v1:save_network_positions"),
+        "positions_limit": MAX_BATCH,
         "kinship": _kinship_url_template(),
         "person_api": _url_template("api-v1:person"),
     }
@@ -368,29 +370,23 @@ def tree(request, person_id=None):
     subject = None
     if person_id is not None:
         subject = get_object_or_404(Person.objects.with_main_events(), pk=person_id)
-
-    def generations(name):
-        value = _bounded_int(request.GET.get(name, ""), TREE_MIN_GENERATIONS, TREE_MAX_GENERATIONS)
-        return "" if value is None else value
-
     siblings = TREE_SIBLINGS.get(request.GET.get("fratrie", ""), True)
     view = request.GET.get("vue", "")
-    rings = _bounded_int(
-        request.GET.get("generations", ""), FAN_MIN_GENERATIONS, FAN_MAX_GENERATIONS
-    )
     radius = request.GET.get("rayon", "")
     mount = {
         "radius": radius if radius in FAN_RADII else FAN_RADII[0],
         "view": view if view in TREE_VIEWS else TREE_VIEWS[0],
-        "generations": "" if rings is None else rings,
+        "generations": _setting(request, "generations", FAN_MIN_GENERATIONS, limits.MAX_ANCESTORS),
+        # L'éventail demande tous les ancêtres : le plus que l'API accepte.
+        "all_ancestors": limits.MAX_ANCESTORS,
         "api": _url_template("api-v1:tree"),
         "search": reverse("api-v1:search"),
         "person": subject.pk if subject else "",
-        "ancestors": generations("ascendants"),
-        "descendants": generations("descendants"),
+        "ancestors": _generations(request, "ascendants"),
+        "descendants": _generations(request, "descendants"),
         "siblings": "oui" if siblings else "non",
-        "min_generations": TREE_MIN_GENERATIONS,
-        "max_generations": TREE_MAX_GENERATIONS,
+        "min_generations": MIN_GENERATIONS,
+        "max_generations": limits.MAX_GENERATIONS,
         # Gabarits d'URL : le module remplace {id} par l'identifiant d'une personne.
         "person_url": _url_template("core:person"),
         "page_url": _url_template("core:tree_person"),
@@ -415,23 +411,18 @@ def timeline(request, person_id=None):
     subject = None
     if person_id is not None:
         subject = get_object_or_404(Person.objects.with_main_events(), pk=person_id)
-
-    def generations(name):
-        value = _bounded_int(
-            request.GET.get(name, ""), TIMELINE_MIN_GENERATIONS, TIMELINE_MAX_GENERATIONS
-        )
-        return "" if value is None else value
-
     partners = TIMELINE_PARTNERS.get(request.GET.get("conjoints", ""), True)
     mount = {
         "api": _url_template("api-v1:timeline"),
         "search": reverse("api-v1:search"),
         "person": subject.pk if subject else "",
-        "ancestors": generations("ascendants"),
-        "descendants": generations("descendants"),
+        "ancestors": _generations(request, "ascendants"),
+        "descendants": _generations(request, "descendants"),
         "partners": "oui" if partners else "non",
-        "min_generations": TIMELINE_MIN_GENERATIONS,
-        "max_generations": TIMELINE_MAX_GENERATIONS,
+        # Quand l'adresse n'en précise pas : comme l'arbre (l'API, elle, n'en donne aucun).
+        "default_ancestors": limits.DEFAULT_GENERATIONS,
+        "min_generations": MIN_GENERATIONS,
+        "max_generations": limits.MAX_GENERATIONS,
         # Gabarits d'URL : le module remplace {id} par l'identifiant d'une personne.
         "person_url": _url_template("core:person"),
         "page_url": _url_template("core:timeline_person"),
@@ -453,17 +444,14 @@ def _map_context(request, person_id, api_page: str, whole_page: str):
     if person_id is not None:
         subject = get_object_or_404(Person.objects.with_main_events(), pk=person_id)
     branch = request.GET.get("branche", "")
-    generations = _bounded_int(
-        request.GET.get("generations", ""), MAP_MIN_GENERATIONS, MAP_MAX_GENERATIONS
-    )
     mount = {
         "api": reverse("api-v1:event_map"),
         "search": reverse("api-v1:search"),
         "person": subject.pk if subject else "",
         "branch": branch if branch in MAP_BRANCHES else "",
-        "generations": "" if generations is None else generations,
-        "min_generations": MAP_MIN_GENERATIONS,
-        "max_generations": MAP_MAX_GENERATIONS,
+        "generations": _generations(request, "generations"),
+        "min_generations": MIN_GENERATIONS,
+        "max_generations": limits.MAX_GENERATIONS,
         "tiles": MAP_TILES_URL,
         # Gabarits d'URL : le module remplace {id} par l'identifiant d'une personne.
         "person_url": _url_template("core:person"),
@@ -482,6 +470,8 @@ def event_map(request, person_id=None):
     l'API.
     """
     context = _map_context(request, person_id, "core:map_person", "core:map")
+    # Le chemin de parenté cherche les lieux de toute la base : le plus que l'API accepte.
+    context["mount"]["path_event_limit"] = limits.MAX_MAP_EVENTS
     context["mount"]["kinship"] = _kinship_url_template()
     context["mount"]["person_api"] = _url_template("api-v1:person")
     return render(request, "core/map.html", context)
