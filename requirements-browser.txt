@@ -1,0 +1,5 @@
+-r requirements-dev.txt
+
+# Essais des affichages dans un vrai navigateur (tests/browser/), lancés à part. Installer
+# ensuite le navigateur : playwright install chromium
+playwright~=1.66.1
