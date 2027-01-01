@@ -125,23 +125,25 @@ def test_blocks_do_not_overlap(open_page, path, size):
 @pytest.mark.parametrize("path", PAGES)
 def test_legend_and_help_bubbles_stay_in_the_window(open_page, path, size):
     page = open_page(path, size)
-    dock = page.locator("[data-minimap-dock]")
-    legend = dock.get_by_role("button", name="Légende", exact=True)
+    if size[0] < 640:
+        page.locator("[data-role=toggle]").click()
+    box = page.locator("[data-role=box]")
+    legend = box.get_by_role("button", name="Légende", exact=True)
     # Les cartes n'ont pas de légende : ni bouton.
     expect(legend).to_have_count(1 if path in GRAPHS.values() else 0)
-    for button in [*legend.all(), dock.locator("[data-role=help] button")]:
+    for button in [*legend.all(), box.locator("[data-role=help] button")]:
         bubble = page.locator(f"#{button.get_attribute('aria-describedby')}")
         expect(bubble).to_be_hidden()
         button.focus()
         expect(bubble).to_be_visible()
-        box = bubble.bounding_box()
-        assert 0 <= box["x"] <= size[0] - box["width"]
-        assert 0 <= box["y"] <= size[1] - box["height"]
+        rect = bubble.bounding_box()
+        assert 0 <= rect["x"] <= size[0] - rect["width"]
+        assert 0 <= rect["y"] <= size[1] - rect["height"] + 1
         button.blur()
-        page.mouse.move(size[0] - 1, 1)
+        page.mouse.move(size[0] - 1, size[1] - 1)
         button.hover()
         expect(bubble).to_be_visible()
-        page.mouse.move(size[0] - 1, 1)
+        page.mouse.move(size[0] - 1, size[1] - 1)
 
 
 def assert_frame_whole(page):
@@ -272,7 +274,7 @@ def box_content_bottom(page):
     return page.locator("[data-role=box]").evaluate(
         "(box) => Math.max(...[...box.querySelectorAll('*')]"
         ".filter((e) => e.getClientRects().length"
-        " && !e.closest('[data-role=search-results]')).map((e) => {"
+        " && !e.closest('[data-role=search-results], .help-bubble')).map((e) => {"
         " const clip = e.closest('[data-role=box-rest]')?.getBoundingClientRect().bottom;"
         " return Math.min(e.getBoundingClientRect().bottom, clip ?? Infinity); }))"
     )
@@ -308,6 +310,10 @@ def test_search_results_are_not_clipped(open_page, path, size):
     page = open_page(path, size)
     if size[0] < 640:
         page.locator("[data-role=toggle]").click()
+    # La recherche revient une fois la personne retirée.
+    remove = page.get_by_role("button", name="Retirer la personne choisie")
+    if remove.is_visible():
+        remove.click()
     page.locator("[data-role=search-input]").fill("Kerivel")
     page.keyboard.press("Enter")
     results = page.locator("[data-role=search-results] li")

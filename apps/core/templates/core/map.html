@@ -55,37 +55,16 @@
 {% endblock %}
 
 {% block display %}
-  {# Les commandes et le décompte sont posés sur la carte, qui commence sous l'en-tête. #}
+  {# Les commandes sont posées sur la carte, qui commence sous l'en-tête. #}
   <div class="relative flex min-h-[18rem] flex-1 flex-col">
     {# isolate : les plans de Leaflet (z-index élevés) restent sous ce qui est posé sur la carte. #}
     <div class="isolate flex-1 overflow-hidden bg-surface-container-low" data-role="map" hidden></div>
 
-    {% include "core/includes/map_controls.html" with whole_label="Tous les lieux" kinship=True %}
+    {% include "core/includes/map_controls.html" with page="Carte" help="core/includes/map_help.html" kinship=True %}
 
-    {# Bloc du bas à gauche : vue d'ensemble et zoom, puis décompte et aide. #}
-    <div data-minimap-dock class="glass-behind absolute bottom-3 left-3 z-20 flex w-64 max-w-[calc(100%-1.5rem)] flex-col gap-1 rounded-2xl border border-outline-variant p-1 text-sm text-on-surface-variant shadow-md">
+    {# Bloc du bas à gauche : vue d'ensemble et zoom. #}
+    <div data-minimap-dock class="glass-behind absolute bottom-3 left-3 z-20 w-64 max-w-[calc(100%-1.5rem)] rounded-2xl border border-outline-variant p-1 shadow-md has-[>[data-role=minimap][hidden]]:hidden">
       {% include "core/includes/minimap.html" only %}
-      <div class="flex items-center gap-1 pl-2">
-      <div class="min-w-0 flex-1">
-        <p data-role="status" role="status" aria-live="polite"></p>
-        <p class="text-error" data-role="tiles-status" role="status" hidden>
-          Le fond de carte ne se charge pas (pas de connexion à Internet ?) ; les lieux restent affichés.
-        </p>
-      </div>
-      {# Aide de la carte, montrée au survol du (?) ou quand il a le focus (clic, toucher, Tab). #}
-      <div class="group shrink-0" data-role="help" hidden>
-        {% include "components/help_button.html" with label="Aide sur la carte" describedby="carte-aide" only %}
-        <div id="carte-aide" role="tooltip"
-           class="help-bubble w-80 max-w-[calc(100vw-1.5rem)]">
-          Chaque marqueur porte le nombre d'événements d'un lieu ; les lieux proches sont regroupés
-          (cliquez sur un groupe pour zoomer). Un marqueur clair à bord en tirets est un lieu sans
-          coordonnées précises, placé sur le lieu qui l'englobe. Cliquez sur un marqueur (ou Entrée
-          au clavier) pour voir ses événements et leurs personnes. « Lien de parenté » montre les
-          lieux des personnes qui en relient deux ; le bouton en forme de chemin à côté d'un nom choisit
-          la première, Ctrl+clic (Cmd sur Mac) sur lui la seconde. Un clic sur le fond ferme tout.
-        </div>
-      </div>
-      </div>
     </div>
   </div>
 

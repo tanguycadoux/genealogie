@@ -2,18 +2,18 @@
 {% load fiche %}
 {% comment %}
 Cadre commun au réseau, à l'arbre (et son éventail) et à la frise : le dessin et son
-info-bulle, la boîte des commandes repliable, le bloc du bas à gauche (vue d'ensemble,
-décompte, légende et aide) et le panneau de la personne sélectionnée.
+info-bulle, la boîte des commandes repliable (titre, réglages, décompte,
+légende et aide), la vue d'ensemble en bas à gauche et le panneau de la personne sélectionnée.
 
 Un gabarit qui l'étend pose, autour du bloc display, la variable prefix (préfixe des
-identifiants : « arbre ») et center_label (bouton du panneau) :
-  {% block display %}{% with prefix="arbre" center_label="Centrer l'arbre ici" %}{{ block.super }}{% endwith %}{% endblock %}
+identifiants : « arbre »), center_label (bouton du panneau) et empty_title (titre sans
+personne) :
+  {% block display %}{% with prefix="arbre" center_label="Centrer l'arbre ici" empty_title="Arbre" %}{{ block.super }}{% endwith %}{% endblock %}
 
 La frise, dont l'axe des années occupe le bord gauche, pose aussi position (place de la
 boîte et du bloc) et toggle_class (bouton loupe).
 
-Blocs : box_width, box_title, search, settings (la boîte) ; status, legend_width, legend,
-help (le bloc du bas) ; panel_place, panel_links, panel_details, panel_extra (le panneau).
+Blocs : search, settings, status, legend_width, legend, help (la boîte) ; panel_place, panel_links, panel_details, panel_extra (le panneau).
 {% endcomment %}
 
 {% block noscript_links %}
@@ -32,42 +32,41 @@ help (le bloc du bas) ; panel_place, panel_links, panel_details, panel_extra (le
   </div>
 
   {# Boîte des commandes, en haut à gauche ; sur petit écran, repliée en un bouton loupe. #}
-  <div class="absolute {{ position|default:'left-3 max-w-[calc(100%-1.5rem)]' }} top-3 z-20 flex max-h-[calc(100%-var(--dock-space,0px)-1.5rem)] flex-col gap-2 has-[[data-role=search-results]:not([hidden])]:z-25" data-role="controls" hidden>
+  <div class="absolute {{ position|default:'left-3 max-w-[calc(100%-1.5rem)]' }} top-3 z-20 has-[.group:focus-within]:z-35 has-[.group:hover]:z-35 flex max-h-[calc(100%-var(--dock-space,0px)-1.5rem)] flex-col gap-2 has-[[data-role=search-results]:not([hidden])]:z-25" data-role="controls" hidden>
     {% include "core/includes/box_toggle.html" with controls=prefix|add:"-commandes" class=toggle_class %}
     <div id="{{ prefix }}-commandes" data-role="box"
-         class="glass-behind relative hidden min-h-0 {% block box_width %}w-80{% endblock %} max-w-full flex-col gap-2 rounded-2xl border border-outline-variant p-2 shadow-md sm:flex">
-      <div class="shrink-0 px-2">
-        <h1 class="text-lg font-medium" data-role="title">{% block box_title %}{% endblock %}</h1>
-        <p class="text-sm text-on-surface-variant empty:hidden" data-role="dates">{% if subject %}{{ subject|lifespan }}{% endif %}</p>
-      </div>
+         class="glass-behind relative hidden min-h-0 w-80 max-w-full flex-col gap-2 rounded-2xl border border-outline-variant p-2 shadow-md roomy:flex">
+      {% firstof subject empty_title as title %}
+      {% include "core/includes/subject_header.html" with title=title subject=subject only %}
       {% block search %}{% endblock %}
       {# Faute de place, ce qui suit la recherche défile ; ses résultats ne sont pas rognés. #}
       <div class="-m-0.5 flex min-h-0 flex-col gap-2 overflow-y-auto scroll-inset p-0.5" data-role="box-rest">
         {% block settings %}{% endblock %}
       </div>
-    </div>
-  </div>
-
-  {# Bloc du bas à gauche : vue d'ensemble et zoom, puis décompte, légende et aide. #}
-  <div data-minimap-dock class="glass-behind absolute bottom-3 {{ position|default:'left-3 max-w-[calc(100%-1.5rem)]' }} z-20 flex w-64 flex-col gap-1 rounded-2xl border border-outline-variant p-1 text-sm text-on-surface-variant shadow-md">
-    {% include "core/includes/minimap.html" only %}
-    <div class="flex flex-wrap items-center gap-x-1 px-2">
-      {% block status %}<p class="flex-auto" data-role="status" role="status" aria-live="polite"></p>{% endblock %}
-      <div class="ml-auto flex items-center gap-1">
-        {# Légende et aide, montrées au survol de leur bouton ou quand il a le focus (clic, toucher, Tab). #}
-        <div class="group shrink-0">
-          <button type="button" aria-describedby="{{ prefix }}-legende"
-                  class="flex h-8 items-center rounded-full px-2 font-medium text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary">Légende</button>
-          <div id="{{ prefix }}-legende" role="tooltip"
-               class="help-bubble {% block legend_width %}w-72 max-w-[calc(100vw-1.5rem)]{% endblock %} flex flex-col gap-2 text-xs">
-            {% block legend %}{% endblock %}
+      {# Décompte, légende et aide. #}
+      <div class="relative flex shrink-0 flex-wrap items-center gap-x-1 border-t border-outline-variant px-2 pt-1 text-sm text-on-surface-variant">
+        {% block status %}<p class="flex-auto" data-role="status" role="status" aria-live="polite"></p>{% endblock %}
+        <div class="ml-auto flex items-center gap-1">
+          {# Légende et aide, montrées au survol de leur bouton ou quand il a le focus (clic, toucher, Tab). #}
+          <div class="group shrink-0">
+            <button type="button" aria-describedby="{{ prefix }}-legende"
+                    class="flex h-8 items-center rounded-full px-2 font-medium text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary">Légende</button>
+            <div id="{{ prefix }}-legende" role="tooltip"
+                 class="help-bubble {% block legend_width %}w-72 max-w-[calc(100vw-1.5rem)]{% endblock %} flex flex-col gap-2 text-xs">
+              {% block legend %}{% endblock %}
+            </div>
           </div>
-        </div>
-        <div class="group shrink-0" data-role="help" hidden>
-          {% block help %}{% endblock %}
+          <div class="group shrink-0" data-role="help" hidden>
+            {% block help %}{% endblock %}
+          </div>
         </div>
       </div>
     </div>
+  </div>
+
+  {# Bloc du bas à gauche : vue d'ensemble et zoom. #}
+  <div data-minimap-dock class="glass-behind absolute bottom-3 {{ position|default:'left-3 max-w-[calc(100%-1.5rem)]' }} z-20 w-64 rounded-2xl border border-outline-variant p-1 shadow-md has-[>[data-role=minimap][hidden]]:hidden">
+    {% include "core/includes/minimap.html" only %}
   </div>
 
   {% comment %}

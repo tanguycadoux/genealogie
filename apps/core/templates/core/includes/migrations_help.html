@@ -1,0 +1,13 @@
+{% include "components/help_button.html" with label="Aide sur les migrations" describedby="migrations-aide" only %}
+<div id="migrations-aide" role="tooltip"
+class="help-bubble w-80 max-w-[calc(100vw-1.5rem)]">
+  Chaque flèche relie deux lieux successifs d'une personne (naissance, mariage, résidences,
+  décès) ; elle est d'autant plus épaisse que les déplacements sont nombreux, et les survoler
+  dit qui et quand. Sans année choisie, chaque marqueur compte les personnes passées par ce
+  lieu. Avec une année, il compte les personnes en vie qui s'y trouvent alors (dernier lieu
+  connu), et les déplacements des dix années précédentes sont mis en évidence. Sans décès
+  connu, une personne est montrée jusqu'à ses 100 ans. Une flèche en tirets va du dernier lieu
+  connu d'un parent au lieu de naissance de son enfant (indicatif si la naissance n'est pas
+  datée). Les personnes sans aucune date ne sont
+  montrées que sur toute la période.
+</div>

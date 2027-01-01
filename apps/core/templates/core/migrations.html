@@ -35,18 +35,17 @@
 {% endblock %}
 
 {% block display %}
-  {# Les commandes et le décompte sont posés sur la carte, qui commence sous l'en-tête. #}
+  {# Les commandes sont posées sur la carte, qui commence sous l'en-tête. #}
   <div class="relative flex min-h-[18rem] flex-1 flex-col">
     {# isolate : les plans de Leaflet (z-index élevés) restent sous ce qui est posé sur la carte. #}
     <div class="isolate flex-1 overflow-hidden bg-surface-container-low" data-role="map" hidden></div>
 
-    {% include "core/includes/map_controls.html" with whole_label="Toute la famille" %}
+    {% include "core/includes/map_controls.html" with page="Migrations" help="core/includes/migrations_help.html" filiations=True %}
 
-    {# Bloc du bas à gauche : vue d'ensemble et zoom, puis barre des années, décompte et aide. #}
-    <div data-minimap-dock class="glass-behind absolute bottom-3 left-3 z-20 flex w-80 max-w-[calc(100%-1.5rem)] flex-col gap-1 rounded-2xl border border-outline-variant p-1 text-sm text-on-surface-variant shadow-md">
+    {# Bloc du bas à gauche : vue d'ensemble et zoom, puis la barre des années. #}
+    <div data-minimap-dock class="glass-behind absolute bottom-3 left-3 z-20 flex w-80 max-w-[calc(100%-1.5rem)] flex-col gap-1 rounded-2xl border border-outline-variant p-1 text-sm text-on-surface-variant shadow-md [&:not(:has([data-role=minimap]:not([hidden]),[data-role=timebar]:not([hidden])))]:hidden">
       {% include "core/includes/minimap.html" only %}
-      <div class="flex flex-col gap-1 px-1">
-      <div class="flex flex-wrap items-center gap-x-3" data-role="timebar" hidden>
+      <div class="flex flex-wrap items-center gap-x-3 px-1" data-role="timebar" hidden>
         <p class="w-32 font-medium text-on-surface">
           <label for="migrations-annee">Année</label> :
           <output for="migrations-annee" data-role="year-value">toutes</output>
@@ -54,35 +53,6 @@
         <input type="range" id="migrations-annee" min="0" max="1" step="1" value="1" data-role="year"
                class="h-10 min-w-40 flex-1 accent-primary">
         <span data-role="all-years">{% include "components/button.html" with label="Toute la période" icon="all_inclusive" variant="text" only %}</span>
-      </div>
-      <label class="flex items-center gap-2">
-        <input type="checkbox" checked data-role="filiations" class="size-4 accent-primary">
-        Liens parents → enfants (en tirets)
-      </label>
-      <div class="flex items-center gap-1">
-        <div class="min-w-0 flex-1">
-          <p data-role="status" role="status" aria-live="polite"></p>
-          <p class="text-error" data-role="tiles-status" role="status" hidden>
-            Le fond de carte ne se charge pas (pas de connexion à Internet ?) ; les lieux restent affichés.
-          </p>
-        </div>
-        {# Aide de la carte, montrée au survol du (?) ou quand il a le focus (clic, toucher, Tab). #}
-        <div class="group shrink-0" data-role="help" hidden>
-          {% include "components/help_button.html" with label="Aide sur les migrations" describedby="migrations-aide" only %}
-          <div id="migrations-aide" role="tooltip"
-           class="help-bubble w-80 max-w-[calc(100vw-1.5rem)]">
-            Chaque flèche relie deux lieux successifs d'une personne (naissance, mariage, résidences,
-            décès) ; elle est d'autant plus épaisse que les déplacements sont nombreux, et les survoler
-            dit qui et quand. Sans année choisie, chaque marqueur compte les personnes passées par ce
-            lieu. Avec une année, il compte les personnes en vie qui s'y trouvent alors (dernier lieu
-            connu), et les déplacements des dix années précédentes sont mis en évidence. Sans décès
-            connu, une personne est montrée jusqu'à ses 100 ans. Une flèche en tirets va du dernier lieu
-            connu d'un parent au lieu de naissance de son enfant (indicatif si la naissance n'est pas
-            datée). Les personnes sans aucune date ne sont
-            montrées que sur toute la période.
-          </div>
-        </div>
-      </div>
       </div>
     </div>
   </div>

@@ -31,11 +31,13 @@ import { bindDepthSlider, showDepthSlider, shownDepth } from "../shared/depth.js
 import {
   createLoader,
   createStore,
+  focusAfterChoice,
   forEachMount,
   integer,
   onEscape,
   readConfig,
   roles,
+  showSearchOrClear,
   showSubject,
   statusWriter,
   titleWriter,
@@ -65,6 +67,7 @@ function start(mount) {
     title: role("title"),
     dates: role("dates"),
     box: role("box"),
+    clear: role("clear"),
     toggle: role("toggle"),
     toggleName: role("toggle-name"),
     controls: role("controls"),
@@ -75,7 +78,6 @@ function start(mount) {
     panel: role("panel"),
     degrees: role("degrees"),
     degreesValue: role("degrees-value"),
-    whole: button("whole"),
     reset: button("reset"),
     saveStatus: role("save-status"),
     kinshipOpen: button("kinship-open"),
@@ -88,7 +90,7 @@ function start(mount) {
   // Ce qui n'a de sens qu'avec JavaScript est caché par la page : on le montre.
   for (const element of [ui.controls, ui.graph, ui.help]) element?.removeAttribute("hidden");
   const openBox = setUpBox(ui.toggle, ui.box, () => ui.searchInput?.focus());
-  const setStatus = statusWriter(ui.status);
+  const setStatus = statusWriter(ui.status, () => openBox(true));
   const setTitle = titleWriter();
   const loader = createLoader(mount, setStatus);
 
@@ -103,8 +105,6 @@ function start(mount) {
     },
     pageUrl,
   );
-  // Dernière personne centrale, pour revenir du réseau entier.
-  let lastPerson = store.state.person;
   // Données du réseau affiché : la réponse de l'API, et l'index de la famille, chemin de
   // parenté compris.
   let network = null;
@@ -226,9 +226,8 @@ function start(mount) {
   /** Met à jour l'en-tête et les commandes d'après le réseau reçu. */
   function showHeader() {
     const root = network.persons.find((person) => person.id === network.root) ?? null;
-    const title = root ? `Réseau · ${root.display_name}` : "Réseau entier";
-    showSubject(ui, title, root);
-    setTitle(title);
+    showSubject(ui, root?.display_name ?? "Réseau entier", root);
+    setTitle(root ? `Réseau · ${root.display_name}` : "Réseau entier");
     if (ui.degrees) {
       if (root) {
         showDepthSlider(ui.degrees, ui.degreesValue, {
@@ -240,11 +239,6 @@ function start(mount) {
         ui.degrees.disabled = true;
         if (ui.degreesValue) ui.degreesValue.textContent = "–";
       }
-    }
-    if (ui.whole) {
-      ui.whole.setAttribute("aria-pressed", String(!root));
-      // Depuis le réseau entier, le bouton ramène à la dernière personne centrale.
-      ui.whole.disabled = !root && lastPerson === null;
     }
   }
 
@@ -268,6 +262,7 @@ function start(mount) {
    */
   function load({ fresh = false } = {}) {
     const current = store.state;
+    showSearchOrClear(ui, current.person);
     loader.run({
       loading: "Chargement du réseau…",
       failure: "Le graphe n'a pas pu être affiché.",
@@ -284,7 +279,6 @@ function start(mount) {
           { signal },
         );
         family = familyIndex(network);
-        if (current.person !== null) lastPerson = current.person;
         showHeader();
         view.render(buildGraph(network, fresh ? new Map() : view.positions()));
         extended = false;
@@ -296,6 +290,9 @@ function start(mount) {
 
   // La sélection et le chemin suivent l'entrée d'historique.
   store.onBack({ selection: null, de: null, a: null }, () => {
+    // L'ancien graphe est oublié d'abord : le lien de parenté restauré ne doit pas y
+    // chercher la personne sélectionnée.
+    network = null;
     selection.restore();
     load();
   });
@@ -310,11 +307,6 @@ function start(mount) {
   // Degrés : le graphe change quand on lâche le curseur.
   bindDepthSlider(ui.degrees, ui.degreesValue, "tous", (degrees) => {
     if (store.state.person !== null) navigate({ degrees });
-  });
-
-  ui.whole?.addEventListener("click", () => {
-    if (store.state.person !== null) navigate({ person: null });
-    else if (lastPerson !== null) navigate({ person: lastPerson });
   });
 
   ui.kinshipOpen?.addEventListener("click", () => {
@@ -351,6 +343,16 @@ function start(mount) {
   setUpSearch(config, ui, (person) => {
     openBox(false);
     navigate({ person: person.id, selection: null });
+    focusAfterChoice(ui);
+  });
+
+  // La croix : une vue vierge, où la recherche revient. Précédent retrouve la personne.
+  ui.clear?.querySelector("button")?.addEventListener("click", () => {
+    // La nouvelle entrée d'abord : fermer l'outil réécrit l'entrée courante.
+    navigate({ person: null, selection: null, de: null, a: null });
+    kinship?.close();
+    openBox(true);
+    ui.searchInput?.focus();
   });
 
   store.start();

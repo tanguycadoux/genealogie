@@ -30,11 +30,13 @@ import { bindDepthSlider, showDepthSlider, shownDepth } from "../shared/depth.js
 import {
   createLoader,
   createStore,
+  focusAfterChoice,
   forEachMount,
   integer,
   onEscape,
   readConfig,
   roles,
+  showSearchOrClear,
   showSubject,
   statusWriter,
   titleWriter,
@@ -67,6 +69,7 @@ function start(mount) {
     toggle: role("toggle"),
     toggleName: role("toggle-name"),
     box: role("box"),
+    clear: role("clear"),
     status: role("status"),
     graph: role("graph"),
     tooltip: role("tooltip"),
@@ -94,7 +97,7 @@ function start(mount) {
   // Ce qui n'a de sens qu'avec JavaScript est caché par la page : on le montre.
   ui.controls?.removeAttribute("hidden");
   const openBox = setUpBox(ui.toggle, ui.box, () => ui.searchInput?.focus());
-  const setStatus = statusWriter(ui.status);
+  const setStatus = statusWriter(ui.status, () => openBox(true));
   const setTitle = titleWriter();
   const loader = createLoader(mount, setStatus);
 
@@ -296,9 +299,8 @@ function start(mount) {
   /** Met à jour l'en-tête et les réglages d'après l'arbre reçu (ou son absence). */
   function showHeader() {
     const root = tree?.persons.find((person) => person.id === tree.root) ?? null;
-    const title = root ? `Arbre · ${root.display_name}` : "Arbre";
-    showSubject(ui, title, root);
-    setTitle(title);
+    showSubject(ui, root?.display_name ?? "Arbre", root);
+    setTitle(root ? `Arbre · ${root.display_name}` : "Arbre");
     const fan = store.state.view === FAN;
     if (ui.generations && fan) {
       const depth = Math.max(layout?.depth ?? 1, 1);
@@ -356,6 +358,7 @@ function start(mount) {
   function load() {
     loader.abort();
     showViewParts();
+    showSearchOrClear(ui, store.state.person);
     if (store.state.person === null) {
       tree = null;
       layout = null;
@@ -410,6 +413,9 @@ function start(mount) {
   // La sélection et le chemin suivent l'entrée d'historique.
   const defaults = { view: "arbre", generations: null, radius: "generation", selection: null, de: null, a: null };
   store.onBack(defaults, () => {
+    // L'ancien dessin est oublié d'abord : le lien de parenté restauré ne doit pas y
+    // chercher la personne sélectionnée.
+    layout = null;
     selection.restore();
     updateViewLinks();
     load();
@@ -455,6 +461,16 @@ function start(mount) {
   setUpSearch(config, ui, (person) => {
     openBox(false);
     navigate({ person: person.id, selection: null });
+    focusAfterChoice(ui);
+  });
+
+  // La croix : une vue vierge, où la recherche revient. Précédent retrouve la personne.
+  ui.clear?.querySelector("button")?.addEventListener("click", () => {
+    // La nouvelle entrée d'abord : fermer l'outil réécrit l'entrée courante.
+    navigate({ person: null, selection: null, de: null, a: null });
+    kinship?.close();
+    openBox(true);
+    ui.searchInput?.focus();
   });
 
   store.start();

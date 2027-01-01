@@ -1,6 +1,6 @@
 // Boîte des commandes posée sur un affichage en pleine page (réseau, frise, cartes) : sur petit
-// écran, elle est repliée en un bouton loupe (les classes « sm: » du gabarit la gardent
-// ouverte sur grand écran).
+// écran (étroit ou bas), elle est repliée en un bouton loupe (les classes « roomy: » du
+// gabarit la gardent ouverte sur grand écran).
 
 /** Branche le bouton `toggle` sur la boîte `box` ; `onOpen` : la boîte vient d'être
  * ouverte par lui. Renvoie la fonction qui l'ouvre ou la referme. */

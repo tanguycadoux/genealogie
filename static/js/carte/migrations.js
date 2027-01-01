@@ -10,12 +10,14 @@ import { setUpBox } from "../shared/box.js";
 import {
   createLoader,
   createStore,
+  focusAfterChoice,
   forEachMount,
   integer,
   onEscape,
   plural,
   readConfig,
   roles,
+  showSearchOrClear,
   statusWriter,
 } from "../shared/display.js";
 import { setUpSearch } from "../shared/search.js";
@@ -55,7 +57,7 @@ function start(mount) {
   ui.map.removeAttribute("hidden");
   ui.help?.removeAttribute("hidden");
   const openBox = setUpBox(ui.toggle, ui.box, () => ui.searchInput?.focus());
-  const setStatus = statusWriter(ui.status);
+  const setStatus = statusWriter(ui.status, () => openBox(true));
   const loader = createLoader(mount, setStatus);
   const header = createLineageHeader(mount, ui, "Migrations");
 
@@ -163,6 +165,7 @@ function start(mount) {
   /** Charge et dessine la carte de l'état courant ; annule un chargement en cours. */
   function load() {
     const current = store.state;
+    showSearchOrClear(ui, current.person);
     loader.run({
       loading: "Chargement des migrations…",
       failure: "Les migrations n'ont pas pu être affichées.",
@@ -194,7 +197,7 @@ function start(mount) {
     close: () => select(null),
   });
 
-  bindLineage(ui, (changes) => navigate({ ...changes, place: null }));
+  bindLineage(ui, (changes) => navigate({ ...changes, place: null }), openBox);
 
   ui.year?.addEventListener("input", () => {
     store.set({ year: integer(ui.year.value) });
@@ -213,6 +216,7 @@ function start(mount) {
     header.remember(person);
     openBox(false);
     navigate({ person: person.id, place: null });
+    focusAfterChoice(ui);
   });
 
   store.start();

@@ -25,11 +25,13 @@ import { bindDepthSlider, showDepthSlider } from "../shared/depth.js";
 import {
   createLoader,
   createStore,
+  focusAfterChoice,
   forEachMount,
   integer,
   onEscape,
   readConfig,
   roles,
+  showSearchOrClear,
   showSubject,
   statusWriter,
   titleWriter,
@@ -52,6 +54,7 @@ function start(mount) {
     title: role("title"),
     dates: role("dates"),
     box: role("box"),
+    clear: role("clear"),
     toggle: role("toggle"),
     toggleName: role("toggle-name"),
     controls: role("controls"),
@@ -80,7 +83,7 @@ function start(mount) {
 
   ui.controls?.removeAttribute("hidden");
   const openBox = setUpBox(ui.toggle, ui.box, () => ui.searchInput?.focus());
-  const setStatus = statusWriter(ui.status);
+  const setStatus = statusWriter(ui.status, () => openBox(true));
   const setTitle = titleWriter();
   const loader = createLoader(mount, setStatus);
 
@@ -223,9 +226,8 @@ function start(mount) {
 
   function showHeader() {
     const root = data?.persons.find((person) => person.id === data.root) ?? null;
-    const title = root ? `Frise · ${root.display_name}` : "Frise";
-    showSubject(ui, title, root);
-    setTitle(title);
+    showSubject(ui, root?.display_name ?? "Frise", root);
+    setTitle(root ? `Frise · ${root.display_name}` : "Frise");
     for (const [input, output, key] of [
       [ui.ancestors, ui.ancestorsValue, "ancestors"],
       [ui.descendants, ui.descendantsValue, "descendants"],
@@ -256,6 +258,7 @@ function start(mount) {
 
   function load() {
     loader.abort();
+    showSearchOrClear(ui, store.state.person);
     if (store.state.person === null) {
       data = null;
       layout = null;
@@ -300,6 +303,9 @@ function start(mount) {
 
   // Le chemin suit l'entrée d'historique.
   store.onBack({ selection: null, de: null, a: null }, () => {
+    // L'ancien dessin est oublié d'abord : le lien de parenté restauré ne doit pas y
+    // chercher la personne sélectionnée.
+    layout = null;
     selection.restore();
     load();
   });
@@ -349,6 +355,16 @@ function start(mount) {
   setUpSearch(config, ui, (person) => {
     openBox(false);
     navigate({ person: person.id, selection: null });
+    focusAfterChoice(ui);
+  });
+
+  // La croix : une vue vierge, où la recherche revient. Précédent retrouve la personne.
+  ui.clear?.querySelector("button")?.addEventListener("click", () => {
+    // La nouvelle entrée d'abord : fermer l'outil réécrit l'entrée courante.
+    navigate({ person: null, selection: null, de: null, a: null });
+    kinship?.close();
+    openBox(true);
+    ui.searchInput?.focus();
   });
 
   store.start();

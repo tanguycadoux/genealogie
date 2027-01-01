@@ -51,16 +51,12 @@
   Vous pouvez chercher une personne et parcourir sa famille de fiche en fiche.
 {% endblock %}
 
-{% block display %}{% with prefix="reseau" center_label="Centrer le réseau ici" %}{{ block.super }}{% endwith %}{% endblock %}
-
-{% block box_width %}w-96{% endblock %}
-
-{% block box_title %}{% if subject %}Réseau · {{ subject }}{% else %}Réseau entier{% endif %}{% endblock %}
+{% block display %}{% with prefix="reseau" center_label="Centrer le réseau ici" empty_title="Réseau entier" %}{{ block.super }}{% endwith %}{% endblock %}
 
 {% block search %}
-  <form class="relative flex shrink-0 items-center gap-1" role="search" data-role="search-form">
-    <label for="reseau-recherche" class="sr-only">Centrer sur une personne</label>
-    {% include "components/search_field.html" with id="reseau-recherche" placeholder="Centrer sur une personne" role="search-input" class="mr-1 flex-1" only %}
+  <form class="relative flex shrink-0 items-center gap-1" role="search" data-role="search-form"{% if subject %} hidden{% endif %}>
+    <label for="reseau-recherche" class="sr-only">Rechercher une personne</label>
+    {% include "components/search_field.html" with id="reseau-recherche" placeholder="Rechercher" role="search-input" class="flex-1" only %}
     {# Opaque : la liste peut recouvrir le bloc du bas, que le verre laisserait lire au travers. #}
     <ul class="bg-surface absolute left-0 right-0 top-full z-20 mt-1 flex max-h-[min(18rem,calc(100dvh-14rem))] flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant py-1 shadow-md"
         data-role="search-results" aria-label="Personnes trouvées" hidden></ul>
@@ -72,7 +68,6 @@
     {% include "components/range.html" with id="reseau-degres" label="Degrés" role="degrees" min=mount.min_degrees max=mount.max_degrees value=mount.degrees start=mount.max_degrees empty_label="tous" class="h-10" only %}
   </div>
   <div class="flex flex-wrap gap-1">
-    <span data-role="whole">{% include "components/button.html" with label="Réseau entier" icon="hub" variant="text" class="aria-pressed:bg-secondary-container aria-pressed:text-on-secondary-container" only %}</span>
     <span data-role="kinship-open">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="text" only %}</span>
     <span data-role="reset">{% include "components/button.html" with label="Réinitialiser la disposition" icon="restart_alt" variant="text" only %}</span>
   </div>

@@ -54,14 +54,12 @@
 {% endblock %}
 
 {# Boîte et bloc du bas commencent après l'axe des années. #}
-{% block display %}{% with prefix="frise" center_label="Centrer la frise ici" position="left-16 max-w-[calc(100%-4.75rem)]" toggle_class="shrink-0" %}{{ block.super }}{% endwith %}{% endblock %}
-
-{% block box_title %}{% if subject %}Frise · {{ subject }}{% else %}Frise{% endif %}{% endblock %}
+{% block display %}{% with prefix="frise" center_label="Centrer la frise ici" empty_title="Frise" position="left-16 max-w-[calc(100%-4.75rem)]" toggle_class="shrink-0" %}{{ block.super }}{% endwith %}{% endblock %}
 
 {% block search %}
-  <form class="relative flex shrink-0 items-center" role="search" data-role="search-form">
-    <label for="frise-recherche" class="sr-only">Centrer sur une personne</label>
-    {% include "components/search_field.html" with id="frise-recherche" placeholder="Centrer sur une personne" role="search-input" class="flex-1" only %}
+  <form class="relative flex shrink-0 items-center" role="search" data-role="search-form"{% if subject %} hidden{% endif %}>
+    <label for="frise-recherche" class="sr-only">Rechercher une personne</label>
+    {% include "components/search_field.html" with id="frise-recherche" placeholder="Rechercher" role="search-input" class="flex-1" only %}
     {# Opaque : la liste peut recouvrir le bloc du bas, que le verre laisserait lire au travers. #}
     <ul class="bg-surface absolute left-0 right-0 top-full z-20 mt-1 flex max-h-[min(18rem,calc(100dvh-14rem))] flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant py-1 shadow-md"
         data-role="search-results" aria-label="Personnes trouvées" hidden></ul>

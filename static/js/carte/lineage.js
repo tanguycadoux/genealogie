@@ -23,7 +23,10 @@ export function lineageUi(role) {
     branch: role("branch"),
     generations: role("generations"),
     generationsValue: role("generations-value"),
-    whole: role("whole"),
+    clear: role("clear"),
+    searchForm: role("search-form"),
+    searchInput: role("search-input"),
+    toggle: role("toggle"),
     toggleName: role("toggle-name"),
   };
 }
@@ -69,16 +72,10 @@ export function createLineageHeader(mount, ui, page) {
     // reste celui que la page ou la recherche a déjà donné.
     const name = root?.display_name ?? (state.person !== null ? names.get(state.person) : null);
     if (root) names.set(root.id, root.display_name);
-    // Dans la page, le nom suffit ; sans personne, le titre n'est lu que par les lecteurs
-    // d'écran (l'en-tête montre déjà la page).
-    if (ui.title) {
-      ui.title.textContent = name ?? page;
-      ui.title.className = name ? "px-2 text-lg font-medium" : "sr-only";
-    }
+    if (ui.title) ui.title.textContent = name ?? page;
     if (ui.toggleName) ui.toggleName.textContent = name ?? "";
     setTitle(name ? `${page} · ${name}` : page);
     if (ui.lineage) ui.lineage.hidden = state.person === null;
-    if (ui.whole) ui.whole.hidden = state.person === null;
     if (ui.branch) ui.branch.value = state.branch ?? "";
     if (ui.generations && data?.filter) {
       showDepthSlider(ui.generations, ui.generationsValue, {
@@ -92,11 +89,18 @@ export function createLineageHeader(mount, ui, page) {
   return { show, remember: (person) => names.set(person.id, person.display_name) };
 }
 
-/** Branche les réglages de la lignée : `change(changements)`. */
-export function bindLineage(ui, change) {
+/**
+ * Branche les réglages de la lignée et la croix qui revient à tous les lieux :
+ * `change(changements)`, `openBox` (voir shared/box.js).
+ */
+export function bindLineage(ui, change, openBox) {
   ui.branch?.addEventListener("change", () => change({ branch: ui.branch.value || null }));
   bindDepthSlider(ui.generations, ui.generationsValue, "toutes", (generations) =>
     change({ generations }),
   );
-  ui.whole?.querySelector("button")?.addEventListener("click", () => change({ person: null }));
+  ui.clear?.querySelector("button")?.addEventListener("click", () => {
+    change({ person: null });
+    openBox(true);
+    ui.searchInput?.focus();
+  });
 }

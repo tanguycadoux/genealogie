@@ -1,0 +1,12 @@
+{% comment %}
+En-tête de la boîte d'un affichage : le nom de la personne choisie et sa croix, qui repart
+d'une vue vierge et fait revenir la recherche. Paramètre : title. Lit « subject ».
+{% endcomment %}{% load fiche %}<div class="flex shrink-0 items-start gap-1 pl-2">
+  <div class="min-w-0 flex-1 py-1.5">
+    <h1 class="text-lg font-medium" data-role="title">{{ title }}</h1>
+    <p class="text-sm text-on-surface-variant empty:hidden" data-role="dates">{% if subject %}{{ subject|lifespan }}{% endif %}</p>
+  </div>
+  <span data-role="clear" class="contents"{% if not subject %} hidden{% endif %}>
+    {% include "components/icon_button.html" with label="Retirer la personne choisie" icon="close" only %}
+  </span>
+</div>
