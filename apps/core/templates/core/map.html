@@ -28,6 +28,7 @@
     data-person-url     gabarit de l'URL d'une fiche (/personnes/{id}/)
     data-page-url       gabarit de l'URL de la carte d'une personne (/carte/{id}/)
     data-whole-url      URL de la carte de tous les lieux (/carte/)
+    data-path-event-limit  événements demandés à l'API pour montrer un lien de parenté
     data-kinship        gabarit de l'URL de l'API du lien de parenté, avec {id} et {other}
     data-person-api     gabarit de l'URL de l'API d'une personne (/api/v1/personnes/{id})
   Les éléments marqués data-role (titre, commandes, carte…) sont facultatifs : le module
@@ -46,6 +47,7 @@
            data-person-url="{{ mount.person_url }}"
            data-page-url="{{ mount.page_url }}"
            data-whole-url="{{ mount.whole_url }}"
+           data-path-event-limit="{{ mount.path_event_limit }}"
            data-kinship="{{ mount.kinship }}"
            data-person-api="{{ mount.person_api }}">
     <noscript>

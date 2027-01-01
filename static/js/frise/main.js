@@ -24,10 +24,6 @@ import { layoutTimeline } from "./layout.js";
 import { createPanel } from "./panel.js";
 import { createView } from "./view.js";
 
-// Générations d'ascendants demandées quand l'adresse n'en précise pas (comme l'arbre ; l'API,
-// elle, n'en donne aucune par défaut).
-const DEFAULT_ANCESTORS = 3;
-
 for (const mount of document.querySelectorAll("[data-frise]")) {
   start(mount);
 }
@@ -49,6 +45,7 @@ function start(mount) {
     networkUrl: mount.dataset.networkUrl,
     kinship: mount.dataset.kinship,
     person: mount.dataset.personApi,
+    defaultAncestors: integer(mount.dataset.defaultAncestors),
   };
   const role = (name) => mount.querySelector(`[data-role="${name}"]`);
   const button = (name) => role(name)?.querySelector("button");
@@ -345,7 +342,7 @@ function start(mount) {
     try {
       data = await getJSON(
         urlFor(config.api, current.person),
-        { ascendants: current.ancestors ?? DEFAULT_ANCESTORS, descendants: current.descendants, conjoints: current.partners },
+        { ascendants: current.ancestors ?? config.defaultAncestors, descendants: current.descendants, conjoints: current.partners },
         { signal },
       );
       layout = layoutTimeline(data, { partners: current.partners });

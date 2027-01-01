@@ -220,12 +220,11 @@ def test_network_page_centered_on_a_person(client, django_assert_num_queries):
         "search": "/api/v1/personnes",
         "person": str(paul.pk),
         "degrees": "",
-        "min-degrees": "1",
-        "max-degrees": "10",
         "person-url": "/personnes/{id}/",
         "page-url": "/reseau/{id}/",
         "whole-url": "/reseau/",
         "positions": "/api/v1/reseau/positions",
+        "positions-limit": "5000",
         "kinship": "/api/v1/parente/{id}/{other}",
         "person-api": "/api/v1/personnes/{id}",
         "csrf": attributes["csrf"],
@@ -303,8 +302,7 @@ def test_tree_page_centered_on_a_person(client, django_assert_num_queries):
         "view": "arbre",
         "generations": "",
         "radius": "generation",
-        "min-generations": "0",
-        "max-generations": "10",
+        "all-ancestors": "50",
         "person-url": "/personnes/{id}/",
         "page-url": "/arbre/{id}/",
         "empty-url": "/arbre/",
@@ -421,9 +419,8 @@ def test_timeline_page_centered_on_a_person(client, django_assert_num_queries):
         "person": str(paul.pk),
         "ancestors": "",
         "descendants": "",
+        "default-ancestors": "3",
         "partners": "oui",
-        "min-generations": "0",
-        "max-generations": "10",
         "person-url": "/personnes/{id}/",
         "page-url": "/frise/{id}/",
         "empty-url": "/frise/",
@@ -433,6 +430,32 @@ def test_timeline_page_centered_on_a_person(client, django_assert_num_queries):
         "kinship": "/api/v1/parente/{id}/{other}",
         "person-api": "/api/v1/personnes/{id}",
     }
+
+
+@pytest.mark.parametrize(
+    ("page", "mount", "attribute", "api", "parameter"),
+    [
+        ("core:tree_person", "data-arbre", "all-ancestors", "api-v1:tree", "ascendants"),
+        (
+            "core:timeline_person",
+            "data-frise",
+            "default-ancestors",
+            "api-v1:timeline",
+            "ascendants",
+        ),
+        ("core:map_person", "data-carte", "path-event-limit", "api-v1:event_map", "limite"),
+    ],
+)
+def test_limits_given_to_the_module_are_accepted_by_the_api(
+    client, page, mount, attribute, api, parameter
+):
+    """Le module JavaScript demande ces valeurs telles quelles : l'API les accepte (#134)."""
+    person = Person.objects.create(surname="KERIVEL")
+    html = client.get(reverse(page, args=[person.pk])).content.decode()
+    value = mount_attributes(html, mount)[attribute]
+    url = reverse(api) if api == "api-v1:event_map" else reverse(api, args=[person.pk])
+
+    assert client.get(url, {parameter: value}).status_code == 200
 
 
 def test_timeline_page_without_a_person(client, django_assert_num_queries):
@@ -495,6 +518,7 @@ def test_map_page_centered_on_a_person(client, django_assert_num_queries):
         "person-url": "/personnes/{id}/",
         "page-url": "/carte/{id}/",
         "whole-url": "/carte/",
+        "path-event-limit": "10000",
         "kinship": "/api/v1/parente/{id}/{other}",
         "person-api": "/api/v1/personnes/{id}",
     }

@@ -4,7 +4,8 @@ from decimal import Decimal
 
 import pytest
 
-from apps.api.api import DEFAULT_MAP_LIMIT, MAX_GENERATIONS, MAX_MAP_LIMIT
+from apps.api.api import DEFAULT_MAP_LIMIT
+from apps.genealogy.limits import MAX_GENERATIONS, MAX_MAP_EVENTS
 from apps.genealogy.models import Event, EventParticipant, Filiation, Person, Place, Union
 
 pytestmark = pytest.mark.django_db
@@ -225,9 +226,9 @@ def test_route_of_a_person_can_be_rebuilt(client):
         ({"generations": "-1", "personne": "1"}, "generations", "doit être supérieur ou égal à 0."),
         ({"limite": "0"}, "limite", "doit être supérieur ou égal à 1."),
         (
-            {"limite": str(MAX_MAP_LIMIT + 1)},
+            {"limite": str(MAX_MAP_EVENTS + 1)},
             "limite",
-            f"doit être inférieur ou égal à {MAX_MAP_LIMIT}.",
+            f"doit être inférieur ou égal à {MAX_MAP_EVENTS}.",
         ),
         (
             {"branche": "cousins", "personne": "1"},

@@ -35,9 +35,6 @@ function integer(value) {
   return Number.isNaN(number) ? null : number;
 }
 
-// Événements examinés pour le chemin de parenté : le plus que l'API accepte.
-const PATH_EVENT_LIMIT = 10000;
-
 /** « 1 événement », « 3 événements ». */
 function plural(count, word) {
   return `${count} ${word}${count > 1 ? "s" : ""}`;
@@ -53,6 +50,7 @@ function start(mount) {
     wholeUrl: mount.dataset.wholeUrl,
     kinship: mount.dataset.kinship,
     person: mount.dataset.personApi,
+    pathEventLimit: integer(mount.dataset.pathEventLimit),
   };
   const role = (name) => mount.querySelector(`[data-role="${name}"]`);
   const ui = {
@@ -270,7 +268,7 @@ function start(mount) {
   }
 
   async function loadEverything() {
-    everything ??= getJSON(config.api, { limite: PATH_EVENT_LIMIT });
+    everything ??= getJSON(config.api, { limite: config.pathEventLimit });
     setStatus("Chargement des lieux du chemin…");
     try {
       everythingData = await everything;

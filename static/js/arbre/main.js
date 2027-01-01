@@ -38,8 +38,6 @@ import { createView } from "./view.js";
 const FAN = "eventail";
 // Rayon de l'éventail selon l'année de naissance (sinon selon la génération).
 const BY_BIRTH = "naissance";
-// Ascendants demandés à l'API pour l'éventail : tous (c'est le plus qu'elle accepte).
-const ALL_ANCESTORS = 50;
 
 for (const mount of document.querySelectorAll("[data-arbre]")) {
   start(mount);
@@ -63,6 +61,7 @@ function start(mount) {
     timelineUrl: mount.dataset.timelineUrl,
     kinship: mount.dataset.kinship,
     person: mount.dataset.personApi,
+    allAncestors: integer(mount.dataset.allAncestors),
   };
   const role = (name) => mount.querySelector(`[data-role="${name}"]`);
   const ui = {
@@ -464,7 +463,7 @@ function start(mount) {
       tree = await getJSON(
         urlFor(config.api, current.person),
         fan
-          ? { ascendants: ALL_ANCESTORS, descendants: 0, fratrie: false }
+          ? { ascendants: config.allAncestors, descendants: 0, fratrie: false }
           : {
               ascendants: current.ancestors,
               descendants: current.descendants,

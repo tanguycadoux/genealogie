@@ -32,7 +32,7 @@ from ninja.renderers import JSONRenderer
 from ninja.utils import check_csrf
 
 from apps.api import schemas, serializers
-from apps.genealogy import services
+from apps.genealogy import limits, services
 from apps.genealogy.models import Person
 from apps.layouts import services as layouts
 
@@ -63,29 +63,16 @@ class CsrfProtected:
 #: Accès des écritures : CSRF, puis le même accès que le reste de l'API.
 WRITE_AUTH = CsrfProtected(AUTH)
 
-#: Générations par défaut et au plus, de chaque côté de l'arbre.
-DEFAULT_ANCESTORS = 3
-DEFAULT_DESCENDANTS = 3
-MAX_GENERATIONS = 10
-#: Ascendants de l'arbre au plus : assez pour les demander tous (l'éventail, #69). Le
-#: parcours s'arrête à la dernière génération connue.
-MAX_ANCESTORS = 50
+# Les bornes que les pages partagent (degrés, générations…) sont dans apps.genealogy.limits ;
+# celles-ci ne servent qu'à l'API.
 
-#: Générations de descendants par défaut de la frise (au plus : MAX_GENERATIONS).
-DEFAULT_TIMELINE_DESCENDANTS = 3
 #: Générations d'ascendants par défaut de la frise : aucune (compatible avec les
 #: premiers clients, qui ne connaissaient que la descendance).
 DEFAULT_TIMELINE_ANCESTORS = 0
 
-#: Générations par défaut de la carte filtrée par personne (au plus : MAX_GENERATIONS).
-DEFAULT_MAP_GENERATIONS = 3
-#: Événements avec un lieu examinés par défaut et au plus par la carte.
+#: Événements avec un lieu examinés par défaut par la carte (au plus : MAX_MAP_EVENTS).
 DEFAULT_MAP_LIMIT = 5000
-MAX_MAP_LIMIT = 10000
 
-#: Degrés par défaut et au plus du graphe en réseau centré sur une personne.
-DEFAULT_NETWORK_DEGREES = 2
-MAX_NETWORK_DEGREES = 10
 #: Personnes par défaut et au plus du graphe en réseau.
 DEFAULT_NETWORK_LIMIT = 5000
 MAX_NETWORK_LIMIT = 10000
@@ -211,9 +198,9 @@ def network(
     degres: int | None = Query(
         None,
         ge=0,
-        le=MAX_NETWORK_DEGREES,
+        le=limits.MAX_DEGREES,
         description=f"Avec ``personne`` : nombre de degrés autour d'elle, un degré étant un "
-        f"saut vers un parent, un enfant ou un conjoint ({DEFAULT_NETWORK_DEGREES} par "
+        f"saut vers un parent, un enfant ou un conjoint ({limits.DEFAULT_DEGREES} par "
         f"défaut ; 0 : la personne seule).",
     ),
     limite: int = Query(
@@ -249,7 +236,7 @@ def network(
 
     person = _get_person(personne)
     if degres is None:
-        degres = DEFAULT_NETWORK_DEGREES
+        degres = limits.DEFAULT_DEGREES
     value = services.network(person, degres, limit=limite)
     return serializers.network(value, degres, limite, layouts.network_positions(value.people))
 
@@ -296,15 +283,15 @@ def tree(
     request: HttpRequest,
     person_id: int,
     ascendants: int = Query(
-        DEFAULT_ANCESTORS,
+        limits.DEFAULT_GENERATIONS,
         ge=0,
-        le=MAX_ANCESTORS,
+        le=limits.MAX_ANCESTORS,
         description="Générations d'ascendants (0 : aucun).",
     ),
     descendants: int = Query(
-        DEFAULT_DESCENDANTS,
+        limits.DEFAULT_GENERATIONS,
         ge=0,
-        le=MAX_GENERATIONS,
+        le=limits.MAX_GENERATIONS,
         description="Générations de descendants (0 : aucun).",
     ),
     fratrie: bool = Query(
@@ -341,13 +328,13 @@ def timeline(
     ascendants: int = Query(
         DEFAULT_TIMELINE_ANCESTORS,
         ge=0,
-        le=MAX_GENERATIONS,
+        le=limits.MAX_GENERATIONS,
         description="Générations d'ascendants (0 : aucun, par défaut).",
     ),
     descendants: int = Query(
-        DEFAULT_TIMELINE_DESCENDANTS,
+        limits.DEFAULT_GENERATIONS,
         ge=0,
-        le=MAX_GENERATIONS,
+        le=limits.MAX_GENERATIONS,
         description="Générations de descendants (0 : l'ancêtre seul, avec ses conjoints).",
     ),
     conjoints: bool = Query(
@@ -397,14 +384,14 @@ def event_map(
     generations: int | None = Query(
         None,
         ge=0,
-        le=MAX_GENERATIONS,
+        le=limits.MAX_GENERATIONS,
         description=f"Avec ``personne`` : générations parcourues dans la branche "
-        f"({DEFAULT_MAP_GENERATIONS} par défaut ; 0 : la personne seule).",
+        f"({limits.DEFAULT_GENERATIONS} par défaut ; 0 : la personne seule).",
     ),
     limite: int = Query(
         DEFAULT_MAP_LIMIT,
         ge=1,
-        le=MAX_MAP_LIMIT,
+        le=limits.MAX_MAP_EVENTS,
         description="Nombre d'événements avec un lieu examinés au plus, dans l'ordre "
         "chronologique ; au-delà, ``summary.truncated`` est vrai.",
     ),
@@ -441,7 +428,7 @@ def event_map(
 
     person = _get_person(personne)
     if generations is None:
-        generations = DEFAULT_MAP_GENERATIONS
+        generations = limits.DEFAULT_GENERATIONS
     value = services.event_map(
         person,
         ancestors_generations=generations if branche != "descendants" else 0,
