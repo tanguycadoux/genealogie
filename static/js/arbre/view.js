@@ -8,6 +8,7 @@
 // écrites en entier.
 
 import { createCanvas, fitText } from "../shared/canvas.js";
+import { bindPerson } from "../shared/gestures.js";
 import { DIMMED, filiationDash, ON_PATH, sexColor, sexStyle } from "../shared/marks.js";
 import { lifeYears, personLines, siblingLabel, unionLines } from "../shared/people.js";
 import { CARD_HEIGHT, CARD_WIDTH } from "./layout.js";
@@ -127,38 +128,21 @@ export function createView(
       .data(layout.cards, (card) => card.key)
       .join("g")
       .attr("transform", (card) => `translate(${card.x},${card.y})`)
-      .attr("class", "group cursor-pointer outline-none")
-      .attr("tabindex", 0)
-      .attr("role", "button")
-      .attr("aria-controls", panelId || null)
-      .attr("aria-describedby", tooltip.id || null)
-      .attr("aria-label", (card) => {
-        const name = card.person.display_name;
-        const where = card.role === "root" ? ", personne centrale" : "";
-        return `${name}${where} : afficher son résumé`;
-      })
-      .on("click", (event, card) => {
-        // Le clic ne doit pas atteindre le fond, qui fermerait le panneau.
-        event.stopPropagation();
+      .attr("class", "group cursor-pointer outline-none");
+    bindPerson(cardSelection, {
+      name: (card) =>
+        `${card.person.display_name}${card.role === "root" ? ", personne centrale" : ""}`,
+      lines: cardLines,
+      tooltip,
+      panelId,
+      hints: canvas,
+      onClick: (card) => {
         canvas.clicked();
         clickedCard = card.key;
-        onSelect(card.person, { add: event.ctrlKey || event.metaKey });
-      })
-      .on("dblclick", (event, card) => {
-        event.stopPropagation();
-        if (event.ctrlKey || event.metaKey) return;
-        onCenter(card.person);
-      })
-      .on("keydown", (event, card) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onSelect(card.person, { add: event.ctrlKey || event.metaKey });
-        }
-      })
-      .on("pointerenter", (event, card) => onPointerEnter(event, cardLines(card)))
-      .on("pointerleave", hideTooltip)
-      .on("focus", (event, card) => canvas.onFocus(event, cardLines(card)))
-      .on("blur", hideTooltip);
+      },
+      onSelect,
+      onCenter,
+    });
     cardSelection.selectAll("*").remove();
 
     const style = (card) => sexStyle(card.person);

@@ -104,10 +104,10 @@ Le module garde l'adresse de la page à jour par `history.pushState` (lien parta
 
 Chaque dossier sépare de la même façon ce qui change pour des raisons différentes :
 
-- **`main.js`**, le point d'entrée : il lit le point de montage, tient l'état, l'adresse et les commandes ;
+- **`main.js`**, le point d'entrée : il ne dit que ce qui est propre à l'affichage (l'URL de l'API et ses paramètres, sa disposition, ses réglages, son adresse) et le branche sur [le socle](#le-socle-commun) ;
 - **les calculs** (disposition, dates, chemins), sans DOM ni bibliothèque de dessin : des fonctions pures, [testées](#tests) avec Node ;
 - **`view.js`**, le dessin, avec D3 ou Leaflet, à partir de ces calculs ;
-- **`panel.js`**, le panneau de ce qui est sélectionné. Son balisage est dans le gabarit.
+- **`details.js`**, ce que l'affichage ajoute au panneau de la personne (place dans le dessin, proches). Le balisage du panneau est dans le gabarit.
 
 | Dossier | Affichage | Calculs | Particularité |
 | --- | --- | --- | --- |
@@ -119,7 +119,17 @@ Chaque dossier sépare de la même façon ce qui change pour des raisons différ
 
 Seul le réseau enregistre quelque chose : ailleurs, les positions sont calculées à chaque chargement.
 
-`shared/` réunit l'accès à l'API (`api.js`), la mise en forme des personnes (`people.js`), la recherche (`search.js`), l'outil « lien de parenté » (`kinship.js`), les boîtes et menus (`box.js`, `menu.js`), les curseurs de générations et de degrés (`depth.js`), les années de naissance estimées (`birth-years.js`) et le dessin commun : la zone avec son zoom et son cadrage (`canvas.js`), l'info-bulle (`tooltip.js`), les couleurs, symboles et traits (`marks.js`), la vue d'ensemble et le zoom (`minimap.js`, ses calculs dans `minimap-geometry.js`).
+#### Le socle commun
+
+Un geste commun ne s'écrit qu'une fois, dans `shared/` (#124) :
+
+- `display.js` : la lecture des `data-*` et des `data-role`, l'état et l'adresse (`pushState`, `replaceState`, `popstate`), les chargements avec annulation, le message d'état, l'en-tête et Échap ;
+- `selection.js` : la personne sélectionnée et le lien de parenté (réseau, arbre, frise) ;
+- `panel.js` : le panneau de la personne, le même sur les trois (`carte/panel.js`, lui, est le panneau du lieu sélectionné sur les cartes) ;
+- `gestures.js` : clic, Ctrl+clic, double-clic, clavier, survol et nom pour les lecteurs d'écran d'une personne dessinée (réseau, arbre, éventail, frise) ;
+- `depth.js` : les curseurs de générations et de degrés.
+
+`shared/` réunit aussi l'accès à l'API (`api.js`), la mise en forme des personnes (`people.js`), la recherche (`search.js`), l'outil « lien de parenté » (`kinship.js`), les boîtes et menus (`box.js`, `menu.js`), les années de naissance estimées (`birth-years.js`) et le dessin commun : la zone avec son zoom et son cadrage (`canvas.js`), l'info-bulle (`tooltip.js`), les couleurs, symboles et traits (`marks.js`), la vue d'ensemble et le zoom (`minimap.js`, ses calculs dans `minimap-geometry.js`). Ce que seules les deux pages de la carte partagent (la lignée affichée) est dans `carte/lineage.js`.
 
 **La vue d'ensemble** (#164) est la même sur tous les affichages. Elle n'en connaît aucun : chacun lui passe un **adaptateur** (la partie visible, le centrage, le zoom, « Tout voir ») et des repères à dessiner, dans son propre repère (la scène du svg pour `canvas.js`, colonnes et années pour la frise, la projection de la carte au zoom 0 pour Leaflet). Les interface et champs sont décrits en tête de `minimap.js`. Son balisage est commun (`core/includes/minimap.html`) ; le gabarit la place dans un bloc en bas à gauche (`data-minimap-dock`), qui monte au-dessus de ce qui porte `data-minimap-avoid` (la feuille du panneau, sur petit écran).
 

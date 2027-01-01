@@ -303,3 +303,10 @@ export function createKinshipTool(find, config, { onChange, onState, onSelect })
     result: () => result,
   };
 }
+
+/** Rend à l'outil les deux personnes d'une entrée de l'historique (précédent, suivant). */
+export function restoreKinship(tool, { de, a }) {
+  if (!tool) return;
+  if (de === null && a === null) tool.close();
+  else tool.set({ de, a });
+}

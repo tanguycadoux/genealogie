@@ -29,3 +29,9 @@ export function showDepthSlider(input, output, { setting, known, all }) {
   input.disabled = known <= min;
   labelDepth(input, output, all);
 }
+
+/** La valeur suit le curseur ; `onChange(réglage)` quand on le lâche. */
+export function bindDepthSlider(input, output, all, onChange) {
+  input?.addEventListener("input", () => labelDepth(input, output, all));
+  input?.addEventListener("change", () => onChange(depthSetting(input)));
+}
