@@ -7,13 +7,12 @@
 // dur ici. Tailwind lit ce fichier (@source dans app.css) : les classes doivent y être
 // écrites en entier.
 
-// D3 v7, copie locale (static/vendor/d3/, voir le README) : le bundle UMD définit
-// `globalThis.d3` quand on l'importe.
-import "../../vendor/d3/d3.min.js";
-
+import { createCanvas, prefersReducedMotion } from "../shared/canvas.js";
+import { DIMMED, ON_PATH, sexStyle } from "../shared/marks.js";
 import { personLines, unionLines } from "../shared/people.js";
 import { radiusOf } from "./years.js";
 
+// D3, chargé par canvas.js.
 const d3 = globalThis.d3;
 
 // Au-delà de ce nombre de personnes, les noms ne sont plus écrits sous les nœuds (ils
@@ -29,30 +28,6 @@ const YEAR_STRENGTH = 0.9;
 // Années entre deux cercles de repère, et taille de leurs années à l'écran.
 const RING_STEP = 50;
 const RING_LABEL_SIZE = 11;
-// Classe des éléments atténués, hors du réseau proche de la personne sélectionnée.
-const DIMMED = "opacity-15";
-// Classe des arêtes d'un chemin de parenté.
-const ON_PATH = "stroke-primary!";
-
-// Forme et couleurs selon le sexe (la forme seule suffit à les distinguer, sans couleur).
-const SEX_STYLES = {
-  M: { symbol: d3.symbolSquare, className: "fill-male-container stroke-male" },
-  F: { symbol: d3.symbolCircle, className: "fill-female-container stroke-female" },
-};
-const OTHER_SEX_STYLE = {
-  symbol: d3.symbolDiamond,
-  className: "fill-surface-container-high stroke-outline",
-};
-
-/** Vrai si la personne a demandé moins d'animations (réglage du système). */
-function prefersReducedMotion() {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-/** Taille d'un rem en pixels : pour placer l'info-bulle en rem. */
-function remInPixels() {
-  return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-}
 
 /**
  * Crée la vue dans `container` (élément positionné, qui contient déjà l'info-bulle
@@ -72,13 +47,18 @@ export function createView(
   container,
   { tooltip, panelId, panel, controls, onSelect, onCenter, onBackground, onSettle = () => {} },
 ) {
-  const svg = d3
-    .select(container)
-    .insert("svg", ":first-child")
-    .attr("class", "absolute inset-0 size-full touch-none select-none")
-    .attr("role", "group")
-    .attr("aria-label", "Graphe en réseau");
-  const scene = svg.append("g");
+  const canvas = createCanvas(container, {
+    tooltip,
+    label: "Graphe en réseau",
+    minZoom: 0.05,
+    maxZoom: 6,
+    controls,
+    panel,
+    onBackground,
+    onHome: () => fit(false),
+    onZoom: (scale) => sizeRingLabels(scale),
+  });
+  const { svg, scene, hideTooltip } = canvas;
   const ringLayer = scene.append("g").attr("aria-hidden", "true").attr("class", "pointer-events-none");
   const linkLayer = scene.append("g");
   const nodeLayer = scene.append("g");
@@ -90,74 +70,8 @@ export function createView(
   // Nombre de glisser en cours (plusieurs doigts) : on n'enregistre rien pendant.
   let dragging = 0;
 
-  // Pas de viewBox : une unité du dessin vaut un pixel, l'origine est le coin haut gauche
-  // de la zone, et le zoom (transform de la scène) fait tout le reste. Quand la zone
-  // change de taille, le dessin est réajusté tant qu'on n'y a pas touché (mise en page
-  // qui se termine, fenêtre) ; ensuite, rien ne bouge sous le pointeur (ouverture du
-  // panneau entre les deux clics d'un double-clic, par exemple).
-  let touched = false;
-  new ResizeObserver(() => {
-    if (!touched) fit(false);
-  }).observe(container);
-
-  // Zoom (molette, pincement) et déplacement (glisser le fond). Pas de zoom au
-  // double-clic : il sert à recentrer. D3 n'envoie pas de clic après un déplacement.
-  const zoom = d3
-    .zoom()
-    .scaleExtent([0.05, 6])
-    .on("zoom", (event) => {
-      scene.attr("transform", event.transform);
-      sizeRingLabels();
-      // Zoom ou déplacement par la personne (pas par fit) : on ne réajuste plus.
-      if (event.sourceEvent) touched = true;
-    });
-  svg.call(zoom).on("dblclick.zoom", null);
-  svg.on("click", () => onBackground());
-
-  // Info-bulle : quelques lignes de texte, placées près du point (x, y), en pixels
-  // relatifs à la zone, convertis en rem.
-  function showTooltip(lines, x, y) {
-    tooltip.replaceChildren(
-      ...lines.map((line, index) => {
-        const p = document.createElement("p");
-        p.textContent = line;
-        if (index === 0) p.className = "font-medium";
-        return p;
-      }),
-    );
-    tooltip.classList.remove("hidden");
-    const rem = remInPixels();
-    const box = container.getBoundingClientRect();
-    const margin = 0.75 * rem;
-    // À droite et au-dessous du point, ou de l'autre côté s'il n'y a pas la place.
-    let left = x + margin;
-    let top = y + margin;
-    if (left + tooltip.offsetWidth > box.width) left = Math.max(0, x - margin - tooltip.offsetWidth);
-    if (top + tooltip.offsetHeight > box.height) top = Math.max(0, y - margin - tooltip.offsetHeight);
-    tooltip.style.left = `${left / rem}rem`;
-    tooltip.style.top = `${top / rem}rem`;
-  }
-
-  function hideTooltip() {
-    tooltip.classList.add("hidden");
-  }
-
   function linesOf(node) {
     return node.type === "person" ? personLines(node.person) : unionLines(node.union);
-  }
-
-  // Info-bulle au survol de la souris : près du pointeur.
-  function onPointerEnter(event, node) {
-    if (event.pointerType === "touch") return;
-    const box = container.getBoundingClientRect();
-    showTooltip(linesOf(node), event.clientX - box.left, event.clientY - box.top);
-  }
-
-  // Info-bulle au focus du clavier : près du nœud.
-  function onFocus(event, node) {
-    const box = container.getBoundingClientRect();
-    const own = event.currentTarget.getBoundingClientRect();
-    showTooltip(linesOf(node), own.right - box.left, own.bottom - box.top);
   }
 
   // Glisser un nœud : il suit le pointeur et la simulation se réchauffe (ses voisins
@@ -169,7 +83,7 @@ export function createView(
       .drag()
       .on("start", (event, node) => {
         hideTooltip();
-        touched = true;
+        canvas.touched = true;
         dragging += 1;
         node.moved = false;
         node.fx = node.x;
@@ -256,12 +170,11 @@ export function createView(
   }
 
   /** Garde aux années des cercles la même taille à l'écran, quel que soit le zoom. */
-  function sizeRingLabels() {
-    const { k } = d3.zoomTransform(svg.node());
+  function sizeRingLabels(scale = d3.zoomTransform(svg.node()).k) {
     ringLayer
       .selectAll("text")
-      .attr("font-size", RING_LABEL_SIZE / k)
-      .attr("stroke-width", 3 / k);
+      .attr("font-size", RING_LABEL_SIZE / scale)
+      .attr("stroke-width", 3 / scale);
   }
 
   function drawLinks(links) {
@@ -285,7 +198,7 @@ export function createView(
       .data(nodes, (node) => node.id)
       .join("g")
       .call(dragBehavior())
-      .on("pointerenter", onPointerEnter)
+      .on("pointerenter", (event, node) => canvas.onPointerEnter(event, linesOf(node)))
       .on("pointerleave", hideTooltip);
     nodeSelection.selectAll("*").remove();
 
@@ -313,7 +226,7 @@ export function createView(
       .on("click", (event, node) => {
         // Le clic ne doit pas atteindre le fond, qui fermerait le panneau.
         event.stopPropagation();
-        touched = true;
+        canvas.touched = true;
         onSelect(node.person, { add: event.ctrlKey || event.metaKey });
       })
       .on("dblclick", (event, node) => {
@@ -326,7 +239,7 @@ export function createView(
           onSelect(node.person, { add: event.ctrlKey || event.metaKey });
         }
       })
-      .on("focus", onFocus)
+      .on("focus", (event, node) => canvas.onFocus(event, linesOf(node)))
       .on("blur", hideTooltip);
 
     // Personne centrale : un halo.
@@ -357,10 +270,10 @@ export function createView(
     persons
       .append("path")
       .attr("d", (node) => {
-        const style = SEX_STYLES[node.person.sex] ?? OTHER_SEX_STYLE;
-        return d3.symbol(style.symbol, node.root ? ROOT_AREA : PERSON_AREA)();
+        const { symbol } = sexStyle(node.person);
+        return d3.symbol(symbol, node.root ? ROOT_AREA : PERSON_AREA)();
       })
-      .attr("class", (node) => (SEX_STYLES[node.person.sex] ?? OTHER_SEX_STYLE).className)
+      .attr("class", (node) => sexStyle(node.person).card)
       .attr("stroke-width", (node) => (node.root ? 3 : 1.5));
 
     // Anneau de focus du clavier, visible seulement au focus (classes group-*).
@@ -386,64 +299,23 @@ export function createView(
       );
   }
 
-  /**
-   * La partie du graphe que ne couvrent ni le panneau (à droite, ou en bas) ni, sur grand
-   * écran, la boîte des commandes (à gauche) : { left, width, height }.
-   */
-  function freeArea() {
-    const area = container.getBoundingClientRect();
-    let left = 0;
-    let right = area.width;
-    let height = area.height;
-    const box = controls?.getBoundingClientRect();
-    if (box?.width && box.width < area.width / 2) left = box.right - area.left;
-    if (panel && !panel.hidden) {
-      const cover = panel.getBoundingClientRect();
-      if (cover.width < area.width / 2) right = cover.left - area.left;
-      else height = Math.max(0, cover.top - area.top);
-    }
-    return { left, width: Math.max(0, right - left), height };
-  }
-
   /** Déplace le dessin juste assez pour que le panneau ne cache pas la personne. */
   function keepVisible(personId) {
     const node = nodes.find((item) => item.id === `p${personId}`);
-    if (!node) return;
-    const current = d3.zoomTransform(svg.node());
-    const [x, y] = current.apply([node.x, node.y]);
-    const { left, width, height } = freeArea();
-    const margin = 40;
-    // Seulement ce que le panneau couvre : une personne hors champ ailleurs y reste.
-    const box = container.getBoundingClientRect();
-    const end = left + width;
-    const dx = end < box.width && x > end - margin ? end - margin - x : 0;
-    const dy = height < box.height && y > height - margin ? height - margin - y : 0;
-    if (!dx && !dy) return;
-    const target = prefersReducedMotion() ? svg : svg.transition().duration(300);
-    target.call(zoom.transform, d3.zoomIdentity.translate(current.x + dx, current.y + dy).scale(current.k));
+    if (node) canvas.keepVisible(node.x, node.y);
   }
 
   /** Ajuste le zoom pour que tout le graphe soit visible ; `animate` : en douceur, sauf
    * avec moins d'animations. */
   function fit(animate = true, shown = nodes) {
     if (!shown.length) return;
-    const { left, width, height } = freeArea();
     const xs = shown.map((node) => node.x);
     const ys = shown.map((node) => node.y);
     const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
     // Marge pour les symboles et les noms.
     const margin = 50;
-    const scale = Math.min(
-      1.5,
-      width / (maxX - minX + 2 * margin),
-      height / (maxY - minY + 2 * margin),
-    );
-    const transform = d3.zoomIdentity
-      .translate(left + width / 2, height / 2)
-      .scale(scale)
-      .translate(-(minX + maxX) / 2, -(minY + maxY) / 2);
-    const target = !animate || prefersReducedMotion() ? svg : svg.transition().duration(500);
-    target.call(zoom.transform, transform);
+    const view = canvas.transformFor(minX, minY, maxX - minX, maxY - minY, 1.5, margin);
+    canvas.apply(view.transform, animate);
   }
 
   /**
@@ -454,7 +326,7 @@ export function createView(
     hideTooltip();
     simulation?.stop();
     nodes = graph.nodes;
-    touched = false;
+    canvas.touched = false;
     selected = null;
     highlighted = null;
     const reduced = prefersReducedMotion();
@@ -590,7 +462,7 @@ export function createView(
       return link.type === "partner" ? 2 : 1.5;
     });
     if (ids === null) return;
-    touched = true;
+    canvas.touched = true;
     // Après le remplissage du panneau, à côté duquel cadrer.
     requestAnimationFrame(() => fit(true, nodes.filter((node) => shown.has(node.id))));
   }
