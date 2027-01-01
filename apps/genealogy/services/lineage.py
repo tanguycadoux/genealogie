@@ -143,6 +143,71 @@ def descendants(person: Person, generations: int | None = None) -> FamilyTree:
     return _build_tree(person, people, unions, edges, generations)
 
 
+def known_generations(person: Person) -> tuple[int, int]:
+    """Nombre de générations connues au-dessus et au-dessous de ``person``, sans charger
+    les personnes : de quoi borner les réglages quand on n'en demande qu'une partie.
+
+    Comme dans l'arbre, c'est le plus long chemin (un implexe place une personne à
+    plusieurs générations), cycles écartés.
+
+    Une requête par génération connue de chaque côté, plus une par côté pour s'apercevoir
+    qu'il n'y en a plus.
+    """
+    return (
+        _depth(person.pk, _ancestor_links),
+        _depth(person.pk, _descendant_links),
+    )
+
+
+def _ancestor_links(frontier: list[int]):
+    """(filiation, personne, parent) pour les parents des personnes de ``frontier``."""
+    rows = Filiation.objects.filter(child_id__in=frontier).values_list(
+        "pk", "child_id", "union__partner1_id", "union__partner2_id"
+    )
+    for pk, child, *partners in rows:
+        for parent in partners:
+            if parent is not None:
+                yield pk, child, parent
+
+
+def _descendant_links(frontier: list[int]):
+    """(filiation, personne, enfant) pour les enfants des personnes de ``frontier``."""
+    rows = Filiation.objects.filter(
+        Q(union__partner1_id__in=frontier) | Q(union__partner2_id__in=frontier)
+    ).values_list("pk", "child_id", "union__partner1_id", "union__partner2_id")
+    members = set(frontier)
+    for pk, child, *partners in rows:
+        for parent in partners:
+            if parent in members:
+                yield pk, parent, child
+
+
+@dataclass(frozen=True)
+class _Link:
+    """Une filiation réduite à sa clé, pour les parcours qui ne chargent rien d'autre."""
+
+    pk: int
+
+
+def _depth(root: int, links) -> int:
+    """Longueur du plus long chemin sans cycle depuis ``root``."""
+    edges: _Edges = defaultdict(list)
+    seen = {root}
+    frontier = [root]
+    while frontier:
+        reached = []
+        for pk, source, target in links(frontier):
+            edges[source].append((_Link(pk), [target]))
+            if target not in seen:
+                seen.add(target)
+                reached.append(target)
+        frontier = reached
+    rejected = _cycle_filiations(root, edges)
+    kept = {pk: [(f, to) for f, to in out if f.pk not in rejected] for pk, out in edges.items()}
+    levels, _ = _levels(root, kept, None)
+    return max(g for found in levels.values() for g in found)
+
+
 # Arêtes de la lignée : personne → [(filiation, personnes atteintes)].
 _Edges = dict[int, list[tuple[Filiation, list[int]]]]
 

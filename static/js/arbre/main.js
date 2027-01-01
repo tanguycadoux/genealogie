@@ -25,6 +25,7 @@
 // Les positions sont calculées (layout.js) à chaque chargement : rien n'est enregistré.
 
 import { ApiError, getJSON, urlFor } from "../shared/api.js";
+import { depthSetting, labelDepth, showDepthSlider, shownDepth } from "../shared/depth.js";
 import { createKinshipTool, readKinship, writeKinship } from "../shared/kinship.js";
 import { lifeDates } from "../shared/people.js";
 import { setUpSearch } from "../shared/search.js";
@@ -61,7 +62,7 @@ function start(mount) {
     timelineUrl: mount.dataset.timelineUrl,
     kinship: mount.dataset.kinship,
     person: mount.dataset.personApi,
-    allAncestors: integer(mount.dataset.allAncestors),
+    allGenerations: integer(mount.dataset.allGenerations),
   };
   const role = (name) => mount.querySelector(`[data-role="${name}"]`);
   const ui = {
@@ -101,7 +102,7 @@ function start(mount) {
   if (ui.personLink) ui.personLink.hidden = true;
 
   // État affiché : la personne centrale (null : aucune, il faut en choisir une), les
-  // générations d'ascendants et de descendants (null : défaut de l'API), la fratrie, et
+  // générations d'ascendants et de descendants (null : toutes), la fratrie, et
   // la personne sélectionnée. Il est aussi dans l'historique du navigateur.
   let state = {
     person: integer(mount.dataset.person),
@@ -396,13 +397,15 @@ function start(mount) {
       ui.generations.disabled = !root;
       showGenerations();
     }
-    for (const [input, output, value] of [
-      [ui.ancestors, ui.ancestorsValue, fan ? undefined : tree?.ancestors],
-      [ui.descendants, ui.descendantsValue, fan ? undefined : tree?.descendants],
+    for (const [input, output, key] of [
+      [ui.ancestors, ui.ancestorsValue, "ancestors"],
+      [ui.descendants, ui.descendantsValue, "descendants"],
     ]) {
-      if (!input) continue;
-      if (value !== undefined) input.value = value;
-      if (output) output.textContent = input.value;
+      // L'éventail ne donne pas la profondeur : ses données ne règlent pas ces curseurs.
+      if (!input || fan) continue;
+      if (tree) {
+        showDepthSlider(input, output, { setting: state[key], known: tree.depth[key], all: "tous" });
+      }
     }
     if (ui.siblings) ui.siblings.checked = state.siblings;
     for (const button of [ui.root, ui.fit, ui.kinshipOpen]) if (button) button.disabled = !root;
@@ -433,8 +436,9 @@ function start(mount) {
     const repeated = places > count ? ` (${places} places : implexe)` : "";
     const generations = (count) => `${count} génération${count > 1 ? "s" : ""}`;
     return (
-      `${people}${repeated} : ascendants sur ${generations(tree.ancestors)}, ` +
-      `descendants sur ${generations(tree.descendants)}.`
+      `${people}${repeated} : ` +
+      `ascendants sur ${generations(shownDepth(tree.ancestors, tree.depth.ancestors))}, ` +
+      `descendants sur ${generations(shownDepth(tree.descendants, tree.depth.descendants))}.`
     );
   }
 
@@ -463,11 +467,12 @@ function start(mount) {
       tree = await getJSON(
         urlFor(config.api, current.person),
         fan
-          ? { ascendants: config.allAncestors, descendants: 0, fratrie: false }
+          ? { ascendants: config.allGenerations, descendants: 0, fratrie: false }
           : {
-              ascendants: current.ancestors,
-              descendants: current.descendants,
+              ascendants: current.ancestors ?? config.allGenerations,
+              descendants: current.descendants ?? config.allGenerations,
               fratrie: current.siblings,
+              profondeur: true,
             },
         { signal },
       );
@@ -521,11 +526,9 @@ function start(mount) {
     [ui.ancestors, ui.ancestorsValue, "ancestors"],
     [ui.descendants, ui.descendantsValue, "descendants"],
   ]) {
-    input?.addEventListener("input", () => {
-      if (output) output.textContent = input.value;
-    });
+    input?.addEventListener("input", () => labelDepth(input, output, "tous"));
     input?.addEventListener("change", () => {
-      const value = integer(input.value);
+      const value = depthSetting(input);
       if (state.person === null) state = { ...state, [key]: value };
       else navigate({ ...state, [key]: value });
     });

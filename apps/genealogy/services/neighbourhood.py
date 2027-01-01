@@ -183,3 +183,32 @@ def network(person: Person | None = None, degrees: int = 2, *, limit: int | None
 
     load_main_events(result.people.values(), result.unions.values())
     return result
+
+
+def known_degrees(person: Person) -> int:
+    """Degré de la personne la plus éloignée de ``person`` parmi toutes celles qui lui sont
+    reliées (voir :class:`Network`), sans charger les personnes : de quoi borner le réglage
+    quand on n'en demande qu'une partie.
+
+    Trois requêtes par degré connu, plus trois pour s'apercevoir qu'il n'y en a plus.
+    """
+    seen = {person.pk}
+    frontier = [person.pk]
+    depth = 0
+    while True:
+        parents = Filiation.objects.filter(child_id__in=frontier).values_list(
+            "union__partner1_id", "union__partner2_id"
+        )
+        spouses = Union.objects.filter(
+            Q(partner1_id__in=frontier) | Q(partner2_id__in=frontier)
+        ).values_list("partner1_id", "partner2_id")
+        children = Filiation.objects.filter(
+            Q(union__partner1_id__in=frontier) | Q(union__partner2_id__in=frontier)
+        ).values_list("child_id", flat=True)
+        found = {pk for pair in (*parents, *spouses) for pk in pair if pk is not None}
+        found.update(children)
+        frontier = list(found - seen)
+        if not frontier:
+            return depth
+        seen.update(frontier)
+        depth += 1

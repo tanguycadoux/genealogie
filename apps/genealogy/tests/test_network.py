@@ -275,3 +275,24 @@ def test_queries_bounded_by_degree_not_by_person(django_assert_max_num_queries, 
     with django_assert_max_num_queries(5):
         everything = services.network()
     assert len(everything.people) == Person.objects.count()
+
+
+@pytest.mark.parametrize("width", [1, 3])
+def test_known_degrees_queries_are_bounded_by_degree(django_assert_num_queries, width):
+    root = build_family(width, 4)
+    expected = max(services.network(root, 50).degrees.values())
+
+    # Trois requêtes par degré, plus trois pour constater la fin.
+    with django_assert_num_queries(3 * expected + 3):
+        assert services.known_degrees(root) == expected
+
+
+def test_known_degrees_of_a_person_alone_or_in_a_cycle():
+    alone = Person.objects.create(given_names="Seul")
+    assert services.known_degrees(alone) == 0
+
+    a, b = (Person.objects.create(given_names=n) for n in "AB")
+    for parent, child in ((a, b), (b, a)):
+        union = Union.objects.create(partner1=parent)
+        Filiation.objects.create(child=child, union=union)
+    assert services.known_degrees(a) == 1

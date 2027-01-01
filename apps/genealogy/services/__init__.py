@@ -42,8 +42,9 @@ from apps.genealogy.services.lineage import (
     ancestors,
     centered_tree,
     descendants,
+    known_generations,
 )
-from apps.genealogy.services.neighbourhood import Network, network
+from apps.genealogy.services.neighbourhood import Network, known_degrees, network
 from apps.genealogy.services.profile import (
     ParentUnion,
     PersonProfile,
@@ -88,6 +89,8 @@ __all__ = [
     "descendants",
     "event_map",
     "kinship_between",
+    "known_degrees",
+    "known_generations",
     "load_main_events",
     "load_vital_events",
     "network",

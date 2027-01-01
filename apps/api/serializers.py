@@ -83,7 +83,11 @@ def filiation(value: Filiation) -> schemas.Filiation:
 
 
 def tree(
-    value: CenteredTree, ancestors: int, descendants: int, siblings: bool = False
+    value: CenteredTree,
+    ancestors: int,
+    descendants: int,
+    siblings: bool = False,
+    known: tuple[int, int] | None = None,
 ) -> schemas.Tree:
     """L'arbre centré, avec la convention des générations du contrat : positives vers les
     ascendants, négatives vers les descendants (voir :class:`schemas.TreePerson`)."""
@@ -111,12 +115,20 @@ def tree(
         ancestors=ancestors,
         descendants=descendants,
         siblings=siblings,
+        depth=depth(known),
         persons=persons,
         unions=[union(u) for _, u in sorted(value.unions.items())],
         filiations=[
             filiation(f) for f in sorted(value.filiations, key=lambda f: (f.union_id, f.child_id))
         ],
     )
+
+
+def depth(known: tuple[int, int] | None) -> schemas.Depth | None:
+    """Générations connues (ascendants, descendants) ; None si elles n'ont pas été demandées."""
+    if known is None:
+        return None
+    return schemas.Depth(ancestors=known[0], descendants=known[1])
 
 
 def _span(events: list[Event]) -> schemas.TimeSpan:
@@ -138,7 +150,11 @@ def _span(events: list[Event]) -> schemas.TimeSpan:
 
 
 def timeline(
-    value: Timeline, ancestors: int, descendants: int, partner_events: bool
+    value: Timeline,
+    ancestors: int,
+    descendants: int,
+    partner_events: bool,
+    known: tuple[int, int] | None = None,
 ) -> schemas.Timeline:
     """La frise, avec la convention des générations de l'arbre : 0 pour la personne
     centrale, +1 pour ses parents, −1 pour ses enfants… (voir
@@ -177,6 +193,7 @@ def timeline(
         ancestors=ancestors,
         descendants=descendants,
         partner_events=partner_events,
+        depth=depth(known),
         span=_span(every_event),
         persons=persons,
         unions=unions,
@@ -252,6 +269,7 @@ def network(
     degrees: int | None,
     limit: int,
     positions: dict[int, NetworkPosition] | None = None,
+    known: int | None = None,
 ) -> schemas.Network:
     """Le graphe en réseau ; ``degrees`` : ``None`` pour toute la base ; ``positions`` :
     les places enregistrées, par identifiant de personne."""
@@ -259,6 +277,7 @@ def network(
     return schemas.Network(
         root=value.root.pk if value.root else None,
         degrees=degrees,
+        depth=known,
         limit=limit,
         truncated=value.truncated,
         persons=[

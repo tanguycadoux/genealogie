@@ -60,6 +60,7 @@ def test_full_tree_response(client):
         "ancestors": 2,
         "descendants": 1,
         "siblings": False,
+        "depth": None,
         "persons": [
             {
                 "id": pierre.pk,
@@ -294,6 +295,7 @@ def test_full_network_response(client):
     assert response.json() == {
         "root": paul.pk,
         "degrees": 1,
+        "depth": None,
         "limit": 5000,
         "truncated": False,
         "persons": [
@@ -430,6 +432,7 @@ def test_full_timeline_response(client):
         "ancestors": 0,
         "descendants": 1,
         "partner_events": True,
+        "depth": None,
         "span": {"start": "1820-03-03", "end": "1855-12-31", "undated": 2},
         "persons": [
             {
@@ -627,7 +630,7 @@ def test_full_map_response(client):
         "sort": sort_key(date(1845, 3, 1), 5, 1),
     }
     assert response.json() == {
-        "filter": {"person": jean.pk, "branch": None, "generations": 1},
+        "filter": {"person": jean.pk, "branch": None, "generations": 1, "depth": None},
         "places": [
             {
                 "id": finistere.pk,

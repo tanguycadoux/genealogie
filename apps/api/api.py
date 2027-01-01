@@ -179,6 +179,15 @@ def _get_person(person_id: int, people=Person.objects) -> Person:
     return person
 
 
+#: Paramètre ``profondeur`` des affichages : les pages le demandent pour borner leurs
+#: curseurs, même quand ils ne montrent qu'une partie de la famille.
+DEPTH = Query(
+    False,
+    description="Donne aussi dans ``depth`` le nombre de générations (ou de degrés) connues, "
+    "au-delà même de ce qui est demandé : quelques requêtes de plus.",
+)
+
+
 # Points d'accès
 
 
@@ -210,6 +219,7 @@ def network(
         description="Nombre de personnes au plus, les plus proches d'abord (pour toute la "
         "base : par id) ; au-delà, ``truncated`` est vrai.",
     ),
+    profondeur: bool = DEPTH,
 ):
     """Les personnes à ``degres`` degrés au plus de la personne centrale, ou toute la
     base, avec les unions et les filiations qui les relient (listes à plat).
@@ -238,7 +248,15 @@ def network(
     if degres is None:
         degres = limits.DEFAULT_DEGREES
     value = services.network(person, degres, limit=limite)
-    return serializers.network(value, degres, limite, layouts.network_positions(value.people))
+    known = None
+    if profondeur:
+        # Rien hors du réseau : tout est là, il n'y a rien de plus à parcourir.
+        if value.expandable or value.truncated:
+            known = services.known_degrees(person)
+        else:
+            known = max(value.degrees.values())
+    positions = layouts.network_positions(value.people)
+    return serializers.network(value, degres, limite, positions, known)
 
 
 @api.put(
@@ -285,7 +303,7 @@ def tree(
     ascendants: int = Query(
         limits.DEFAULT_GENERATIONS,
         ge=0,
-        le=limits.MAX_ANCESTORS,
+        le=limits.MAX_GENERATIONS,
         description="Générations d'ascendants (0 : aucun).",
     ),
     descendants: int = Query(
@@ -299,6 +317,7 @@ def tree(
         description="Inclure les frères et sœurs de la personne centrale (germains, demi-, "
         "adoptifs ou incertains), avec leurs filiations : trois requêtes de plus.",
     ),
+    profondeur: bool = DEPTH,
 ):
     """La personne, ses ascendants sur ``ascendants`` générations et ses descendants sur
     ``descendants`` générations, avec leurs unions et filiations.
@@ -313,7 +332,8 @@ def tree(
     """
     person = _get_person(person_id)
     centered = services.centered_tree(person, ascendants, descendants, with_siblings=fratrie)
-    return serializers.tree(centered, ascendants, descendants, fratrie)
+    known = services.known_generations(person) if profondeur else None
+    return serializers.tree(centered, ascendants, descendants, fratrie, known)
 
 
 @api.get(
@@ -343,6 +363,7 @@ def timeline(
         "figurent toujours dans ``persons`` (résumé, naissance et décès), car les unions les "
         "désignent ; avec ``false``, leur liste ``events`` est vide.",
     ),
+    profondeur: bool = DEPTH,
 ):
     """La personne choisie, ses ascendants sur ``ascendants`` générations et ses descendants
     sur ``descendants`` générations, avec **tous** leurs événements (dates complètes :
@@ -361,7 +382,8 @@ def timeline(
     value = services.person_timeline(
         person, descendants, ancestors_generations=ascendants, with_partner_events=conjoints
     )
-    return serializers.timeline(value, ascendants, descendants, conjoints)
+    known = services.known_generations(person) if profondeur else None
+    return serializers.timeline(value, ascendants, descendants, conjoints, known)
 
 
 @api.get(
@@ -395,6 +417,7 @@ def event_map(
         description="Nombre d'événements avec un lieu examinés au plus, dans l'ordre "
         "chronologique ; au-delà, ``summary.truncated`` est vrai.",
     ),
+    profondeur: bool = DEPTH,
 ):
     """Les lieux localisés et les événements qui s'y rattachent, avec les personnes et les
     unions qu'ils concernent (listes à plat, chacune une seule fois).
@@ -436,7 +459,13 @@ def event_map(
         limit=limite,
     )
     branch = {"ascendants": "ancestors", "descendants": "descendants"}.get(branche)
-    applied = schemas.MapFilter(person=person.pk, branch=branch, generations=generations)
+    known = None
+    if profondeur:
+        up, down = services.known_generations(person)
+        known = {"ascendants": up, "descendants": down}.get(branche, max(up, down))
+    applied = schemas.MapFilter(
+        person=person.pk, branch=branch, generations=generations, depth=known
+    )
     return serializers.event_map(value, applied, limite)
 
 

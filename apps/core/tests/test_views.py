@@ -220,6 +220,7 @@ def test_network_page_centered_on_a_person(client, django_assert_num_queries):
         "search": "/api/v1/personnes",
         "person": str(paul.pk),
         "degrees": "",
+        "all-degrees": "200",
         "person-url": "/personnes/{id}/",
         "page-url": "/reseau/{id}/",
         "whole-url": "/reseau/",
@@ -249,7 +250,7 @@ def test_whole_network_page(client, django_assert_num_queries):
 
 @pytest.mark.parametrize(
     ("degres", "expected"),
-    [("1", "1"), ("10", "10"), ("0", ""), ("11", ""), ("abc", ""), ("", "")],
+    [("1", "1"), ("200", "200"), ("0", ""), ("201", ""), ("abc", ""), ("", "")],
 )
 def test_network_page_passes_valid_degrees_to_the_module(client, degres, expected):
     paul = Person.objects.create(given_names="Paul")
@@ -302,7 +303,7 @@ def test_tree_page_centered_on_a_person(client, django_assert_num_queries):
         "view": "arbre",
         "generations": "",
         "radius": "generation",
-        "all-ancestors": "50",
+        "all-generations": "100",
         "person-url": "/personnes/{id}/",
         "page-url": "/arbre/{id}/",
         "empty-url": "/arbre/",
@@ -337,9 +338,9 @@ def test_tree_page_without_a_person(client, django_assert_num_queries):
             {"ascendants": "0", "descendants": "10", "fratrie": "non"},
             {"ancestors": "0", "descendants": "10", "siblings": "non"},
         ),
-        # Valeurs invalides : ignorées (défaut de l'API, fratrie montrée).
+        # Valeurs invalides : ignorées (tout est montré, fratrie comprise).
         (
-            {"ascendants": "11", "descendants": "-1", "fratrie": "peut-être"},
+            {"ascendants": "101", "descendants": "-1", "fratrie": "peut-être"},
             {"ancestors": "", "descendants": "", "siblings": "oui"},
         ),
         ({"ascendants": "abc", "descendants": "2.5"}, {"ancestors": "", "descendants": ""}),
@@ -419,7 +420,7 @@ def test_timeline_page_centered_on_a_person(client, django_assert_num_queries):
         "person": str(paul.pk),
         "ancestors": "",
         "descendants": "",
-        "default-ancestors": "3",
+        "all-generations": "100",
         "partners": "oui",
         "person-url": "/personnes/{id}/",
         "page-url": "/frise/{id}/",
@@ -435,15 +436,24 @@ def test_timeline_page_centered_on_a_person(client, django_assert_num_queries):
 @pytest.mark.parametrize(
     ("page", "mount", "attribute", "api", "parameter"),
     [
-        ("core:tree_person", "data-arbre", "all-ancestors", "api-v1:tree", "ascendants"),
+        ("core:tree_person", "data-arbre", "all-generations", "api-v1:tree", "ascendants"),
+        ("core:tree_person", "data-arbre", "all-generations", "api-v1:tree", "descendants"),
         (
             "core:timeline_person",
             "data-frise",
-            "default-ancestors",
+            "all-generations",
             "api-v1:timeline",
             "ascendants",
         ),
         ("core:map_person", "data-carte", "path-event-limit", "api-v1:event_map", "limite"),
+        (
+            "core:map_person",
+            "data-carte",
+            "all-generations",
+            "api-v1:event_map",
+            "generations",
+        ),
+        ("core:network_person", "data-reseau", "all-degrees", "api-v1:network", "degres"),
     ],
 )
 def test_limits_given_to_the_module_are_accepted_by_the_api(
@@ -453,9 +463,15 @@ def test_limits_given_to_the_module_are_accepted_by_the_api(
     person = Person.objects.create(surname="KERIVEL")
     html = client.get(reverse(page, args=[person.pk])).content.decode()
     value = mount_attributes(html, mount)[attribute]
-    url = reverse(api) if api == "api-v1:event_map" else reverse(api, args=[person.pk])
+    params = {parameter: value}
+    if api in ("api-v1:event_map", "api-v1:network"):
+        url = reverse(api)
+        if parameter != "limite":
+            params["personne"] = person.pk
+    else:
+        url = reverse(api, args=[person.pk])
 
-    assert client.get(url, {parameter: value}).status_code == 200
+    assert client.get(url, params).status_code == 200
 
 
 def test_timeline_page_without_a_person(client, django_assert_num_queries):
@@ -475,7 +491,7 @@ def test_timeline_page_without_a_person(client, django_assert_num_queries):
             {"ancestors": "10", "descendants": "0", "partners": "non"},
         ),
         (
-            {"ascendants": "11", "descendants": "-1", "conjoints": "?"},
+            {"ascendants": "101", "descendants": "-1", "conjoints": "?"},
             {"ancestors": "", "descendants": "", "partners": "oui"},
         ),
     ],
@@ -514,6 +530,7 @@ def test_map_page_centered_on_a_person(client, django_assert_num_queries):
         "person-name": "Paul KERIVEL",
         "branch": "",
         "generations": "",
+        "all-generations": "100",
         "tiles": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
         "person-url": "/personnes/{id}/",
         "page-url": "/carte/{id}/",
@@ -540,7 +557,7 @@ def test_whole_map_page(client, django_assert_num_queries):
             {"branche": "descendants", "generations": "0"},
             {"branch": "descendants", "generations": "0"},
         ),
-        ({"branche": "cousins", "generations": "11"}, {"branch": "", "generations": ""}),
+        ({"branche": "cousins", "generations": "101"}, {"branch": "", "generations": ""}),
     ],
 )
 def test_map_page_passes_valid_settings_to_the_module(client, query, expected):

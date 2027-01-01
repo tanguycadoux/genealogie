@@ -28,6 +28,7 @@
 import { ApiError, getJSON, urlFor } from "../shared/api.js";
 import { setUpBox } from "../shared/box.js";
 import { lifeDates } from "../shared/people.js";
+import { depthSetting, labelDepth, showDepthSlider, shownDepth } from "../shared/depth.js";
 import { createKinshipTool, readKinship, writeKinship } from "../shared/kinship.js";
 import { setUpSearch } from "../shared/search.js";
 import { buildGraph, familyIndex, neighborhood, pathNodes, relatives, withPath } from "./graph.js";
@@ -57,6 +58,7 @@ function start(mount) {
     csrf: mount.dataset.csrf,
     kinship: mount.dataset.kinship,
     person: mount.dataset.personApi,
+    allDegrees: integer(mount.dataset.allDegrees),
   };
   const role = (name) => mount.querySelector(`[data-role="${name}"]`);
   const ui = {
@@ -89,7 +91,7 @@ function start(mount) {
   const openBox = setUpBox(ui.toggle, ui.box, () => ui.searchInput?.focus());
 
   // État affiché : la personne centrale (null : réseau entier), les degrés choisis
-  // (null : défaut de l'API) et la personne sélectionnée (null : aucune). Il est aussi
+  // (null : tous) et la personne sélectionnée (null : aucune). Il est aussi
   // dans l'historique du navigateur.
   let state = {
     person: integer(mount.dataset.person),
@@ -311,9 +313,16 @@ function start(mount) {
     if (ui.toggleName) ui.toggleName.textContent = root ? root.display_name : "";
     document.title = `${title}${titleSuffix}`;
     if (ui.degrees) {
-      ui.degrees.disabled = !root;
-      if (network.degrees !== null) ui.degrees.value = network.degrees;
-      if (ui.degreesValue) ui.degreesValue.textContent = root ? ui.degrees.value : "–";
+      if (root) {
+        showDepthSlider(ui.degrees, ui.degreesValue, {
+          setting: state.degrees,
+          known: network.depth,
+          all: "tous",
+        });
+      } else {
+        ui.degrees.disabled = true;
+        if (ui.degreesValue) ui.degreesValue.textContent = "–";
+      }
     }
     if (ui.whole) {
       ui.whole.setAttribute("aria-pressed", String(!root));
@@ -331,7 +340,8 @@ function start(mount) {
       return `Réseau tronqué : seules ${people} sont affichées (${which}), la limite étant atteinte.`;
     }
     if (network.root === null) return `Réseau entier : ${people}.`;
-    const degrees = `${network.degrees} degré${network.degrees > 1 ? "s" : ""}`;
+    const shown = shownDepth(network.degrees, network.depth);
+    const degrees = `${shown} degré${shown > 1 ? "s" : ""}`;
     return `${people} à ${degrees} au plus.`;
   }
 
@@ -349,7 +359,13 @@ function start(mount) {
     try {
       network = await getJSON(
         config.api,
-        current.person === null ? {} : { personne: current.person, degres: current.degrees },
+        current.person === null
+          ? {}
+          : {
+              personne: current.person,
+              degres: current.degrees ?? config.allDegrees,
+              profondeur: true,
+            },
         { signal },
       );
       family = familyIndex(network);
@@ -393,11 +409,9 @@ function start(mount) {
   });
 
   // Degrés : la valeur suit le curseur ; le graphe change quand on le lâche.
-  ui.degrees?.addEventListener("input", () => {
-    if (ui.degreesValue) ui.degreesValue.textContent = ui.degrees.value;
-  });
+  ui.degrees?.addEventListener("input", () => labelDepth(ui.degrees, ui.degreesValue, "tous"));
   ui.degrees?.addEventListener("change", () => {
-    if (state.person !== null) navigate({ ...state, degrees: integer(ui.degrees.value) });
+    if (state.person !== null) navigate({ ...state, degrees: depthSetting(ui.degrees) });
   });
 
   ui.whole?.addEventListener("click", () => {

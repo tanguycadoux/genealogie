@@ -17,6 +17,7 @@
 // l'adresse (?de=, ?a=).
 
 import { ApiError, getJSON, urlFor } from "../shared/api.js";
+import { depthSetting, labelDepth, showDepthSlider, shownDepth } from "../shared/depth.js";
 import { createKinshipTool, readKinship, writeKinship } from "../shared/kinship.js";
 import { lifeDates } from "../shared/people.js";
 import { setUpSearch } from "../shared/search.js";
@@ -45,7 +46,7 @@ function start(mount) {
     networkUrl: mount.dataset.networkUrl,
     kinship: mount.dataset.kinship,
     person: mount.dataset.personApi,
-    defaultAncestors: integer(mount.dataset.defaultAncestors),
+    allGenerations: integer(mount.dataset.allGenerations),
   };
   const role = (name) => mount.querySelector(`[data-role="${name}"]`);
   const button = (name) => role(name)?.querySelector("button");
@@ -292,13 +293,13 @@ function start(mount) {
     if (ui.title) ui.title.textContent = title;
     if (ui.dates) ui.dates.textContent = root ? lifeDates(root) : "";
     document.title = `${title}${titleSuffix}`;
-    for (const [input, output, value] of [
-      [ui.ancestors, ui.ancestorsValue, data?.ancestors],
-      [ui.descendants, ui.descendantsValue, data?.descendants],
+    for (const [input, output, key] of [
+      [ui.ancestors, ui.ancestorsValue, "ancestors"],
+      [ui.descendants, ui.descendantsValue, "descendants"],
     ]) {
-      if (!input) continue;
-      if (value !== undefined) input.value = value;
-      if (output) output.textContent = input.value;
+      if (input && data) {
+        showDepthSlider(input, output, { setting: state[key], known: data.depth[key], all: "tous" });
+      }
     }
     if (ui.partners) ui.partners.checked = state.partners;
     for (const control of [ui.zoomIn, ui.zoomOut, ui.root, ui.fit, ui.kinshipOpen]) {
@@ -309,9 +310,11 @@ function start(mount) {
   function statusText() {
     const shown = new Set(layout.bars.map((bar) => bar.person.id));
     const plural = (count, word) => `${count} ${word}${count > 1 ? "s" : ""}`;
+    const up = shownDepth(data.ancestors, data.depth.ancestors);
+    const down = shownDepth(data.descendants, data.depth.descendants);
     let text =
-      `${plural(shown.size, "personne")} : ascendants sur ${plural(data.ancestors, "génération")}, ` +
-      `descendants sur ${plural(data.descendants, "génération")}.`;
+      `${plural(shown.size, "personne")} : ascendants sur ${plural(up, "génération")}, ` +
+      `descendants sur ${plural(down, "génération")}.`;
     const undated = new Set(layout.bars.filter((bar) => bar.undated).map((bar) => bar.person.id)).size;
     if (layout.undatable) {
       text += " Aucune date connue : les barres sont placées par génération, sans années.";
@@ -342,7 +345,12 @@ function start(mount) {
     try {
       data = await getJSON(
         urlFor(config.api, current.person),
-        { ascendants: current.ancestors ?? config.defaultAncestors, descendants: current.descendants, conjoints: current.partners },
+        {
+          ascendants: current.ancestors ?? config.allGenerations,
+          descendants: current.descendants ?? config.allGenerations,
+          conjoints: current.partners,
+          profondeur: true,
+        },
         { signal },
       );
       layout = layoutTimeline(data, { partners: current.partners });
@@ -389,11 +397,9 @@ function start(mount) {
     [ui.ancestors, ui.ancestorsValue, "ancestors"],
     [ui.descendants, ui.descendantsValue, "descendants"],
   ]) {
-    input?.addEventListener("input", () => {
-      if (output) output.textContent = input.value;
-    });
+    input?.addEventListener("input", () => labelDepth(input, output, "tous"));
     input?.addEventListener("change", () => {
-      const value = integer(input.value);
+      const value = depthSetting(input);
       if (state.person === null) state = { ...state, [key]: value };
       else navigate({ ...state, [key]: value });
     });

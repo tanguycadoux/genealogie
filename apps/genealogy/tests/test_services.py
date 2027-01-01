@@ -532,3 +532,36 @@ def test_centered_tree_queries_are_bounded_by_generation(django_assert_max_num_q
             _ = u.marriage
     assert len(tree.ancestors.nodes) == 15
     assert len(tree.descendants.nodes) == 1 + width + width**2 + width**3
+
+
+@pytest.mark.parametrize("depth", [1, 4])
+def test_known_generations_reads_one_level_per_query(django_assert_num_queries, depth):
+    root = build_descendance(depth)
+    leaf = list(services.descendants(root).nodes.values())[-1].person
+
+    # Une requête par génération, plus une par côté pour constater la fin.
+    with django_assert_num_queries(depth + 2):
+        assert services.known_generations(root) == (0, depth)
+    assert services.known_generations(leaf)[0] == depth
+
+
+def test_known_generations_follow_the_longest_path_of_an_implex():
+    aieul, enfant, petit_enfant = person("Aïeul"), person("Enfant"), person("Petit-enfant")
+    union(aieul, None, enfant)
+    # Enfant et petit-enfant de l'aïeul : deux chemins, de longueurs 2 et 3 jusqu'à Fin.
+    union(enfant, None, petit_enfant)
+    fin = person("Fin")
+    union(aieul, petit_enfant, fin)
+
+    assert services.known_generations(fin) == (3, 0)
+    assert services.known_generations(aieul) == (0, 3)
+
+
+def test_known_generations_ignore_a_cycle():
+    a, b, c = person("A"), person("B"), person("C")
+    union(a, None, b)
+    union(b, None, c)
+    union(c, None, a)  # incohérent : A serait son propre ascendant
+
+    assert services.known_generations(a) == (2, 2)
+    assert services.ancestors(a).nodes[b.pk].generations == (2,)

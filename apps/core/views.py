@@ -343,6 +343,8 @@ def network(request, person_id=None):
         "degrees": _setting(request, "degres", MIN_DEGREES, limits.MAX_DEGREES),
         "min_degrees": MIN_DEGREES,
         "max_degrees": limits.MAX_DEGREES,
+        # Sans réglage, tout est demandé : le plus que l'API accepte.
+        "all_degrees": limits.MAX_DEGREES,
         # Gabarits d'URL : le module remplace {id} par l'identifiant d'une personne.
         "person_url": _url_template("core:person"),
         "page_url": _url_template("core:network_person"),
@@ -376,9 +378,11 @@ def tree(request, person_id=None):
     mount = {
         "radius": radius if radius in FAN_RADII else FAN_RADII[0],
         "view": view if view in TREE_VIEWS else TREE_VIEWS[0],
-        "generations": _setting(request, "generations", FAN_MIN_GENERATIONS, limits.MAX_ANCESTORS),
-        # L'éventail demande tous les ancêtres : le plus que l'API accepte.
-        "all_ancestors": limits.MAX_ANCESTORS,
+        "generations": _setting(
+            request, "generations", FAN_MIN_GENERATIONS, limits.MAX_GENERATIONS
+        ),
+        # Sans réglage, tout est demandé : le plus que l'API accepte.
+        "all_generations": limits.MAX_GENERATIONS,
         "api": _url_template("api-v1:tree"),
         "search": reverse("api-v1:search"),
         "person": subject.pk if subject else "",
@@ -419,8 +423,8 @@ def timeline(request, person_id=None):
         "ancestors": _generations(request, "ascendants"),
         "descendants": _generations(request, "descendants"),
         "partners": "oui" if partners else "non",
-        # Quand l'adresse n'en précise pas : comme l'arbre (l'API, elle, n'en donne aucun).
-        "default_ancestors": limits.DEFAULT_GENERATIONS,
+        # Sans réglage, tout est demandé : le plus que l'API accepte.
+        "all_generations": limits.MAX_GENERATIONS,
         "min_generations": MIN_GENERATIONS,
         "max_generations": limits.MAX_GENERATIONS,
         # Gabarits d'URL : le module remplace {id} par l'identifiant d'une personne.
@@ -438,7 +442,8 @@ def timeline(request, person_id=None):
 
 def _map_context(request, person_id, api_page: str, whole_page: str):
     """Contexte commun aux deux pages de la carte (lieux et migrations) : la personne
-    centrale et le point de montage. Réglages invalides ignorés ; deux requêtes SQL,
+    centrale et le point de montage. Réglages invalides ignorés ; sans réglage,
+    toutes les générations sont demandées ; deux requêtes SQL,
     aucune sans personne."""
     subject = None
     if person_id is not None:
@@ -452,6 +457,7 @@ def _map_context(request, person_id, api_page: str, whole_page: str):
         "generations": _generations(request, "generations"),
         "min_generations": MIN_GENERATIONS,
         "max_generations": limits.MAX_GENERATIONS,
+        "all_generations": limits.MAX_GENERATIONS,
         "tiles": MAP_TILES_URL,
         # Gabarits d'URL : le module remplace {id} par l'identifiant d'une personne.
         "person_url": _url_template("core:person"),
