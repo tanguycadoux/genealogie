@@ -19,41 +19,35 @@
 // carte les nomme et propose de voir le chemin sur le réseau. Les deux personnes sont dans
 // l'adresse (?de=, ?a=).
 
-import { ApiError, getJSON, urlFor } from "../shared/api.js";
+import { getJSON, urlFor } from "../shared/api.js";
 import { setUpBox } from "../shared/box.js";
-import { depthSetting, labelDepth, showDepthSlider } from "../shared/depth.js";
-import { createKinshipTool, readKinship, writeKinship } from "../shared/kinship.js";
-import { lifeDates } from "../shared/people.js";
+import { bindDepthSlider, showDepthSlider } from "../shared/depth.js";
+import {
+  createLoader,
+  createStore,
+  forEachMount,
+  integer,
+  onEscape,
+  readConfig,
+  roles,
+  showSubject,
+  statusWriter,
+  titleWriter,
+  withQuery,
+} from "../shared/display.js";
+import { readKinship, writeKinship } from "../shared/kinship.js";
+import { createPanel } from "../shared/panel.js";
 import { setUpSearch } from "../shared/search.js";
+import { createSelection } from "../shared/selection.js";
+import { eventLines, placeLines } from "./details.js";
 import { layoutTimeline } from "./layout.js";
-import { createPanel } from "./panel.js";
 import { createView } from "./view.js";
 
-for (const mount of document.querySelectorAll("[data-frise]")) {
-  start(mount);
-}
-
-function integer(value) {
-  const number = Number.parseInt(value ?? "", 10);
-  return Number.isNaN(number) ? null : number;
-}
+forEachMount("frise", start);
 
 function start(mount) {
-  const config = {
-    api: mount.dataset.api,
-    search: mount.dataset.search,
-    personUrl: mount.dataset.personUrl,
-    mapUrl: mount.dataset.mapUrl,
-    pageUrl: mount.dataset.pageUrl,
-    emptyUrl: mount.dataset.emptyUrl,
-    treeUrl: mount.dataset.treeUrl,
-    networkUrl: mount.dataset.networkUrl,
-    kinship: mount.dataset.kinship,
-    person: mount.dataset.personApi,
-    allGenerations: integer(mount.dataset.allGenerations),
-  };
-  const role = (name) => mount.querySelector(`[data-role="${name}"]`);
-  const button = (name) => role(name)?.querySelector("button");
+  const config = readConfig(mount);
+  const { role, button, link } = roles(mount);
   const ui = {
     title: role("title"),
     dates: role("dates"),
@@ -80,31 +74,33 @@ function start(mount) {
     kinshipOpen: button("kinship-open"),
     missing: role("kinship-missing"),
     missingNames: role("kinship-missing-names"),
-    missingLink: role("kinship-missing-link")?.querySelector("a"),
+    missingLink: link("kinship-missing-link"),
   };
   if (!ui.graph || !ui.tooltip) return;
 
   ui.controls?.removeAttribute("hidden");
   const openBox = setUpBox(ui.toggle, ui.box, () => ui.searchInput?.focus());
+  const setStatus = statusWriter(ui.status);
+  const setTitle = titleWriter();
+  const loader = createLoader(mount, setStatus);
 
-  let state = {
-    person: integer(mount.dataset.person),
-    ancestors: integer(mount.dataset.ancestors),
-    descendants: integer(mount.dataset.descendants),
-    partners: mount.dataset.partners !== "non",
-    selection: integer(new URLSearchParams(location.search).get("selection")),
-    ...readKinship(location.search),
-  };
-  let request = null;
+  const store = createStore(
+    {
+      person: integer(mount.dataset.person),
+      ancestors: integer(mount.dataset.ancestors),
+      descendants: integer(mount.dataset.descendants),
+      partners: mount.dataset.partners !== "non",
+      selection: integer(new URLSearchParams(location.search).get("selection")),
+      ...readKinship(location.search),
+    },
+    pageUrl,
+  );
   let data = null;
   let layout = null;
-  const titleSuffix = document.title.includes(" · ")
-    ? document.title.slice(document.title.lastIndexOf(" · "))
-    : "";
 
   const center = (person) => {
-    if (person.id === state.person) return;
-    navigate({ ...state, person: person.id, selection: null });
+    if (person.id === store.state.person) return;
+    navigate({ person: person.id, selection: null });
   };
 
   const view = createView(ui.graph, {
@@ -113,13 +109,9 @@ function start(mount) {
     panel: role("panel"),
     controls: ui.box,
     minimap: role("minimap"),
-    onSelect: (person, { add }) => choose(person, add),
+    onSelect: (person, { add }) => selection.choose(person, add),
     onCenter: center,
-    // Un clic dans le vide efface tout : la sélection et le lien de parenté. Sauf quand
-    // l'outil attend une personne du dessin : le clic l'a seulement manquée.
-    onBackground: () => {
-      if (!kinship?.isAiming()) clear();
-    },
+    onBackground: () => selection.background(),
     // Les champs « De … à … » suivent la vue, sauf pendant qu'on les remplit.
     onPeriod: (from, to) => {
       if (ui.period?.contains(document.activeElement)) return;
@@ -130,67 +122,33 @@ function start(mount) {
 
   const panel = createPanel(role, config, {
     onCenter: center,
-    onClose: () => clear({ focus: true }),
-    onKinship: (person) => {
-      kinship?.pick(person);
-      revealKinship();
-    },
+    onClose: () => selection.clear({ focus: true }),
+    onKinship: (person) => selection.pick(person),
+    events: eventLines,
+    place: placeLines,
   });
 
-  const kinship = createKinshipTool(role, config, {
-    onChange: () => showKinship(),
-    onState: (people) => {
-      state = { ...state, ...people };
-      history.replaceState(state, "", pageUrl(state));
-      followFirst();
-    },
+  /** La barre d'une personne sur la frise ; undefined si elle n'y est pas. */
+  function barOf(personId) {
+    return layout?.bars.find((candidate) => candidate.person.id === personId);
+  }
+
+  const selection = createSelection(role, config, store, {
+    panel,
+    entry: barOf,
+    mark: (bar) => view.select(bar ? bar.person.id : null),
+    details: ({ person, places }) => [person, { central: person.id === data.root, data, places }],
+    ready: () => Boolean(layout),
+    focusPerson: (id) => view.focusPerson(id),
+    onPath: () => showKinship(),
     // Un nom du chemin : la frise le désigne, la carte reste sur la première personne.
-    onSelect: (person) => {
+    onPathName: (person) => {
       if (!view.showPerson(person.id)) setStatus(`${person.display_name} n'est pas sur la frise.`);
     },
   });
+  const { kinship } = selection;
   // Les personnes absentes se disent avant le chemin, dans l'outil.
   if (ui.missing) role("kinship-path")?.before(ui.missing);
-  if (!kinship) {
-    role("kinship-open")?.setAttribute("hidden", "");
-    role("panel-kinship")?.setAttribute("hidden", "");
-  }
-
-  /** Ferme la carte : la sélection, et le lien de parenté avec elle. */
-  function clear(options) {
-    kinship?.close();
-    select(null, options);
-  }
-
-  /** L'outil est au bas de la carte : le fait défiler jusqu'à la vue. */
-  function revealKinship(block = "nearest") {
-    // Après le remplissage de la carte, qui en change la hauteur.
-    requestAnimationFrame(() => role("kinship")?.scrollIntoView({ block }));
-  }
-
-  /** La carte est celle de la première personne du lien, tant que l'outil est ouvert. */
-  function followFirst() {
-    if (kinship?.isOpen()) state = { ...state, selection: kinship.state().de };
-    history.replaceState(state, "", pageUrl(state));
-    showSelection(false);
-  }
-
-  /**
-   * Un clic sur une barre : pour la place de l'outil qui l'attend, s'il y en a une. Sinon
-   * la personne est sélectionnée et, l'outil ouvert, devient la première d'un nouveau lien.
-   * Avec Ctrl, elle est la seconde (outil fermé : après la personne déjà sélectionnée).
-   */
-  function choose(person, add) {
-    if (kinship?.take(person)) return;
-    if (!add || !kinship) {
-      if (kinship?.isOpen()) kinship.set({ de: person.id, a: null }, { notify: true });
-      select(person.id, { focus: true });
-      return;
-    }
-    const first = kinship.isOpen() ? kinship.state().de : state.selection;
-    if (first === null) kinship.pick(person);
-    else if (first !== person.id) kinship.set({ de: first, a: person.id }, { notify: true });
-  }
 
   /** Les personnes du chemin qui n'ont pas de barre sur la frise. */
   function missingFrom(path) {
@@ -224,7 +182,7 @@ function start(mount) {
         ui.missingLink.href = `${urlFor(config.networkUrl, de)}?${params}`;
       }
     }
-    followFirst();
+    selection.follow();
     // Après la carte : la largeur de la frise en dépend.
     view.showPath(
       found
@@ -236,7 +194,7 @@ function start(mount) {
           }
         : null,
     );
-    if (found) revealKinship(missing.length ? "start" : "nearest");
+    if (found) selection.reveal(missing.length ? "start" : "nearest");
     let text = statusText();
     if (missing.length) {
       text +=
@@ -247,68 +205,36 @@ function start(mount) {
     setStatus(text);
   }
 
-  function pageUrl({ person, ancestors, descendants, partners, selection, de, a }) {
+  function pageUrl({ person, ancestors, descendants, partners, selection: selected, de, a }) {
     if (person === null) return config.emptyUrl;
     const params = new URLSearchParams();
     if (ancestors !== null) params.set("ascendants", ancestors);
     if (descendants !== null) params.set("descendants", descendants);
     if (!partners) params.set("conjoints", "non");
-    if (selection !== null) params.set("selection", selection);
+    if (selected !== null) params.set("selection", selected);
     writeKinship(params, { de, a });
-    const url = urlFor(config.pageUrl, person);
-    return params.size ? `${url}?${params}` : url;
+    return withQuery(urlFor(config.pageUrl, person), params);
   }
 
-  function navigate(next) {
-    state = next;
-    history.pushState(state, "", pageUrl(state));
+  function navigate(changes) {
+    store.push(changes);
     load();
-  }
-
-  function select(personId, { focus = false } = {}) {
-    const previous = state.selection;
-    state = { ...state, selection: personId };
-    history.replaceState(state, "", pageUrl(state));
-    showSelection(focus);
-    if (personId === null && previous !== null && focus) view.focusPerson(previous);
-  }
-
-  function showSelection(focus) {
-    const bar = state.selection !== null && layout
-      ? layout.bars.find((candidate) => candidate.person.id === state.selection)
-      : null;
-    view.select(bar ? bar.person.id : null);
-    const kinshipButton = role("panel-kinship");
-    if (kinshipButton) kinshipButton.hidden = !kinship || kinship.isOpen();
-    if (bar) panel?.show(bar.person, data, { places: bar.places, focus });
-    // La première personne d'un lien peut être hors de la frise : la carte garde l'outil.
-    else if (layout && kinship?.isOpen()) panel?.showBlank();
-    else panel?.hide();
-  }
-
-  function setStatus(text, isError = false) {
-    if (!ui.status) return;
-    ui.status.textContent = text;
-    ui.status.classList.toggle("text-error", isError);
-    ui.status.classList.toggle("text-on-surface-variant", !isError);
   }
 
   function showHeader() {
     const root = data?.persons.find((person) => person.id === data.root) ?? null;
     const title = root ? `Frise · ${root.display_name}` : "Frise";
-    if (ui.title) ui.title.textContent = title;
-    if (ui.dates) ui.dates.textContent = root ? lifeDates(root) : "";
-    if (ui.toggleName) ui.toggleName.textContent = root ? root.display_name : "";
-    document.title = `${title}${titleSuffix}`;
+    showSubject(ui, title, root);
+    setTitle(title);
     for (const [input, output, key] of [
       [ui.ancestors, ui.ancestorsValue, "ancestors"],
       [ui.descendants, ui.descendantsValue, "descendants"],
     ]) {
       if (input && data) {
-        showDepthSlider(input, output, { setting: state[key], known: data.depth[key], all: "tous" });
+        showDepthSlider(input, output, { setting: store.state[key], known: data.depth[key], all: "tous" });
       }
     }
-    if (ui.partners) ui.partners.checked = state.partners;
+    if (ui.partners) ui.partners.checked = store.state.partners;
     for (const control of [ui.root, ui.kinshipOpen]) {
       if (control) control.disabled = !root;
     }
@@ -328,9 +254,9 @@ function start(mount) {
     return text;
   }
 
-  async function load() {
-    request?.abort();
-    if (state.person === null) {
+  function load() {
+    loader.abort();
+    if (store.state.person === null) {
       data = null;
       layout = null;
       ui.graph.hidden = true;
@@ -342,79 +268,63 @@ function start(mount) {
       ui.searchInput?.focus();
       return;
     }
-    request = new AbortController();
-    const { signal } = request;
-    const current = state;
-    mount.setAttribute("aria-busy", "true");
-    setStatus("Chargement de la frise…");
-    try {
-      data = await getJSON(
-        urlFor(config.api, current.person),
-        {
-          ascendants: current.ancestors ?? config.allGenerations,
-          descendants: current.descendants ?? config.allGenerations,
-          conjoints: current.partners,
-          profondeur: true,
-        },
-        { signal },
-      );
-      layout = layoutTimeline(data, { partners: current.partners });
-      showHeader();
-      ui.graph.hidden = false;
-      if (ui.help) ui.help.hidden = false;
-      if (state.selection !== null && !layout.bars.some((bar) => bar.person.id === state.selection)) {
-        state = { ...state, selection: null };
-        history.replaceState(state, "", pageUrl(state));
-      }
-      view.render(layout);
-      // Le chemin de parenté reprend sa place.
-      showKinship();
-    } catch (error) {
-      if (error.name === "AbortError") return;
-      setStatus(error instanceof ApiError ? error.message : "La frise n'a pas pu être affichée.", true);
-      openBox(true);
-      if (!(error instanceof ApiError)) console.error(error);
-    } finally {
-      if (!signal.aborted) mount.removeAttribute("aria-busy");
-    }
+    const current = store.state;
+    loader.run({
+      loading: "Chargement de la frise…",
+      failure: "La frise n'a pas pu être affichée.",
+      onError: () => openBox(true),
+      work: async (signal) => {
+        data = await getJSON(
+          urlFor(config.api, current.person),
+          {
+            ascendants: current.ancestors ?? config.allGenerations,
+            descendants: current.descendants ?? config.allGenerations,
+            conjoints: current.partners,
+            profondeur: true,
+          },
+          { signal },
+        );
+        layout = layoutTimeline(data, { partners: current.partners });
+        showHeader();
+        ui.graph.hidden = false;
+        if (ui.help) ui.help.hidden = false;
+        if (store.state.selection !== null && !barOf(store.state.selection)) {
+          store.replace({ selection: null });
+        }
+        view.render(layout);
+        // Le chemin de parenté reprend sa place.
+        showKinship();
+      },
+    });
   }
 
-  window.addEventListener("popstate", (event) => {
-    if (!event.state || !("person" in event.state)) return;
-    state = { selection: null, de: null, a: null, ...event.state };
-    // Le chemin suit l'entrée d'historique.
-    if (kinship) {
-      if (state.de === null && state.a === null) kinship.close();
-      else kinship.set(state);
-    }
+  // Le chemin suit l'entrée d'historique.
+  store.onBack({ selection: null, de: null, a: null }, () => {
+    selection.restore();
     load();
   });
 
-  mount.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || (state.selection === null && !kinship?.isOpen())) return;
-    if (ui.searchForm?.contains(event.target)) return;
-    // composedPath : la liste d'une recherche a pu retirer l'élément visé entre-temps.
-    if (event.composedPath().includes(role("kinship"))) return;
-    clear({ focus: true });
+  onEscape(mount, {
+    searchForm: ui.searchForm,
+    kinship: selection.element(),
+    isOpen: selection.isOpen,
+    close: () => selection.clear({ focus: true }),
   });
 
-  // Générations : la valeur suit le curseur ; la frise change quand on le lâche.
+  /** Un réglage de la frise : sans personne centrale, il est seulement retenu. */
+  function setting(changes) {
+    if (store.state.person === null) store.set(changes);
+    else navigate(changes);
+  }
+
+  // Générations : la frise change quand on lâche le curseur.
   for (const [input, output, key] of [
     [ui.ancestors, ui.ancestorsValue, "ancestors"],
     [ui.descendants, ui.descendantsValue, "descendants"],
   ]) {
-    input?.addEventListener("input", () => labelDepth(input, output, "tous"));
-    input?.addEventListener("change", () => {
-      const value = depthSetting(input);
-      if (state.person === null) state = { ...state, [key]: value };
-      else navigate({ ...state, [key]: value });
-    });
+    bindDepthSlider(input, output, "tous", (value) => setting({ [key]: value }));
   }
-  ui.partners?.addEventListener("change", () => {
-    const partners = ui.partners.checked;
-    if (state.person === null) state = { ...state, partners };
-    else navigate({ ...state, partners });
-  });
+  ui.partners?.addEventListener("change", () => setting({ partners: ui.partners.checked }));
 
   ui.period?.addEventListener("submit", (event) => {
     event.preventDefault();
@@ -431,22 +341,17 @@ function start(mount) {
   ui.kinshipOpen?.addEventListener("click", () => {
     if (!kinship || kinship.isOpen() || !layout) return;
     openBox(false);
-    const bar = layout.bars.find((candidate) => candidate.person.id === state.selection);
     // L'outil s'ouvre dans la carte : avec la personne sélectionnée en premier, s'il y en a une.
-    if (bar) kinship.pick(bar.person);
-    else {
-      panel?.showBlank();
-      kinship.open();
-    }
-    revealKinship();
+    selection.open(barOf(store.state.selection)?.person);
+    selection.reveal();
   });
 
   setUpSearch(config, ui, (person) => {
     openBox(false);
-    navigate({ ...state, person: person.id, selection: null });
+    navigate({ person: person.id, selection: null });
   });
 
-  history.replaceState(state, "", location.href);
-  kinship?.set({ de: state.de, a: state.a });
+  store.start();
+  kinship?.set({ de: store.state.de, a: store.state.a });
   load();
 }
