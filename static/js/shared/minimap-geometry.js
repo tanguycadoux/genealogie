@@ -96,3 +96,36 @@ export function clearBottom(area, box, obstacles, gap = 12) {
   }
   return bottom;
 }
+
+/**
+ * De combien déplacer le point { x, y } pour qu'il ne soit plus sous `block`, à `gap`
+ * près : au-dessus de lui ou à sa droite, au plus court, sans sortir de la partie libre
+ * `free` ({ left, width, height }). [0, 0] s'il n'est pas dessous, ou sans issue.
+ */
+export function stepAside({ x, y }, block, free, gap = 32) {
+  const right = block.x + block.width + gap;
+  const top = block.y - gap;
+  const under = x > block.x - gap && x < right && y > top && y < block.y + block.height + gap;
+  if (!under) return [0, 0];
+  const moves = [];
+  if (top >= gap) moves.push([0, top - y]);
+  if (right <= free.left + free.width - gap) moves.push([right - x, 0]);
+  moves.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+  return moves[0] ?? [0, 0];
+}
+
+/**
+ * Les marges d'un cadrage ({ paddingTopLeft, paddingBottomRight }, en [x, y]) réduites en
+ * proportion quand elles ne laisseraient pas `keep` pixels de la zone `size` : sans cela,
+ * des marges plus grandes que la zone feraient zoomer au maximum.
+ */
+export function capPadding(size, { paddingTopLeft, paddingBottomRight }, keep = 160) {
+  const [left, right] = shrink(paddingTopLeft[0], paddingBottomRight[0], size.width - keep);
+  const [top, bottom] = shrink(paddingTopLeft[1], paddingBottomRight[1], size.height - keep);
+  return { paddingTopLeft: [left, top], paddingBottomRight: [right, bottom] };
+}
+
+function shrink(start, end, room) {
+  const ratio = Math.min(1, Math.max(0, room) / (start + end || 1));
+  return [start * ratio, end * ratio];
+}

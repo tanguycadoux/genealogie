@@ -5,11 +5,13 @@ import test from "node:test";
 
 import {
   boundsOf,
+  capPadding,
   clearBottom,
   frameRect,
   marksTouch,
   overlaps,
   projection,
+  stepAside,
 } from "../../static/js/shared/minimap-geometry.js";
 
 const SIZE = { width: 200, height: 100 };
@@ -100,4 +102,23 @@ test("au-dessus de l'attribution puis de ce qui est encore dessus", () => {
 
 test("sans place au-dessus, le bloc reste dans la zone", () => {
   assert.equal(clearBottom(AREA, DOCK, [{ x: 0, y: 100, width: 1000, height: 500 }], 10), 10);
+});
+
+test("stepAside : au-dessus ou à droite du bloc, au plus court", () => {
+  const block = { x: 10, y: 600, width: 250, height: 200 };
+  const free = { left: 0, width: 390, height: 844 };
+  assert.deepEqual(stepAside({ x: 100, y: 620 }, block, free), [0, -52]);
+  assert.deepEqual(stepAside({ x: 250, y: 750 }, block, free), [42, 0]);
+  assert.deepEqual(stepAside({ x: 340, y: 750 }, block, free), [0, 0]);
+  // Ni au-dessus ni à droite : le point reste où il est.
+  assert.deepEqual(stepAside({ x: 50, y: 60 }, { ...block, y: 40, width: 380 }, free), [0, 0]);
+});
+
+test("capPadding : les marges laissent toujours de la place", () => {
+  const padding = { paddingTopLeft: [40, 100], paddingBottomRight: [60, 300] };
+  assert.deepEqual(capPadding({ width: 600, height: 700 }, padding), padding);
+  const small = capPadding({ width: 600, height: 360 }, padding);
+  assert.deepEqual(small, { paddingTopLeft: [40, 50], paddingBottomRight: [60, 150] });
+  const none = capPadding({ width: 100, height: 100 }, padding);
+  assert.deepEqual(none, { paddingTopLeft: [0, 0], paddingBottomRight: [0, 0] });
 });

@@ -69,7 +69,7 @@ Le lien « Personnes » de l'en-tête (`/personnes/`) liste toute la base, une l
 
 ### Vue d'ensemble et zoom
 
-En bas à gauche du réseau, de l'arbre, de l'éventail, de la frise et des deux cartes, le même bloc : **tout le dessin en petit**, le cadre de la partie visible (cliquer ou glisser pour s'y déplacer) et les boutons « Dézoomer », « Zoomer », « Tout voir » et « Replier ». Au clavier, la vue d'ensemble se déplace avec les flèches et zoome avec `+` et `-`. Sur un petit écran elle est repliée : les boutons seuls. Dessous : le décompte, le bouton « Légende » (réseau, arbre, éventail, frise) et le **(?)** de l'aide, qui ouvrent leur bulle au survol ou au focus. « Tout voir » évite de placer le dessin sous le bloc. Sur la frise, colonnes et années y ont chacune leur échelle ; sur les cartes, elle montre les lieux (et les trajets), sans charger de tuiles.
+En bas à gauche du réseau, de l'arbre, de l'éventail, de la frise et des deux cartes, le même bloc : **tout le dessin en petit**, le cadre de la partie visible (cliquer ou glisser pour s'y déplacer) et les boutons « Dézoomer », « Zoomer », « Tout voir » et « Replier ». Au clavier, la vue d'ensemble se déplace avec les flèches et zoome avec `+` et `-`. Sur un petit écran elle est repliée : les boutons seuls. Dessous : le décompte, le bouton « Légende » (réseau, arbre, éventail, frise) et le **(?)** de l'aide, qui ouvrent leur bulle au survol ou au focus. « Tout voir » évite de placer le dessin sous le bloc (sauf si la place à côté est trop petite), et une personne choisie n'y reste pas cachée. Sur la frise, colonnes et années y ont chacune leur échelle ; sur les cartes, elle montre les lieux (et les trajets), sans charger de tuiles.
 
 ### Graphe en réseau
 

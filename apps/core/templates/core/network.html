@@ -73,7 +73,7 @@
       </div>
 
       {# Boîte des commandes, en haut à gauche ; sur petit écran, repliée en un bouton loupe. #}
-      <div class="absolute left-3 top-3 z-20 flex max-h-[calc(100%-var(--dock-space,0px)-1.5rem)] max-w-[calc(100%-1.5rem)] flex-col gap-2" data-role="controls" hidden>
+      <div class="absolute left-3 top-3 z-20 flex max-h-[calc(100%-var(--dock-space,0px)-1.5rem)] max-w-[calc(100%-1.5rem)] flex-col gap-2 has-[[data-role=search-results]:not([hidden])]:z-25" data-role="controls" hidden>
         <button type="button" data-role="toggle" aria-controls="reseau-commandes" aria-expanded="false" aria-label="Recherche et réglages"
                 class="glass flex h-11 min-w-11 items-center justify-center gap-2 self-start rounded-full border border-outline-variant px-3 text-primary shadow-md sm:hidden">
           {% include "components/icon.html" with name="search" class="text-xl/none" %}
@@ -81,31 +81,34 @@
           <span class="truncate text-sm font-medium text-on-surface empty:hidden" data-role="toggle-name">{% if subject %}{{ subject }}{% endif %}</span>
         </button>
         <div id="reseau-commandes" data-role="box"
-             class="glass-behind relative hidden min-h-0 [@media(max-height:40rem)]:overflow-y-auto [@media(max-height:40rem)]:scroll-inset w-96 max-w-full flex-col gap-2 rounded-2xl border border-outline-variant p-2 shadow-md sm:flex">
-          <div class="px-2">
+             class="glass-behind relative hidden min-h-0 w-96 max-w-full flex-col gap-2 rounded-2xl border border-outline-variant p-2 shadow-md sm:flex">
+          <div class="shrink-0 px-2">
             <h1 class="text-lg font-medium" data-role="title">{% if subject %}Réseau · {{ subject }}{% else %}Réseau entier{% endif %}</h1>
             <p class="text-sm text-on-surface-variant empty:hidden" data-role="dates">{% if subject %}{{ subject|lifespan }}{% endif %}</p>
           </div>
-          <form class="relative flex items-center gap-1" role="search" data-role="search-form">
+          <form class="relative flex shrink-0 items-center gap-1" role="search" data-role="search-form">
             <label for="reseau-recherche" class="sr-only">Centrer sur une personne</label>
             {% include "components/search_field.html" with id="reseau-recherche" placeholder="Centrer sur une personne" role="search-input" class="mr-1 flex-1" only %}
-            <ul class="glass absolute left-0 right-0 top-full z-20 mt-1 flex max-h-72 flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant py-1 shadow-md"
+            <ul class="glass absolute left-0 right-0 top-full z-20 mt-1 flex max-h-[min(18rem,calc(100dvh-14rem))] flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant py-1 shadow-md"
                 data-role="search-results" aria-label="Personnes trouvées" hidden></ul>
           </form>
 
-          <div class="flex flex-col gap-1 px-2">
-            <p class="text-sm font-medium text-on-surface-variant">
-              <label for="reseau-degres">Degrés</label> :
-              <output for="reseau-degres" data-role="degrees-value">{{ mount.degrees|default:"tous" }}</output>
-            </p>
-            <input type="range" id="reseau-degres" min="{{ mount.min_degrees }}" max="{{ mount.max_degrees }}" step="1"
-                   value="{{ mount.degrees|default:mount.max_degrees }}" data-role="degrees"
-                   class="h-10 w-full accent-primary">
-          </div>
-          <div class="flex flex-wrap gap-1">
-            <span data-role="whole">{% include "components/button.html" with label="Réseau entier" icon="hub" variant="text" class="aria-pressed:bg-secondary-container aria-pressed:text-on-secondary-container" only %}</span>
-            <span data-role="kinship-open">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="text" only %}</span>
-            <span data-role="reset">{% include "components/button.html" with label="Réinitialiser la disposition" icon="restart_alt" variant="text" only %}</span>
+          {# Faute de place, ce qui suit la recherche défile ; ses résultats ne sont pas rognés. #}
+          <div class="-m-0.5 flex min-h-0 flex-col gap-2 overflow-y-auto scroll-inset p-0.5" data-role="box-rest">
+            <div class="flex flex-col gap-1 px-2">
+              <p class="text-sm font-medium text-on-surface-variant">
+                <label for="reseau-degres">Degrés</label> :
+                <output for="reseau-degres" data-role="degrees-value">{{ mount.degrees|default:"tous" }}</output>
+              </p>
+              <input type="range" id="reseau-degres" min="{{ mount.min_degrees }}" max="{{ mount.max_degrees }}" step="1"
+                     value="{{ mount.degrees|default:mount.max_degrees }}" data-role="degrees"
+                     class="h-10 w-full accent-primary">
+            </div>
+            <div class="flex flex-wrap gap-1">
+              <span data-role="whole">{% include "components/button.html" with label="Réseau entier" icon="hub" variant="text" class="aria-pressed:bg-secondary-container aria-pressed:text-on-secondary-container" only %}</span>
+              <span data-role="kinship-open">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="text" only %}</span>
+              <span data-role="reset">{% include "components/button.html" with label="Réinitialiser la disposition" icon="restart_alt" variant="text" only %}</span>
+            </div>
           </div>
         </div>
       </div>

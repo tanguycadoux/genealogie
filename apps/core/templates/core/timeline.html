@@ -78,70 +78,72 @@
       Boîte des réglages, en haut à gauche après l'axe des années ; sur petit écran, repliée en
       un bouton loupe.
       {% endcomment %}
-      <div class="absolute left-16 top-3 z-20 flex max-h-[calc(100%-var(--dock-space,0px)-1.5rem)] max-w-[calc(100%-4.75rem)] flex-col gap-2" data-role="controls" hidden>
+      <div class="absolute left-16 top-3 z-20 flex max-h-[calc(100%-var(--dock-space,0px)-1.5rem)] max-w-[calc(100%-4.75rem)] flex-col gap-2 has-[[data-role=search-results]:not([hidden])]:z-25" data-role="controls" hidden>
         <button type="button" data-role="toggle" aria-controls="frise-commandes" aria-expanded="false" aria-label="Recherche et réglages"
                 class="glass flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 self-start rounded-full border border-outline-variant px-3 text-primary shadow-md sm:hidden">
           {% include "components/icon.html" with name="search" class="text-xl/none" %}
           {# Nom de la personne centrale, visible quand la boîte est repliée. #}
           <span class="truncate text-sm font-medium text-on-surface empty:hidden" data-role="toggle-name">{% if subject %}{{ subject }}{% endif %}</span>
         </button>
-        {# Fenêtre très basse : la boîte défile plutôt que d'en sortir. #}
         <div id="frise-commandes" data-role="box"
-             class="glass-behind relative hidden min-h-0 w-80 max-w-full flex-col gap-2 rounded-2xl border border-outline-variant p-2 shadow-md sm:flex [@media(max-height:40rem)]:overflow-y-auto [@media(max-height:40rem)]:scroll-inset">
-          <div class="px-2">
+             class="glass-behind relative hidden min-h-0 w-80 max-w-full flex-col gap-2 rounded-2xl border border-outline-variant p-2 shadow-md sm:flex">
+          <div class="shrink-0 px-2">
             <h1 class="text-lg font-medium" data-role="title">{% if subject %}Frise · {{ subject }}{% else %}Frise{% endif %}</h1>
             <p class="text-sm text-on-surface-variant empty:hidden" data-role="dates">{% if subject %}{{ subject|lifespan }}{% endif %}</p>
           </div>
-          <form class="relative flex items-center" role="search" data-role="search-form">
+          <form class="relative flex shrink-0 items-center" role="search" data-role="search-form">
             <label for="frise-recherche" class="sr-only">Centrer sur une personne</label>
             {% include "components/search_field.html" with id="frise-recherche" placeholder="Centrer sur une personne" role="search-input" class="flex-1" only %}
-            <ul class="glass absolute left-0 right-0 top-full z-20 mt-1 flex max-h-72 flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant py-1 shadow-md"
+            <ul class="glass absolute left-0 right-0 top-full z-20 mt-1 flex max-h-[min(18rem,calc(100dvh-14rem))] flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant py-1 shadow-md"
                 data-role="search-results" aria-label="Personnes trouvées" hidden></ul>
           </form>
 
-          <div class="flex gap-4 px-2">
-            <div class="flex min-w-0 flex-1 flex-col">
-              <p class="text-sm font-medium text-on-surface-variant">
-                <label for="frise-ascendants">Ascendants</label> :
-                <output for="frise-ascendants" data-role="ancestors-value">{% if mount.ancestors != "" %}{{ mount.ancestors }}{% else %}tous{% endif %}</output>
-              </p>
-              <input type="range" id="frise-ascendants" min="{{ mount.min_generations }}" max="{{ mount.max_generations }}" step="1"
-                     value="{% if mount.ancestors != "" %}{{ mount.ancestors }}{% else %}{{ mount.max_generations }}{% endif %}" data-role="ancestors"
-                     class="h-8 w-full accent-primary">
+          {# Faute de place, ce qui suit la recherche défile ; ses résultats ne sont pas rognés. #}
+          <div class="-m-0.5 flex min-h-0 flex-col gap-2 overflow-y-auto scroll-inset p-0.5" data-role="box-rest">
+            <div class="flex gap-4 px-2">
+              <div class="flex min-w-0 flex-1 flex-col">
+                <p class="text-sm font-medium text-on-surface-variant">
+                  <label for="frise-ascendants">Ascendants</label> :
+                  <output for="frise-ascendants" data-role="ancestors-value">{% if mount.ancestors != "" %}{{ mount.ancestors }}{% else %}tous{% endif %}</output>
+                </p>
+                <input type="range" id="frise-ascendants" min="{{ mount.min_generations }}" max="{{ mount.max_generations }}" step="1"
+                       value="{% if mount.ancestors != "" %}{{ mount.ancestors }}{% else %}{{ mount.max_generations }}{% endif %}" data-role="ancestors"
+                       class="h-8 w-full accent-primary">
+              </div>
+              <div class="flex min-w-0 flex-1 flex-col">
+                <p class="text-sm font-medium text-on-surface-variant">
+                  <label for="frise-descendants">Descendants</label> :
+                  <output for="frise-descendants" data-role="descendants-value">{% if mount.descendants != "" %}{{ mount.descendants }}{% else %}tous{% endif %}</output>
+                </p>
+                <input type="range" id="frise-descendants" min="{{ mount.min_generations }}" max="{{ mount.max_generations }}" step="1"
+                       value="{% if mount.descendants != "" %}{{ mount.descendants }}{% else %}{{ mount.max_generations }}{% endif %}" data-role="descendants"
+                       class="h-8 w-full accent-primary">
+              </div>
             </div>
-            <div class="flex min-w-0 flex-1 flex-col">
-              <p class="text-sm font-medium text-on-surface-variant">
-                <label for="frise-descendants">Descendants</label> :
-                <output for="frise-descendants" data-role="descendants-value">{% if mount.descendants != "" %}{{ mount.descendants }}{% else %}tous{% endif %}</output>
-              </p>
-              <input type="range" id="frise-descendants" min="{{ mount.min_generations }}" max="{{ mount.max_generations }}" step="1"
-                     value="{% if mount.descendants != "" %}{{ mount.descendants }}{% else %}{{ mount.max_generations }}{% endif %}" data-role="descendants"
-                     class="h-8 w-full accent-primary">
-            </div>
-          </div>
 
-          <form class="flex items-center justify-between gap-2 pl-2 text-sm font-medium text-on-surface-variant" data-role="period" aria-label="Zoom sur une période">
-            <label class="flex items-center gap-2">De
-              <input type="number" min="1" max="9999" step="1" required data-role="period-from" aria-label="De l'année"
-                     class="h-9 w-20 rounded-full border border-outline bg-surface px-3 text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-            </label>
-            <label class="flex items-center gap-2">à
-              <input type="number" min="1" max="9999" step="1" required data-role="period-to" aria-label="à l'année"
-                     class="h-9 w-20 rounded-full border border-outline bg-surface px-3 text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-            </label>
-            {% include "core/includes/frise_button.html" with label="Voir cette période" icon="date_range" type="submit" only %}
-          </form>
+            <form class="flex items-center justify-between gap-2 pl-2 text-sm font-medium text-on-surface-variant" data-role="period" aria-label="Zoom sur une période">
+              <label class="flex items-center gap-2">De
+                <input type="number" min="1" max="9999" step="1" required data-role="period-from" aria-label="De l'année"
+                       class="h-9 w-20 rounded-full border border-outline bg-surface px-3 text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+              </label>
+              <label class="flex items-center gap-2">à
+                <input type="number" min="1" max="9999" step="1" required data-role="period-to" aria-label="à l'année"
+                       class="h-9 w-20 rounded-full border border-outline bg-surface px-3 text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+              </label>
+              {% include "core/includes/frise_button.html" with label="Voir cette période" icon="date_range" type="submit" only %}
+            </form>
 
-          <div class="flex items-center justify-between gap-2 pl-2">
-            <label class="flex h-10 items-center gap-2 text-sm font-medium text-on-surface-variant">
-              <input type="checkbox" data-role="partners" class="size-4 accent-primary"{% if mount.partners == "oui" %} checked{% endif %}>
-              Conjoints
-            </label>
-            <div class="flex">
-              <span data-role="root">{% include "core/includes/frise_button.html" with label="Personne centrale" icon="center_focus_strong" only %}</span>
+            <div class="flex items-center justify-between gap-2 pl-2">
+              <label class="flex h-10 items-center gap-2 text-sm font-medium text-on-surface-variant">
+                <input type="checkbox" data-role="partners" class="size-4 accent-primary"{% if mount.partners == "oui" %} checked{% endif %}>
+                Conjoints
+              </label>
+              <div class="flex">
+                <span data-role="root">{% include "core/includes/frise_button.html" with label="Personne centrale" icon="center_focus_strong" only %}</span>
+              </div>
             </div>
+            <span data-role="kinship-open" class="self-start">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="text" only %}</span>
           </div>
-          <span data-role="kinship-open" class="self-start">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="text" only %}</span>
         </div>
       </div>
 

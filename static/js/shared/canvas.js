@@ -5,7 +5,7 @@
 // `globalThis.d3` quand on l'importe.
 import "../../vendor/d3/d3.min.js";
 
-import { marksTouch } from "./minimap-geometry.js";
+import { marksTouch, stepAside } from "./minimap-geometry.js";
 import { createMinimap } from "./minimap.js";
 import { createTooltip } from "./tooltip.js";
 
@@ -198,7 +198,8 @@ export function createCanvas(
       .filter((part) => part.width > 0 && part.height > 0)
       .map((part) => transformIn(part, x, y, width, height, maxScale, margin))
       .sort((a, b) => b.scale - a.scale);
-    return smaller[0] ?? view;
+    // Trop peu de place à côté : mieux vaut passer sous le bloc que réduire à presque rien.
+    return smaller[0]?.scale >= view.scale / 3 ? smaller[0] : view;
   };
 
   /** Le point (0, 0) du dessin au milieu de la zone, à l'échelle `scale`. */
@@ -213,7 +214,7 @@ export function createCanvas(
     target.call(zoom.transform, transform);
   };
 
-  /** Déplace le dessin juste assez pour que le panneau ne cache pas son point (x, y). */
+  /** Déplace le dessin juste assez pour que ni le panneau ni le bloc ne cachent (x, y). */
   canvas.keepVisible = (x, y) => {
     const current = d3.zoomTransform(svg.node());
     const [left, top] = current.apply([x, y]);
@@ -224,8 +225,14 @@ export function createCanvas(
     const end = free.left + free.width;
     const dx = end < box.width && left > end - margin ? end - margin - left : 0;
     const dy = free.height < box.height && top > free.height - margin ? free.height - margin - top : 0;
-    if (!dx && !dy) return;
-    const moved = d3.zoomIdentity.translate(current.x + dx, current.y + dy).scale(current.k);
+    let [ex, ey] = [0, 0];
+    const dock = overview.rect();
+    if (dock) {
+      const block = { x: dock.left - box.left, y: dock.top - box.top, width: dock.width, height: dock.height };
+      [ex, ey] = stepAside({ x: left + dx, y: top + dy }, block, free);
+    }
+    if (!dx && !dy && !ex && !ey) return;
+    const moved = d3.zoomIdentity.translate(current.x + dx + ex, current.y + dy + ey).scale(current.k);
     canvas.apply(moved, true, 300);
   };
 

@@ -59,9 +59,12 @@ export function createMinimap(element, adapter) {
   let view = null;
   let redraw = null;
   let pending = null;
+  let drawn = "";
 
   const shown = () => !element.hidden;
   const size = () => ({ width: overview.clientWidth, height: overview.clientHeight });
+  // La taille de la vignette et la densité de l'écran : la toile est dessinée pour elles.
+  const format = () => `${overview.clientWidth}×${overview.clientHeight}@${window.devicePixelRatio}`;
 
   function colorOf(name) {
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "gray";
@@ -78,6 +81,7 @@ export function createMinimap(element, adapter) {
     if (overview.hidden) return;
     const { width, height } = size();
     const ratio = window.devicePixelRatio || 1;
+    drawn = format();
     canvas.width = width * ratio;
     canvas.height = height * ratio;
     view = projection(bounds, { width, height }, adapter);
@@ -229,13 +233,29 @@ export function createMinimap(element, adapter) {
     { signal },
   );
 
-  // La zone du dessin, ce qui est posé dessus : la boîte se replace et le cadre suit.
-  const observer = new ResizeObserver(() => {
-    if (element.hidden !== !(marks.length && adapter.container.offsetWidth)) drawContent();
+  // La zone du dessin, ce qui est posé dessus, la vignette : la boîte se replace, le
+  // dessin est refait si sa taille a changé, et le cadre suit.
+  const resized = () => {
+    const appears = element.hidden !== !(marks.length && adapter.container.offsetWidth);
+    const stale = shown() && !overview.hidden && drawn !== format();
+    if (appears || stale) drawContent();
     else place();
     update();
-  });
+  };
+  const observer = new ResizeObserver(resized);
   observer.observe(adapter.container);
+  observer.observe(overview);
+  // La densité change aussi sans changement de taille (autre écran, zoom du navigateur).
+  const watchDensity = () =>
+    window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener(
+      "change",
+      () => {
+        resized();
+        watchDensity();
+      },
+      { once: true, signal },
+    );
+  watchDensity();
   if (dock) observer.observe(dock);
   for (const item of scope.querySelectorAll("[data-minimap-avoid], .leaflet-control-attribution")) {
     observer.observe(item);

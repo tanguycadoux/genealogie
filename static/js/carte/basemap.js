@@ -5,6 +5,7 @@
 
 import "../../vendor/leaflet/leaflet.js";
 import { createMinimap } from "../shared/minimap.js";
+import { capPadding } from "../shared/minimap-geometry.js";
 
 const L = globalThis.L;
 
@@ -55,7 +56,9 @@ export function createOverview(map, { minimap, onFit }) {
       if (area.width >= 640) left = Math.max(left, box.right - area.left + 8);
       else bottom = Math.max(bottom, area.bottom - box.top + 8);
     }
-    return { paddingTopLeft: [left, top], paddingBottomRight: [right, bottom] };
+    // Petite carte, panneau ouvert : les marges laissent toujours de la place aux lieux.
+    const size = { width: container.clientWidth, height: container.clientHeight };
+    return capPadding(size, { paddingTopLeft: [left, top], paddingBottomRight: [right, bottom] });
   }
 
   return { setContent: overview.setContent, padding };

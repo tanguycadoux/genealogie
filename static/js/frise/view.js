@@ -834,6 +834,24 @@ export function createView(container, { tooltip, panelId, panel, controls, minim
   }
 
   /** Déplace le dessin juste assez pour que le panneau ne cache pas la personne choisie. */
+  /**
+   * De combien décaler la vue pour que le bloc du bas ne cache pas la barre choisie (de
+   * `left` à `right`, à partir de `top`) : [vers la droite] s'il reste de la place à côté
+   * du bloc, sinon [_, vers le haut]. Rien tant que son début se lit au-dessus du bloc.
+   */
+  function besideDock(left, right, top, height, free) {
+    const dock = overview.rect();
+    if (!dock) return [0, 0];
+    const box = size();
+    const block = { left: dock.left - box.left, right: dock.right - box.left, top: dock.top - box.top };
+    const under =
+      left < block.right && right > block.left && top + height > block.top &&
+      top < size().height && block.top - Math.max(top, TOP) < 40;
+    if (!under) return [0, 0];
+    const aside = block.right + 4 - left;
+    return left + aside < free.width - 40 ? [aside, 0] : [0, top - (block.top - 40)];
+  }
+
   function uncover() {
     const bar = layout?.bars.find((candidate) => candidate.person.id === selected && !candidate.repeat);
     if (!bar) return;
@@ -845,9 +863,10 @@ export function createView(container, { tooltip, panelId, panel, controls, minim
     // Seulement ce que le panneau couvre : une barre hors champ ailleurs y reste.
     const dx = free.width < area.width && left < area.width && right > free.width ? right - free.width : 0;
     const dy = free.height < area.height && top < area.height && top > free.height - 40 ? top - (free.height - 40) : 0;
-    if (!dx && !dy) return;
-    view.x -= dx;
-    view.year += dy / view.zoom;
+    const [ex, ey] = besideDock(left - dx, right - dx, top - dy, (bar.bottom - bar.top) * view.zoom, free);
+    if (!dx && !dy && !ex && !ey) return;
+    view.x += ex - dx;
+    view.year += (dy + ey) / view.zoom;
     touched = true;
     schedule();
   }
