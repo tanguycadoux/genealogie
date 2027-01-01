@@ -5,6 +5,10 @@
 // Le zoom ne change que l'échelle verticale (les années) : les colonnes gardent leur
 // largeur et le texte sa taille. « Tout voir » est le seul à resserrer les colonnes.
 //
+// La frise occupe la page ; la boîte des réglages (en bas à gauche) et le panneau de la
+// personne sont posés dessus. « Tout voir », « Personne centrale » et le cadrage d'un
+// chemin de parenté ou d'une personne se font à côté d'eux (freeArea, inset).
+//
 // Les couleurs viennent du thème, par les classes Tailwind : aucune couleur en dur ici.
 // Tailwind lit ce fichier : les classes doivent y être écrites en entier.
 
@@ -37,13 +41,15 @@ const PAN_STEP = 60;
 
 /**
  * Crée la vue dans `container` (élément positionné, qui contient déjà l'info-bulle).
+ * `panel` et `controls`, facultatifs : le panneau de la personne et la boîte des réglages,
+ * posés sur la frise, qui se cadre alors à côté.
  * Rappels : `onSelect(person, { add })` (`add` : avec Ctrl ou Cmd, pour la choisir dans un
  * lien de parenté), `onCenter(person)`, `onBackground()`, `onPeriod(from, to)` (années
  * visibles, après chaque mouvement).
  * Renvoie { render, fit, home, zoomBy, showPeriod, select, focusPerson, showPath,
  * showPerson }.
  */
-export function createView(container, { tooltip, panelId, onSelect, onCenter, onBackground, onPeriod }) {
+export function createView(container, { tooltip, panelId, panel, controls, onSelect, onCenter, onBackground, onPeriod }) {
   const svg = d3
     .select(container)
     .insert("svg", ":first-child")
@@ -85,6 +91,7 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
   let touched = false;
   let frame = null;
   let selected = null;
+  let uncovering = null;
   // Chemin de parenté montré (voir showPath), ou null.
   let path = null;
 
@@ -94,8 +101,51 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
   const columnX = (column) => column * COLUMN * view.columns;
   const barX = (bar) => columnX(bar.column) + 6;
 
+  /**
+   * La partie de la zone que le panneau ne couvre pas : à droite sur grand écran, en bas
+   * quand il est une feuille sur toute la largeur. { width, height }, axe compris.
+   */
+  function freeArea() {
+    const area = size();
+    let { width, height } = area;
+    if (panel && !panel.hidden) {
+      const cover = panel.getBoundingClientRect();
+      if (cover.width < area.width / 2) width = cover.left - area.left;
+      else height = Math.max(0, cover.top - area.top);
+    }
+    return { width, height };
+  }
+
+  /**
+   * Abscisse (après l'axe) à partir de laquelle une barre se voit : à droite de la boîte
+   * des réglages si la barre descend jusqu'à elle, avec le temps montré. Sur petit écran,
+   * la boîte est repliée (un simple bouton) ou ouverte sur presque toute la largeur : elle
+   * ne compte pas.
+   */
+  function inset(bar) {
+    const area = size();
+    const box = controls?.getBoundingClientRect();
+    if (!box?.width || box.width >= area.width / 2) return 8;
+    const bottom = TOP + (bar.bottom - view.year) * view.zoom;
+    return bottom > box.top - area.top ? box.right - area.left - AXIS + 4 : 8;
+  }
+
+  /** Le plus petit `view.x` auquel aucune de ces barres n'est sous la boîte. */
+  const clearing = (bars) => Math.max(...bars.map((bar) => inset(bar) - columnX(bar.column)));
+
+  /**
+   * Resserrement des colonnes pour que celles de `first` à `end` (exclue) tiennent dans
+   * `room`, les barres `bars` restant à côté de la boîte des réglages.
+   */
+  function squeeze(bars, first, end, room) {
+    const limits = bars
+      .filter((bar) => inset(bar) > 8)
+      .map((bar) => (room - 8 - inset(bar)) / ((end - bar.column) * COLUMN));
+    return Math.max(MIN_COLUMN_SCALE, Math.min((room - 16) / ((end - first) * COLUMN), ...limits));
+  }
+
   function fitZoom() {
-    return Math.max(0.2, (size().height - 2 * TOP) / Math.max(1, layout.maxYear - layout.minYear));
+    return Math.max(0.2, (freeArea().height - 2 * TOP) / Math.max(1, layout.maxYear - layout.minYear));
   }
 
   /**
@@ -103,7 +153,9 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
    * descend pas après la dernière (au plus tard aujourd'hui, voir layoutTimeline).
    */
   function clamp() {
-    const { width, height } = size();
+    const { width } = size();
+    // La hauteur libre : le bas de la frise peut remonter au-dessus d'une feuille.
+    const { height } = freeArea();
     const first = layout.minYear - TOP / view.zoom;
     const last = layout.maxYear - (height - 2 * TOP) / view.zoom;
     view.year = last < first ? first : Math.min(last, Math.max(first, view.year));
@@ -125,7 +177,7 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
     scene.attr("transform", `translate(${AXIS + view.x},${offsetY()})`);
     placeLabels();
     drawAxis();
-    onPeriod(view.year + 0, Math.min(layout.maxYear, view.year + (size().height - TOP) / view.zoom));
+    onPeriod(view.year + 0, Math.min(layout.maxYear, view.year + (freeArea().height - TOP) / view.zoom));
   }
 
   function schedule() {
@@ -362,23 +414,26 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
 
   /** Amène les barres données dans la zone : colonnes resserrées et temps dézoomé au besoin. */
   function frameBars(bars) {
-    const { width, height } = size();
+    const { width, height } = freeArea();
     if (!bars.length || !width || !height) return;
     const room = width - AXIS;
-    const first = Math.min(...bars.map((bar) => bar.column));
-    const count = Math.max(...bars.map((bar) => bar.column)) + 1 - first;
-    if (count * COLUMN * view.columns > room) {
-      view.columns = Math.max(MIN_COLUMN_SCALE, (room - 16) / (count * COLUMN));
-    }
-    const left = columnX(first);
-    const right = columnX(first + count);
-    if (view.x + left < 0 || view.x + right > room) view.x = (room - left - right) / 2;
     // Les naissances du chemin, d'où partent ses traits, doivent toutes être visibles.
     const tops = bars.map((bar) => bar.top);
     const last = view.year + (height - 2 * TOP) / view.zoom;
     if (Math.min(...tops) < view.year || Math.max(...tops) > last) {
       view.zoom = fitZoom();
       view.year = layout.minYear;
+    }
+    const first = Math.min(...bars.map((bar) => bar.column));
+    const end = Math.max(...bars.map((bar) => bar.column)) + 1;
+    const beyond = () => clearing(bars) + columnX(end) > room;
+    if (columnX(end - first) > room || beyond()) {
+      view.columns = Math.min(view.columns, squeeze(bars, first, end, room));
+    }
+    const left = columnX(first);
+    const right = columnX(end);
+    if (view.x + left < 0 || view.x + right > room || view.x < clearing(bars)) {
+      view.x = Math.max((room - left - right) / 2, clearing(bars));
     }
     touched = true;
   }
@@ -606,10 +661,11 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
     view.columns = 1;
     view.zoom = Math.max(2, fitZoom());
     view.year = layout.minYear;
-    const room = size().width - AXIS;
+    const room = freeArea().width - AXIS;
     // Trop large : la personne centrale (et ses deux colonnes suivantes) contre le bord droit.
     const last = Math.min(layout.columns, layout.rootColumn + 3);
-    view.x = Math.min(8, room - 8 - columnX(last));
+    // Sur un écran étroit, la personne centrale passe avant : elle reste à l'écran.
+    view.x = Math.max(Math.min(clearing(layout.bars), room - 8 - columnX(last)), 8 - columnX(layout.rootColumn));
     schedule();
   }
 
@@ -618,8 +674,12 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
     if (!layout) return;
     view.zoom = fitZoom();
     view.year = layout.minYear;
-    view.columns = Math.min(1, Math.max(MIN_COLUMN_SCALE, (size().width - AXIS - 16) / (layout.columns * COLUMN)));
-    view.x = 8;
+    const room = freeArea().width - AXIS;
+    view.columns = Math.min(1, squeeze(layout.bars, 0, layout.columns, room));
+    // Fenêtre trop étroite pour éviter la boîte, ou pour garder la marge de gauche à côté de
+    // la dernière barre (colonnes déjà au plus serré) : tout voir passe avant.
+    const x = Math.max(8, Math.min(clearing(layout.bars), room - 8 - columnX(layout.columns)));
+    view.x = Math.max(0, Math.min(x, room - columnX(layout.columns - 1) - BAR - 12));
     touched = true;
     schedule();
   }
@@ -627,7 +687,7 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
   /** Montre la période de l'année `from` à l'année `to`. */
   function showPeriod(from, to) {
     if (!layout || !(to > from)) return;
-    view.zoom = Math.min(MAX_ZOOM, (size().height - 2 * TOP) / (to - from));
+    view.zoom = Math.min(MAX_ZOOM, (freeArea().height - 2 * TOP) / (to - from));
     view.year = from;
     touched = true;
     schedule();
@@ -635,24 +695,51 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
 
   /** Amène une barre dans la zone, sans changer le zoom. */
   function reveal(bar) {
-    const { width, height } = size();
-    const left = view.x + columnX(bar.column);
-    if (left < 0 || left + COLUMN * view.columns > width - AXIS) view.x = 8 - columnX(bar.column) + (width - AXIS) / 3;
+    const { width, height } = freeArea();
     const visible = height / view.zoom;
     if (bar.top > view.year + visible * 0.9 || bar.bottom < view.year) view.year = bar.top - visible * 0.1;
+    const room = width - AXIS;
+    const left = view.x + columnX(bar.column);
+    const hidden = inset(bar) > 8 && left < inset(bar);
+    if (hidden || left < 0 || left + COLUMN * view.columns > room) {
+      view.x = Math.max(inset(bar), 8 + room / 3) - columnX(bar.column);
+    }
     touched = true;
   }
 
+  /** Déplace le dessin juste assez pour que le panneau ne cache pas la personne choisie. */
+  function uncover() {
+    const bar = layout?.bars.find((candidate) => candidate.person.id === selected && !candidate.repeat);
+    if (!bar) return;
+    const area = size();
+    const free = freeArea();
+    const left = AXIS + view.x + columnX(bar.column);
+    const right = left + COLUMN * view.columns;
+    const top = TOP + (bar.top - view.year) * view.zoom;
+    // Seulement ce que le panneau couvre : une barre hors champ ailleurs y reste.
+    const dx = free.width < area.width && left < area.width && right > free.width ? right - free.width : 0;
+    const dy = free.height < area.height && top < area.height && top > free.height - 40 ? top - (free.height - 40) : 0;
+    if (!dx && !dy) return;
+    view.x -= dx;
+    view.year += dy / view.zoom;
+    touched = true;
+    schedule();
+  }
+
   // Tant qu'on n'a pas touché au dessin, il est réajusté quand la zone change de taille.
-  new ResizeObserver(() => {
+  const observer = new ResizeObserver(() => {
     if (!layout) return;
     drawnScale = "";
     if (touched) schedule();
     else home();
-  }).observe(container);
+  });
+  observer.observe(container);
+  // La boîte des réglages change de hauteur (décompte) : la place libre avec elle.
+  if (controls) observer.observe(controls);
 
   /** Dessine une disposition (résultat de layoutTimeline). */
   function render(next) {
+    clearTimeout(uncovering);
     hideTooltip();
     layout = next;
     touched = false;
@@ -673,6 +760,11 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
   }
 
   function select(personId) {
+    if (personId !== selected) {
+      clearTimeout(uncovering);
+      // Après le délai d'un double-clic : le dessin ne bouge pas sous le pointeur.
+      if (personId !== null) uncovering = setTimeout(uncover, 500);
+    }
     selected = personId;
     barSelection.select("[data-selection]").classed("hidden", (bar) => bar.person.id !== personId);
     barSelection.attr("aria-pressed", (bar) => String(bar.person.id === personId));
