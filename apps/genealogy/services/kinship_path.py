@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from apps.genealogy import kinship_names
-from apps.genealogy.kinship import Graph, Hop, HopType
+from apps.genealogy.kinship import BloodLink, Graph, Hop, HopType
 from apps.genealogy.models import Event, Filiation, Person, Union
 from apps.genealogy.services.common import known_partner_ids, load_main_events
 
@@ -61,8 +61,7 @@ def kinship_between(person: Person, other: Person) -> Kinship:
     """Le lien de parenté entre deux personnes (#64).
 
     Le sang (et l'adoption) passe avant l'alliance ; des conjoints qui sont aussi parents
-    ont les deux liens, et le chemin est le plus direct. Les règles de recherche sont dans
-    :mod:`apps.genealogy.kinship`, les noms dans :mod:`apps.genealogy.kinship_names`.
+    ont les deux liens, et le chemin est le plus direct.
 
     Deux requêtes chargent tous les liens de la base, réduits à leurs identifiants, puis
     cinq au plus les personnes, unions et événements du chemin.
@@ -82,86 +81,114 @@ def kinship_between(person: Person, other: Person) -> Kinship:
         {pk: (a, b) for pk, a, b in Union.objects.values_list("pk", "partner1_id", "partner2_id")},
         Filiation.objects.values_list("child_id", "union_id", "kind"),
     )
-    spouses = graph.spouse_unions(person.pk, other.pk)
-    blood = graph.blood_links(person.pk, other.pk)
-    path: tuple[Hop, ...] = ()
-    alliance = False
-    if spouses:
-        path = (Hop(HopType.PARTNER, other.pk, spouses[-1]),)
-    elif blood:
-        path = blood[0].path
-    else:
-        found = graph.shortest_path(person.pk, other.pk)
-        if found is not None:
-            path, alliance = found, True
-
-    people, unions, divorced = _load_path(graph, person, other, path)
-
-    def union_term(pk: int) -> kinship_names.Term:
-        return kinship_names.partner_term(unions[pk].kind, divorced=pk in divorced)
-
-    subject = people[person.pk]
-    target = people[other.pk]
-    links: list[KinshipLink] = []
-    phrases: list[str] = []
-    if spouses:
-        term = union_term(spouses[-1])
-        links.append(KinshipLink("partner", term.noun(subject.sex)))
-        phrases.append(term.definite(subject.sex))
-    for link in blood:
-        term = kinship_names.blood_term(link.up, link.down, half=link.half, adoptive=link.adoptive)
-        label = term.noun(subject.sex)
-        # Deux branches qui donnent le même nom (doubles cousins) : dit une seule fois.
-        if any(existing.label == label for existing in links):
-            continue
-        links.append(KinshipLink("blood", label, link.ancestors))
-        phrases.append(term.definite(subject.sex))
-
-    precise = True
-    if alliance:
-        parts = kinship_names.segments(graph, person.pk, path)
-        term, precise = kinship_names.alliance_term(
-            parts,
-            {pk: p.sex for pk, p in people.items()},
-            {part.union: union_term(part.union) for part in parts if part.kind == "partner"},
-        )
-        links.append(KinshipLink("alliance", term.noun(subject.sex)))
-        phrases.append(term.definite(subject.sex))
-
-    if not links:
-        sentence = f"Aucun lien connu entre {subject} et {target}."
-    elif not precise:
-        sentence = f"{subject} et {target} sont liés par alliance."
-    else:
-        said = " et aussi ".join(phrases)
-        sentence = f"{subject} est {said} {kinship_names.of_name(str(target))}."
-
+    found = _find_links(graph, person.pk, other.pk)
+    loaded = _load_path(graph, person, other, found.path)
+    subject, target = loaded.people[person.pk], loaded.people[other.pk]
+    named, precise = _name_links(graph, found, loaded, subject)
     result = Kinship(
         person=subject,
         other=target,
-        kind=links[0].kind if links else "none",
-        sentence=sentence,
-        links=links,
+        kind=named[0].link.kind if named else "none",
+        sentence=_sentence(subject, target, [n.phrase for n in named], precise=precise),
+        links=[n.link for n in named],
     )
-    if not links:
-        return result
+    if named:
+        _fill_path(result, graph, found.path, loaded)
+    return result
 
-    result.chain = [KinshipStep((subject,), None)]
+
+@dataclass(frozen=True)
+class _Found:
+    """Ce qui relie deux personnes, en identifiants : les unions où elles sont conjointes,
+    leurs liens de sang, et le chemin du lien le plus direct (vide si aucun lien)."""
+
+    spouses: list[int]
+    blood: list[BloodLink]
+    path: tuple[Hop, ...]
+
+    @property
+    def by_alliance(self) -> bool:
+        return bool(self.path) and not self.spouses and not self.blood
+
+
+def _find_links(graph: Graph, person: int, other: int) -> _Found:
+    spouses = graph.spouse_unions(person, other)
+    blood = graph.blood_links(person, other)
+    if spouses:
+        path = (Hop(HopType.PARTNER, other, spouses[-1]),)
+    elif blood:
+        path = blood[0].path
+    else:
+        path = graph.shortest_path(person, other) or ()
+    return _Found(spouses, blood, path)
+
+
+@dataclass(frozen=True)
+class _Loaded:
+    """Les personnes et les unions d'un chemin, par clé, et les unions rompues par un
+    divorce."""
+
+    people: dict[int, Person]
+    unions: dict[int, Union]
+    divorced: set[int]
+
+    def union_term(self, pk: int) -> kinship_names.Term:
+        return kinship_names.partner_term(self.unions[pk].kind, divorced=pk in self.divorced)
+
+
+@dataclass(frozen=True)
+class _NamedLink:
+    link: KinshipLink
+    phrase: str  # « la grand-tante » : ce que la phrase en dit
+
+
+def _name_links(
+    graph: Graph, found: _Found, loaded: _Loaded, subject: Person
+) -> tuple[list[_NamedLink], bool]:
+    """Les liens nommés, le plus direct d'abord, et si leur nom est précis (une alliance
+    trop lointaine n'en a pas)."""
+
+    def named(kind: str, term: kinship_names.Term, ancestors: tuple[int, ...] = ()) -> _NamedLink:
+        link = KinshipLink(kind, term.noun(subject.sex), ancestors)
+        return _NamedLink(link, term.definite(subject.sex))
+
+    if found.by_alliance:
+        parts = kinship_names.segments(graph, subject.pk, found.path)
+        term, precise = kinship_names.alliance_term(
+            parts,
+            {pk: p.sex for pk, p in loaded.people.items()},
+            {part.union: loaded.union_term(part.union) for part in parts if part.kind == "partner"},
+        )
+        return [named("alliance", term)], precise
+
+    result = [named("partner", loaded.union_term(pk)) for pk in found.spouses[-1:]]
+    for blood in found.blood:
+        term = kinship_names.blood_term(
+            blood.up, blood.down, half=blood.half, adoptive=blood.adoptive
+        )
+        new = named("blood", term, blood.ancestors)
+        # Deux branches qui donnent le même nom (doubles cousins) : dit une seule fois.
+        if all(known.link.label != new.link.label for known in result):
+            result.append(new)
+    return result, True
+
+
+def _sentence(subject: Person, target: Person, phrases: list[str], *, precise: bool) -> str:
+    if not phrases:
+        return f"Aucun lien connu entre {subject} et {target}."
+    if not precise:
+        return f"{subject} et {target} sont liés par alliance."
+    return f"{subject} est {' et aussi '.join(phrases)} {kinship_names.of_name(str(target))}."
+
+
+def _fill_path(result: Kinship, graph: Graph, path: tuple[Hop, ...], loaded: _Loaded) -> None:
+    """Remplit le chemin de ``result`` : ses étapes nommées, et les personnes, unions et
+    filiations qu'il traverse."""
+    people, unions = loaded.people, loaded.unions
+    result.chain = [KinshipStep((result.person,), None)]
     filiations: dict[tuple[int, int], Filiation] = {}
     for hop in path:
-        step = kinship_names.hop_term(
-            hop, union_kind=unions[hop.union].kind, divorced=hop.union in divorced
-        )
-        reached = people[hop.person]
-        relation = step.noun(reached.sex)
-        couple = graph.partners(hop.union) if hop.type == HopType.SIBLING else []
-        if couple:
-            # Frères et sœurs de parents connus : le chemin passe par le couple, puis
-            # redescend vers l'enfant.
-            result.chain.append(KinshipStep(tuple(people[pk] for pk in couple), "parents"))
-            down = Hop(HopType.CHILD, hop.person, hop.union, hop.filiations[1:])
-            relation = kinship_names.hop_term(down, union_kind="").noun(reached.sex)
-        result.chain.append(KinshipStep((reached,), relation))
+        result.chain.extend(_hop_steps(graph, hop, loaded))
         result.unions[hop.union] = unions[hop.union]
         for child, kind in hop.filiations:
             filiations[child, hop.union] = Filiation(child_id=child, union_id=hop.union, kind=kind)
@@ -170,12 +197,27 @@ def kinship_between(person: Person, other: Person) -> Kinship:
     for union in result.unions.values():
         shown.update(known_partner_ids(union))
     result.people = {pk: people[pk] for pk in sorted(shown)}
-    return result
 
 
-def _load_path(
-    graph: Graph, person: Person, other: Person, path: tuple[Hop, ...]
-) -> tuple[dict[int, Person], dict[int, Union], set[int]]:
+def _hop_steps(graph: Graph, hop: Hop, loaded: _Loaded) -> list[KinshipStep]:
+    """Une étape par pas ; deux pour des frères et sœurs de parents connus : le chemin
+    passe par le couple, puis redescend vers l'enfant."""
+    reached = loaded.people[hop.person]
+    couple = graph.partners(hop.union) if hop.type == HopType.SIBLING else []
+    if couple:
+        down = Hop(HopType.CHILD, hop.person, hop.union, hop.filiations[1:])
+        relation = kinship_names.hop_term(down, union_kind="").noun(reached.sex)
+        return [
+            KinshipStep(tuple(loaded.people[pk] for pk in couple), "parents"),
+            KinshipStep((reached,), relation),
+        ]
+    term = kinship_names.hop_term(
+        hop, union_kind=loaded.unions[hop.union].kind, divorced=hop.union in loaded.divorced
+    )
+    return [KinshipStep((reached,), term.noun(reached.sex))]
+
+
+def _load_path(graph: Graph, person: Person, other: Person, path: tuple[Hop, ...]) -> _Loaded:
     """Les personnes et unions d'un chemin (partenaires compris), événements principaux
     chargés, et les unions rompues par un divorce. Cinq requêtes au plus."""
     union_ids = {hop.union for hop in path}
@@ -193,4 +235,4 @@ def _load_path(
                 "union_id", flat=True
             )
         )
-    return people, unions, divorced
+    return _Loaded(people, unions, divorced)

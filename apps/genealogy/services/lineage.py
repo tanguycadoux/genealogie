@@ -77,8 +77,7 @@ def ancestors(person: Person, generations: int | None = None) -> FamilyTree:
     check_generations(generations)
     people = {person.pk: person}
     unions: dict[int, Union] = {}
-    # Arêtes de la lignée : personne → [(filiation, personnes atteintes)].
-    edges: dict[int, list[tuple[Filiation, list[int]]]] = defaultdict(list)
+    edges: _Edges = defaultdict(list)
     frontier = [person.pk]
     depth = 0
     while frontier and (generations is None or depth < generations):
@@ -111,7 +110,7 @@ def descendants(person: Person, generations: int | None = None) -> FamilyTree:
     check_generations(generations)
     people = {person.pk: person}
     unions: dict[int, Union] = {}
-    edges: dict[int, list[tuple[Filiation, list[int]]]] = defaultdict(list)
+    edges: _Edges = defaultdict(list)
     frontier = [person.pk]
     depth = 0
     while frontier and (generations is None or depth < generations):
@@ -144,26 +143,62 @@ def descendants(person: Person, generations: int | None = None) -> FamilyTree:
     return _build_tree(person, people, unions, edges, generations)
 
 
+# Arêtes de la lignée : personne → [(filiation, personnes atteintes)].
+_Edges = dict[int, list[tuple[Filiation, list[int]]]]
+
+
 def _build_tree(
     root: Person,
     people: dict[int, Person],
     unions: dict[int, Union],
-    edges: dict[int, list[tuple[Filiation, list[int]]]],
+    edges: _Edges,
     generations: int | None,
 ) -> FamilyTree:
     """Assemble l'arbre : écarte les cycles, puis calcule générations et chemins.
 
     Tout se fait en mémoire, sur les liens déjà chargés.
     """
-    # 1. Parcours en profondeur depuis la racine : une filiation qui ramène à une
-    #    personne en cours de parcours fermerait un cycle ; on l'écarte.
+    rejected = _cycle_filiations(root.pk, edges)
+    kept = {
+        pk: [(f, reached) for f, reached in out if f.pk not in rejected]
+        for pk, out in edges.items()
+    }
+    levels, paths = _levels(root.pk, kept, generations)
+
+    tree = FamilyTree(root=root)
+    for pk, person in people.items():
+        if pk in levels:
+            tree.nodes[pk] = TreeNode(person=person, generations=tuple(levels[pk]), paths=paths[pk])
+    filiations = {
+        f.pk: f
+        for pk in levels
+        for f, reached in kept.get(pk, [])
+        if any(target in levels for target in reached)
+    }
+    tree.filiations = list(filiations.values())
+    # Unions qui relient des personnes de l'arbre (un cycle écarté peut en laisser d'isolées).
+    linked = {f.union_id for f in tree.filiations}
+    tree.unions = {
+        pk: union
+        for pk, union in unions.items()
+        if pk in linked or any(p.pk in levels for p in known_partners(union))
+    }
+    return tree
+
+
+def _cycle_filiations(root: int, edges: _Edges) -> set[int]:
+    """Clés des filiations qui fermeraient un cycle.
+
+    Parcours en profondeur depuis la racine : une filiation qui ramène à une personne en
+    cours de parcours fermerait un cycle.
+    """
     rejected: set[int] = set()
-    on_path = {root.pk}
+    on_path = {root}
     done: set[int] = set()
     targets = {
         pk: [(f, target) for f, reached in out for target in reached] for pk, out in edges.items()
     }
-    stack: list[tuple[int, int]] = [(root.pk, 0)]  # (personne, indice de la cible suivante)
+    stack: list[tuple[int, int]] = [(root, 0)]  # (personne, indice de la cible suivante)
     while stack:
         pk, index = stack.pop()
         out = targets.get(pk, [])
@@ -178,47 +213,32 @@ def _build_tree(
         elif target not in done:
             on_path.add(target)
             stack.append((target, 0))
+    return rejected
 
-    kept = {
-        pk: [(f, reached) for f, reached in out if f.pk not in rejected]
-        for pk, out in edges.items()
-    }
 
-    # 2. Générations et nombre de chemins, niveau par niveau. Le graphe est
-    #    désormais sans cycle : il s'épuise en moins de len(people) niveaux.
-    paths: dict[int, int] = defaultdict(int)
+def _levels(
+    root: int, edges: _Edges, generations: int | None
+) -> tuple[dict[int, list[int]], dict[int, int]]:
+    """Générations de chaque personne atteinte, et nombre de chemins qui y mènent.
+
+    Niveau par niveau. Le graphe est sans cycle : il s'épuise en moins de niveaux qu'il
+    n'a de personnes.
+    """
     levels: dict[int, list[int]] = defaultdict(list)
-    level = {root.pk: 1}
+    paths: dict[int, int] = defaultdict(int)
+    level = {root: 1}
     depth = 0
     while level and (generations is None or depth <= generations):
         next_level: dict[int, int] = defaultdict(int)
         for pk, count in level.items():
             levels[pk].append(depth)
             paths[pk] += count
-            for _, reached in kept.get(pk, []):
+            for _, reached in edges.get(pk, []):
                 for target in reached:
                     next_level[target] += count
         level = next_level
         depth += 1
-
-    tree = FamilyTree(root=root)
-    for pk, person in people.items():
-        if pk in levels:
-            tree.nodes[pk] = TreeNode(person=person, generations=tuple(levels[pk]), paths=paths[pk])
-    seen: set[int] = set()
-    for pk in levels:
-        for f, reached in kept.get(pk, []):
-            if f.pk not in seen and any(target in levels for target in reached):
-                seen.add(f.pk)
-                tree.filiations.append(f)
-    # Unions qui relient des personnes de l'arbre (un cycle écarté peut en laisser d'isolées).
-    linked = {f.union_id for f in tree.filiations}
-    tree.unions = {
-        pk: union
-        for pk, union in unions.items()
-        if pk in linked or any(p.pk in levels for p in known_partners(union))
-    }
-    return tree
+    return levels, paths
 
 
 @dataclass
