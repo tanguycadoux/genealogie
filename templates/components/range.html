@@ -1,0 +1,22 @@
+{% comment %}
+Curseur et sa valeur : « Libellé : valeur » puis le curseur. Le conteneur (disposition)
+reste à la charge de l'appelant.
+
+Paramètres :
+  id, label, min, max (obligatoires).
+  role (obligatoire) data-role du curseur ; la valeur affichée porte « <role>-value ».
+  value (facultatif) réglage courant ; vide : le curseur est à start, et la valeur
+                     affichée est empty_label.
+  start, empty_label (obligatoires si value peut être vide).
+  class (facultatif) hauteur du curseur (« h-8 » par défaut).
+  describedby (facultatif) identifiant du texte qui l'explique.
+
+Exemple :
+  {% include "components/range.html" with id="degres" label="Degrés" role="degrees" min=1 max=10 value=mount.degrees start=10 empty_label="tous" only %}
+{% endcomment %}<p class="text-sm font-medium text-on-surface-variant">
+  <label for="{{ id }}">{{ label }}</label> :
+  <output for="{{ id }}" data-role="{{ role }}-value">{% if value != "" %}{{ value }}{% else %}{{ empty_label }}{% endif %}</output>
+</p>
+<input type="range" id="{{ id }}" min="{{ min }}" max="{{ max }}" step="1"
+       value="{% if value != "" %}{{ value }}{% else %}{{ start }}{% endif %}" data-role="{{ role }}"{% if describedby %}
+       aria-describedby="{{ describedby }}"{% endif %} class="{{ class|default:'h-8' }} w-full accent-primary">

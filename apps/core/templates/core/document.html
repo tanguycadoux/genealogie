@@ -20,7 +20,7 @@
 
     <section id="visionneuse" aria-label="Visionneuse" class="flex flex-col gap-3" data-viewer>
       {% if not has_file %}
-        <p class="rounded-xl border border-outline-variant bg-surface-container-low p-5">Le fichier de ce document est introuvable sur cette machine.</p>
+        <p class="card p-5">Le fichier de ce document est introuvable sur cette machine.</p>
       {% else %}
         <div class="flex flex-wrap items-center gap-2">
           {# Zoom : sans JavaScript, l'image reste ajustée à la largeur. #}
@@ -47,7 +47,7 @@
     </section>
 
     <div class="grid gap-4 md:grid-cols-2">
-      <section aria-labelledby="personnes" class="flex flex-col gap-3 rounded-xl border border-outline-variant bg-surface-container-low p-5">
+      <section aria-labelledby="personnes" class="card flex flex-col gap-3 p-5">
         <h2 id="personnes" class="flex items-center gap-2 text-lg font-medium">
           {% include "components/icon.html" with name="groups" class="text-primary" only %}
           Personnes
@@ -66,7 +66,7 @@
         {% endif %}
       </section>
 
-      <section aria-labelledby="preuves" class="flex flex-col gap-3 rounded-xl border border-outline-variant bg-surface-container-low p-5">
+      <section aria-labelledby="preuves" class="card flex flex-col gap-3 p-5">
         <h2 id="preuves" class="flex items-center gap-2 text-lg font-medium">
           {% include "components/icon.html" with name="fact_check" class="text-primary" only %}
           Ce document prouve
@@ -130,7 +130,7 @@
           {% include "components/icon.html" with name="notes" class="text-primary" only %}
           Transcription
         </h2>
-        <p class="rounded-xl border border-outline-variant bg-surface-container-low p-5">{{ document.transcription|linebreaksbr }}</p>
+        <p class="card p-5">{{ document.transcription|linebreaksbr }}</p>
       </section>
     {% endif %}
   </article>

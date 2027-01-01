@@ -10,17 +10,10 @@ static/js/shared/minimap.js, qui la montre, la place et la dessine). Aucun param
     <div data-minimap="frame" class="pointer-events-none absolute left-0 top-0 rounded-sm border-2 border-primary bg-primary/10"></div>
   </div>
   <div class="flex p-0.5">
-    <button type="button" data-minimap="zoom-out" aria-label="Dézoomer" title="Dézoomer" class="flex size-10 items-center justify-center rounded-full text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary">
-      {% include "components/icon.html" with name="remove" class="text-xl/none" only %}
-    </button>
-    <button type="button" data-minimap="zoom-in" aria-label="Zoomer" title="Zoomer" class="flex size-10 items-center justify-center rounded-full text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary">
-      {% include "components/icon.html" with name="add" class="text-xl/none" only %}
-    </button>
-    <button type="button" data-minimap="fit" aria-label="Tout voir" title="Tout voir" class="flex size-10 items-center justify-center rounded-full text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary">
-      {% include "components/icon.html" with name="fit_screen" class="text-xl/none" only %}
-    </button>
-    <button type="button" data-minimap="toggle" aria-expanded="true" class="flex size-10 items-center justify-center rounded-full text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary">
-      {% include "components/icon.html" with name="map" class="text-xl/none" only %}
-    </button>
+    {% include "components/icon_button.html" with minimap="zoom-out" label="Dézoomer" icon="remove" only %}
+    {% include "components/icon_button.html" with minimap="zoom-in" label="Zoomer" icon="add" only %}
+    {% include "components/icon_button.html" with minimap="fit" label="Tout voir" icon="fit_screen" only %}
+    {# Son nom, « Masquer » ou « Montrer la vue d'ensemble », est posé par le module. #}
+    {% include "components/icon_button.html" with minimap="toggle" expanded="true" icon="map" only %}
   </div>
 </div>

@@ -1,0 +1,17 @@
+{% comment %}
+Menu déroulant de la navigation principale, à étendre (« extends ») : les éléments vont dans
+le bloc items. Sans JavaScript, <details> s'ouvre et se ferme seul.
+
+Paramètres (ceux de l'include du gabarit qui l'étend) :
+  icon, label (obligatoires) comme pour nav_link.html.
+  views (obligatoire) noms d'URL, séparés par des espaces, des pages qui le mettent en avant.
+{% endcomment %}<details class="relative" data-menu>
+  <summary class="flex h-10 cursor-pointer list-none items-center gap-2 rounded-full px-2 min-[25rem]:px-[0.6875rem] text-sm font-medium [&::-webkit-details-marker]:hidden {% if request.resolver_match.url_name in views.split %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}">
+    {% include "components/icon.html" with name=icon class="text-lg/none" only %}
+    <span class="sr-only min-[62rem]:not-sr-only">{{ label }}</span>
+    {% include "components/icon.html" with name="arrow_drop_down" class="-mx-1 text-lg/none" only %}
+  </summary>
+  <ul class="absolute right-0 top-full z-50 mt-1 flex w-48 flex-col rounded-xl border border-outline-variant glass p-1 shadow-md">
+    {% block items %}{% endblock %}
+  </ul>
+</details>

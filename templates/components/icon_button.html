@@ -1,0 +1,13 @@
+{% comment %}
+Bouton réduit à son icône.
+
+Paramètres :
+  icon  (obligatoire) nom d'une icône Material Symbols.
+  label (facultatif)  nom accessible et info-bulle ; à omettre si un module les pose.
+  type  (facultatif)  « button » par défaut.
+  minimap (facultatif) data-minimap, lu par static/js/shared/minimap.js.
+  expanded (facultatif) valeur de départ d'aria-expanded.
+
+Exemple :
+  {% include "components/icon_button.html" with label="Personne centrale" icon="center_focus_strong" only %}
+{% endcomment %}<button type="{{ type|default:'button' }}"{% if minimap %} data-minimap="{{ minimap }}"{% endif %}{% if expanded %} aria-expanded="{{ expanded }}"{% endif %}{% if label %} aria-label="{{ label }}" title="{{ label }}"{% endif %} class="flex size-10 shrink-0 items-center justify-center rounded-full text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-40">{% include "components/icon.html" with name=icon class="text-xl/none" only %}</button>

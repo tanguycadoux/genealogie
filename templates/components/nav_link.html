@@ -1,0 +1,21 @@
+{% comment %}
+Lien de la navigation principale (en-tête de base.html). Mêmes dimensions que
+components/button.html (hauteur 2,5rem, icône 1,125rem, marges 0,6875rem). Sur petit
+écran, l'icône seule : le texte reste lu par les lecteurs d'écran.
+
+Paramètres :
+  href  (obligatoire) adresse ; « page courante » (aria-current) quand c'est celle affichée.
+  icon  (obligatoire) nom d'une icône Material Symbols.
+  label (obligatoire) texte du lien.
+  views (facultatif)  noms d'URL, séparés par des espaces, des pages qui le mettent en
+                      avant (entiers : « person » ne correspond pas à « network_person »).
+
+Exemple :
+  {% url "core:people" as people_url %}
+  {% include "components/nav_link.html" with href=people_url icon="table" label="Personnes" views="people" %}
+{% endcomment %}<a href="{{ href }}"
+   class="inline-flex h-10 items-center gap-2 rounded-full px-2 min-[25rem]:px-[0.6875rem] text-sm font-medium {% if request.resolver_match.url_name in views.split %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface-variant hover:bg-surface-container-high{% endif %}"
+   {% if request.path == href %}aria-current="page"{% endif %}>
+  {% include "components/icon.html" with name=icon class="text-lg/none" only %}
+  <span class="sr-only min-[62rem]:not-sr-only">{{ label }}</span>
+</a>

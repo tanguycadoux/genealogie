@@ -1,0 +1,101 @@
+{% extends "core/display.html" %}
+{% load fiche %}
+{% comment %}
+Cadre commun au réseau, à l'arbre (et son éventail) et à la frise : le dessin et son
+info-bulle, la boîte des commandes repliable, la vue d'ensemble, la légende et le panneau
+de la personne sélectionnée.
+
+Un gabarit qui l'étend pose, autour du bloc display, la variable prefix (préfixe des
+identifiants : « arbre ») et center_label (bouton du panneau) :
+  {% block display %}{% with prefix="arbre" center_label="Centrer l'arbre ici" %}{{ block.super }}{% endwith %}{% endblock %}
+
+Blocs : title (titre de la boîte), search, settings (le reste de la boîte) ; legend, help
+(la boîte en bas à gauche, absente de la frise) ; panel_links, panel_details, panel_extra
+(le panneau).
+{% endcomment %}
+
+{% block noscript_links %}
+  {% if subject %}
+    {% url "core:person" subject.pk as person_url %}
+    {% include "components/button.html" with label="Ouvrir la fiche" icon="person" href=person_url variant="tonal" only %}
+  {% endif %}
+  {{ block.super }}
+{% endblock %}
+
+{% block display %}
+  <div class="relative min-h-[18rem] flex-1 overflow-hidden bg-surface-container-low" data-role="graph" hidden>
+    {# Le module y place le dessin (svg) ; l'info-bulle suit la personne survolée ou ayant le focus. #}
+    <div class="glass pointer-events-none absolute z-25 hidden max-w-xs rounded-lg border border-outline-variant px-3 py-2 text-sm shadow-md"
+         data-role="tooltip" role="tooltip" id="{{ prefix }}-info-bulle"></div>
+  </div>
+
+  {% block before_controls %}{% endblock %}
+
+  {# Boîte des commandes, repliée sur petit écran en un bouton loupe. #}
+  {% block controls %}
+    <div class="absolute left-3 top-3 z-20 flex max-h-[calc(100%-1.5rem)] max-w-[calc(100%-1.5rem)] flex-col gap-2" data-role="controls" hidden>
+      {% include "core/includes/box_toggle.html" with controls=prefix|add:"-commandes" %}
+      <div id="{{ prefix }}-commandes" data-role="box"
+           class="glass-behind relative hidden {% block box_width %}w-80{% endblock %} max-w-full flex-col gap-2 rounded-2xl border border-outline-variant p-2 shadow-md sm:flex">
+        {% block box_content %}
+          <div class="px-2">
+            <h1 class="text-lg font-medium" data-role="title">{% block box_title %}{% endblock %}</h1>
+            <p class="text-sm text-on-surface-variant empty:hidden" data-role="dates">{% if subject %}{{ subject|lifespan }}{% endif %}</p>
+          </div>
+          {% block search %}{% endblock %}
+          {% block settings %}{% endblock %}
+        {% endblock %}
+      </div>
+    </div>
+  {% endblock %}
+
+  {% block after_controls %}{% include "core/includes/minimap.html" only %}{% endblock %}
+
+  {# Légende, décompte et aide, en bas à gauche. #}
+  {% block corner %}
+    <div data-minimap-avoid class="glass-behind absolute bottom-3 left-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-col gap-1 rounded-2xl border border-outline-variant py-2 pl-3 pr-2 text-sm text-on-surface-variant shadow-md {% block corner_width %}{% endblock %}">
+      {% block legend %}{% endblock %}
+      <div class="flex items-center justify-between gap-2">
+        {% block status %}<p data-role="status" role="status" aria-live="polite"></p>{% endblock %}
+        {# Aide, montrée au survol du (?) ou quand il a le focus (clic, toucher, Tab). #}
+        <div class="group shrink-0" data-role="help" hidden>
+          {% block help %}{% endblock %}
+        </div>
+      </div>
+    </div>
+  {% endblock %}
+
+  {% comment %}
+  Panneau de la personne sélectionnée, rempli par le module : sa hauteur suit son contenu,
+  sans dépasser le dessin (il défile au besoin). Les liens vers la fiche et les affichages
+  reçoivent l'adresse de la personne à chaque sélection (au départ, l'accueil et les pages
+  sans personne : jamais de lien mort).
+  {% endcomment %}
+  <aside id="{{ prefix }}-panneau" data-minimap-avoid aria-labelledby="{{ prefix }}-panneau-titre" data-role="panel" hidden
+         class="glass [&[data-blank]_[data-person-part]]:hidden [&:not([data-blank])_[data-slot=de]]:hidden [&:not([data-blank])_[data-role=kinship-close]]:hidden *:shrink-0 fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-4 overflow-y-auto scroll-inset rounded-t-2xl border-t border-outline-variant p-4 shadow-lg lg:absolute lg:inset-x-auto lg:bottom-auto lg:right-3 lg:top-3 lg:max-h-[calc(100%-1.5rem)] lg:w-80 lg:rounded-2xl lg:border">
+    <div class="flex items-start justify-between gap-2" data-person-part>
+      <div class="flex flex-col gap-0.5">
+        <h2 id="{{ prefix }}-panneau-titre" tabindex="-1" data-role="panel-name" class="text-xl font-medium outline-none">Personne sélectionnée</h2>
+        <p class="text-sm text-on-surface-variant" data-role="panel-sex"></p>
+      </div>
+      <span data-role="panel-close">{% include "components/button.html" with label="Fermer" icon="close" variant="text" only %}</span>
+    </div>
+
+    <div class="flex flex-col gap-0.5 text-sm" data-role="panel-events" data-person-part></div>
+    {% block panel_place %}<div class="flex flex-col gap-0.5 text-sm text-on-surface-variant" data-role="panel-place" data-person-part></div>{% endblock %}
+
+    <div class="flex flex-wrap gap-2" data-person-part>
+      <span data-role="panel-center">{% include "components/button.html" with label=center_label icon="center_focus_strong" only %}</span>
+      {% url "core:home" as placeholder_url %}
+      <span data-role="panel-link">{% include "components/button.html" with label="Ouvrir la fiche" icon="person" href=placeholder_url variant="tonal" only %}</span>
+      {% block panel_links %}{% endblock %}
+      <span data-role="panel-kinship">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="outlined" only %}</span>
+    </div>
+
+    {% block panel_details %}{% endblock %}
+
+    {# Sous ce qui concerne la première personne : ce qui concerne les deux. #}
+    {% include "core/includes/kinship.html" only %}
+    {% block panel_extra %}{% endblock %}
+  </aside>
+{% endblock %}
