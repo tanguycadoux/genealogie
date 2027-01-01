@@ -6,6 +6,9 @@ tests sont ignorés, sauf si `REQUIRE_HTML_VALIDATOR=1` (cas de la CI) : ils
 
 Pour valider une nouvelle page, ajouter une ligne à PAGES.
 
+La documentation interactive de l'API (`/api/v1/docs`) n'est pas dans PAGES : c'est la page
+Swagger UI fournie par django-ninja, dont le balisage n'est pas à nous.
+
 Les pages de l'administration de Django ne sont pas dans PAGES : le balisage propre à
 Django y produit des messages que le projet ne maîtrise pas. Une page de l'administration
 qui contient un gabarit à nous est validée à part, en écartant ces seuls messages connus

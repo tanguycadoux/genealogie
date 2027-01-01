@@ -50,6 +50,7 @@ class PlaceLevel(StrEnum):
     DEPARTMENT = "department"
     MUNICIPALITY = "municipality"
     LOCALITY = "locality"
+    # Un code INSEE désigne une seule commune, et sert au géocodage ; un code postal, plusieurs.
     INSEE = "insee"  # code INSEE de la commune : pas un lieu, mais conservé sur la commune
     CODE = "code"  # code postal… : pas un lieu, ni conservé
     UNKNOWN = "unknown"

@@ -151,6 +151,8 @@ class Person(models.Model):
         help_text="Identifiant de la personne dans le fichier GEDCOM importé (ex. « @I1@ »).",
     )
     # Prénoms et nom sans accents ni casse (voir normalize_search_text), pour la recherche.
+    # Une colonne plutôt qu'une fonction SQL : SQLite ne sait ni retirer les accents, ni
+    # ignorer la casse hors ASCII, et la colonne marche avec toute base.
     # Tenu à jour par save(), bulk_create() et bulk_update() ; pas par QuerySet.update().
     search_name = models.TextField("nom de recherche", blank=True, editable=False)
 
