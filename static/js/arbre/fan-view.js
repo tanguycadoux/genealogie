@@ -109,9 +109,14 @@ function extent(places) {
 /**
  * Crée la vue : mêmes rappels et même interface que createView (view.js).
  */
-export function createFanView(container, { tooltip, panelId, onSelect, onCenter, onBackground }) {
+export function createFanView(
+  container,
+  { tooltip, panelId, panel, controls, onSelect, onCenter, onBackground },
+) {
   const canvas = createCanvas(container, {
     tooltip,
+    controls,
+    panel,
     label: "Éventail des ancêtres",
     // Les anneaux lointains se lisent en zoomant.
     maxZoom: 40,
@@ -127,6 +132,8 @@ export function createFanView(container, { tooltip, panelId, onSelect, onCenter,
   let zoomScale = 1;
 
   let layout = null;
+  // La place cliquée en dernier : d'une personne à plusieurs places, celle à garder visible.
+  let clickedCard = null;
   let cardSelection = cardLayer.selectAll("g");
 
   function cardLines(card) {
@@ -276,7 +283,8 @@ export function createFanView(container, { tooltip, panelId, onSelect, onCenter,
       })
       .on("click", (event, card) => {
         event.stopPropagation();
-        canvas.touched = true;
+        canvas.clicked();
+        clickedCard = card.key;
         onSelect(card.person, { add: event.ctrlKey || event.metaKey });
       })
       .on("dblclick", (event, card) => {
@@ -339,8 +347,24 @@ export function createFanView(container, { tooltip, panelId, onSelect, onCenter,
     if (layout) apply(canvas.centeredOn(1.2), animate);
   }
 
+  /** Comme frame() de view.js : l'éventail, lui, se voit toujours en entier au départ. */
+  function frame(personId) {
+    canvas.afterClick(() => {
+      if (!canvas.touched) return home();
+      const places = layout.cards.filter((card) => card.person.id === personId);
+      const card =
+        places.find((item) => item.key === clickedCard) ??
+        places.find((item) => !item.repeat) ??
+        places[0];
+      if (!card) return;
+      const { x, y } = textPlace(card);
+      canvas.keepVisible(x, y);
+    });
+  }
+
   function render(next) {
     hideTooltip();
+    canvas.cancelFraming();
     layout = next;
     canvas.touched = false;
     drawUnknown();
@@ -382,6 +406,8 @@ export function createFanView(container, { tooltip, panelId, onSelect, onCenter,
       return path === null || !has(d3.select(this.parentNode).datum());
     });
     if (path === null) return;
+    // Le cadrage du chemin l'emporte sur celui de la sélection.
+    canvas.cancelFraming();
     const cards = layout.cards.filter(has);
     if (!cards.length) return;
     raise(cardSelection.filter(has));
@@ -400,14 +426,17 @@ export function createFanView(container, { tooltip, panelId, onSelect, onCenter,
   return {
     render,
     fit: () => {
+      canvas.cancelFraming();
       canvas.touched = true;
       fit();
     },
     focusRoot: () => {
+      canvas.cancelFraming();
       canvas.touched = true;
       focusRoot();
     },
     select,
+    frame,
     showPath,
     focusPerson,
     destroy: canvas.destroy,

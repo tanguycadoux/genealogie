@@ -10,6 +10,9 @@
 // changement), sélection (?selection=, sans nouvelle entrée). Le zoom n'y est pas.
 // Rien n'est enregistré.
 //
+// Pleine page (#121) : les réglages sont dans une boîte posée sur la frise, repliée en un
+// bouton sur petit écran (shared/box.js), avec le décompte et, sous « ? », la légende.
+//
 // Chemin de parenté (#67) : le même outil que sur le réseau (shared/kinship.js), dans la
 // carte de la première personne (Ctrl+clic pour la seconde). Les barres et les traits du
 // chemin sont mis en évidence ; les personnes hors de la frise n'y sont pas ajoutées : la
@@ -17,7 +20,8 @@
 // l'adresse (?de=, ?a=).
 
 import { ApiError, getJSON, urlFor } from "../shared/api.js";
-import { depthSetting, labelDepth, showDepthSlider, shownDepth } from "../shared/depth.js";
+import { setUpBox } from "../shared/box.js";
+import { depthSetting, labelDepth, showDepthSlider } from "../shared/depth.js";
 import { createKinshipTool, readKinship, writeKinship } from "../shared/kinship.js";
 import { lifeDates } from "../shared/people.js";
 import { setUpSearch } from "../shared/search.js";
@@ -53,7 +57,9 @@ function start(mount) {
   const ui = {
     title: role("title"),
     dates: role("dates"),
-    personLink: role("person-link"),
+    box: role("box"),
+    toggle: role("toggle"),
+    toggleName: role("toggle-name"),
     controls: role("controls"),
     status: role("status"),
     graph: role("graph"),
@@ -82,7 +88,7 @@ function start(mount) {
   if (!ui.graph || !ui.tooltip) return;
 
   ui.controls?.removeAttribute("hidden");
-  if (ui.personLink) ui.personLink.hidden = true;
+  const openBox = setUpBox(ui.toggle, ui.box, () => ui.searchInput?.focus());
 
   let state = {
     person: integer(mount.dataset.person),
@@ -107,6 +113,8 @@ function start(mount) {
   const view = createView(ui.graph, {
     tooltip: ui.tooltip,
     panelId: role("panel")?.id,
+    panel: role("panel"),
+    controls: ui.box,
     onSelect: (person, { add }) => choose(person, add),
     onCenter: center,
     // Un clic dans le vide efface tout : la sélection et le lien de parenté. Sauf quand
@@ -292,6 +300,7 @@ function start(mount) {
     const title = root ? `Frise · ${root.display_name}` : "Frise";
     if (ui.title) ui.title.textContent = title;
     if (ui.dates) ui.dates.textContent = root ? lifeDates(root) : "";
+    if (ui.toggleName) ui.toggleName.textContent = root ? root.display_name : "";
     document.title = `${title}${titleSuffix}`;
     for (const [input, output, key] of [
       [ui.ancestors, ui.ancestorsValue, "ancestors"],
@@ -310,11 +319,8 @@ function start(mount) {
   function statusText() {
     const shown = new Set(layout.bars.map((bar) => bar.person.id));
     const plural = (count, word) => `${count} ${word}${count > 1 ? "s" : ""}`;
-    const up = shownDepth(data.ancestors, data.depth.ancestors);
-    const down = shownDepth(data.descendants, data.depth.descendants);
-    let text =
-      `${plural(shown.size, "personne")} : ascendants sur ${plural(up, "génération")}, ` +
-      `descendants sur ${plural(down, "génération")}.`;
+    // Les curseurs, au-dessus, disent déjà les générations.
+    let text = `${plural(shown.size, "personne")}.`;
     const undated = new Set(layout.bars.filter((bar) => bar.undated).map((bar) => bar.person.id)).size;
     if (layout.undatable) {
       text += " Aucune date connue : les barres sont placées par génération, sans années.";
@@ -334,6 +340,7 @@ function start(mount) {
       panel?.hide();
       showHeader();
       setStatus("Choisissez une personne pour afficher sa frise.");
+      openBox(true);
       ui.searchInput?.focus();
       return;
     }
@@ -367,6 +374,7 @@ function start(mount) {
     } catch (error) {
       if (error.name === "AbortError") return;
       setStatus(error instanceof ApiError ? error.message : "La frise n'a pas pu être affichée.", true);
+      openBox(true);
       if (!(error instanceof ApiError)) console.error(error);
     } finally {
       if (!signal.aborted) mount.removeAttribute("aria-busy");
@@ -419,10 +427,16 @@ function start(mount) {
   });
   ui.zoomIn?.addEventListener("click", () => view.zoomBy(1));
   ui.zoomOut?.addEventListener("click", () => view.zoomBy(-1));
-  ui.root?.addEventListener("click", () => view.home());
-  ui.fit?.addEventListener("click", () => view.fit());
+  // Sur petit écran, la boîte se replie pour laisser voir le résultat.
+  for (const [control, frame] of [[ui.root, view.home], [ui.fit, view.fit]]) {
+    control?.addEventListener("click", () => {
+      openBox(false);
+      frame();
+    });
+  }
   ui.kinshipOpen?.addEventListener("click", () => {
     if (!kinship || kinship.isOpen() || !layout) return;
+    openBox(false);
     const bar = layout.bars.find((candidate) => candidate.person.id === state.selection);
     // L'outil s'ouvre dans la carte : avec la personne sélectionnée en premier, s'il y en a une.
     if (bar) kinship.pick(bar.person);
@@ -433,7 +447,10 @@ function start(mount) {
     revealKinship();
   });
 
-  setUpSearch(config, ui, (person) => navigate({ ...state, person: person.id, selection: null }));
+  setUpSearch(config, ui, (person) => {
+    openBox(false);
+    navigate({ ...state, person: person.id, selection: null });
+  });
 
   history.replaceState(state, "", location.href);
   kinship?.set({ de: state.de, a: state.a });

@@ -326,7 +326,8 @@ def test_tree_page_without_a_person(client, django_assert_num_queries):
     assert response.status_code == 200
     assert "<title>Arbre · Généalogie</title>" in html
     assert tree_attributes(html)["person"] == ""
-    assert re.search(r'data-role="person-link"[^>]*hidden', html)
+    # Sans personne, le repli sans JavaScript ne propose aucune fiche.
+    assert "Ouvrir la fiche</a>" not in html.partition("<noscript>")[2].partition("</noscript>")[0]
     assert html.count('aria-current="page"') == 1
     assert re.search(r'<a href="/arbre/"[^>]*aria-current="page"', html)
 

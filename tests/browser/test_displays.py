@@ -31,16 +31,10 @@ def graphs():
 
 
 def pages_and_sizes():
-    """Chaque page à chaque taille. L'arbre et l'éventail défilent encore dans une petite
-    fenêtre (#120) : l'échec y est attendu, et l'essai échouera le jour où ce sera corrigé,
-    pour rappeler de retirer cette exception."""
-    too_tall = pytest.mark.xfail(strict=True, reason="la page défile (#120)")
+    """Chaque page à chaque taille."""
     for name, path in {**GRAPHS, **MAPS}.items():
         for size in SIZES:
-            known = name in ("arbre", "eventail") and size.id != "bureau"
-            yield pytest.param(
-                path, *size.values, id=f"{name}-{size.id}", marks=[too_tall] if known else []
-            )
+            yield pytest.param(path, *size.values, id=f"{name}-{size.id}")
 
 
 def scrolls(page) -> bool:
@@ -85,8 +79,6 @@ def test_page_fits_in_the_window(open_page, path, size):
 @pytest.mark.parametrize("size", SIZES)
 @pytest.mark.parametrize("path", graphs())
 def test_whole_drawing_is_visible(open_page, path, size):
-    if path == GRAPHS["frise"] and size[0] < 400:
-        pytest.skip("la frise ne resserre pas ses colonnes au point d'être illisible")
     page = open_page(path, size)
     show_all(page)
     page.wait_for_timeout(100)
@@ -156,6 +148,72 @@ def test_two_ctrl_clicks_tell_the_kinship(open_page, path):
 
     page.keyboard.press("Escape")
     expect(person(page, "Mère de Paul b")).to_have_css("opacity", "1")
+
+
+def boxes(page, selector):
+    return [item.bounding_box() for item in page.locator(selector).all()]
+
+
+def overlap(first, second) -> bool:
+    return (
+        first["x"] < second["x"] + second["width"]
+        and second["x"] < first["x"] + first["width"]
+        and first["y"] < second["y"] + second["height"]
+        and second["y"] < first["y"] + first["height"]
+    )
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_timeline_fills_the_window_and_the_box_hides_nobody(open_page, size):
+    page = open_page(GRAPHS["frise"], size)
+    graph = page.locator("[data-role=graph]").bounding_box()
+    assert graph["width"] == size[0]
+    assert graph["y"] + graph["height"] == size[1]
+
+    show_all(page)
+    page.wait_for_timeout(100)
+    # Sur téléphone, la boîte est repliée en un bouton.
+    selector = "[data-role=toggle]" if size[0] < 640 else "[data-role=box]"
+    (box,) = boxes(page, selector)
+    for bar in boxes(page, "[data-role=graph] [role=button] [data-shapes] > rect:first-child"):
+        assert not overlap(bar, box)
+
+
+def test_timeline_shows_all_beside_the_panel(open_page):
+    page = open_page(GRAPHS["frise"])
+    symbol(page, "Père de Paul").click()
+    panel = page.locator("[data-role=panel]")
+    expect(panel).to_be_visible()
+    show_all(page)
+    page.wait_for_timeout(100)
+    left = panel.bounding_box()["x"]
+    for bar in boxes(page, "[data-role=graph] [role=button] [data-shapes] > rect:first-child"):
+        assert bar["x"] + bar["width"] <= left
+
+
+@pytest.mark.parametrize("zoomed", [False, True], ids=["intact", "zoome"])
+@pytest.mark.parametrize("path", [GRAPHS["arbre"], GRAPHS["eventail"]], ids=["arbre", "eventail"])
+def test_panel_does_not_hide_the_selected_person(open_page, path, zoomed):
+    """Le panneau est posé sur le dessin, recadré à côté, ou déplacé s'il a déjà été réglé."""
+    page = open_page(path, (1280, 590))
+    if zoomed:
+        show_all(page)
+        area = page.locator("[data-role=graph]").bounding_box()
+        page.mouse.move(area["x"] + area["width"] / 2, area["y"] + area["height"] / 2)
+        page.mouse.down()
+        page.mouse.move(area["x"] + area["width"] / 2 + 250, area["y"] + area["height"] / 2)
+        page.mouse.up()
+    # La personne la plus à droite : la première que le panneau couvrirait.
+    people = page.locator("[data-role=graph] [role=button]")
+    rightmost = max(people.all(), key=lambda item: item.locator(SYMBOL).first.bounding_box()["x"])
+    rightmost.focus()
+    page.keyboard.press("Enter")
+    panel = page.locator("[data-role=panel]")
+    expect(panel).to_be_visible()
+    page.wait_for_timeout(100)
+
+    box = rightmost.locator(SYMBOL).first.bounding_box()
+    assert box["x"] + box["width"] / 2 < panel.bounding_box()["x"]
 
 
 def test_map_marker_lists_the_events_of_the_place(open_page):

@@ -7,7 +7,10 @@
   <script type="module" src="{% static 'js/arbre/main.js' %}"></script>
 {% endblock %}
 
-{% block main_class %}flex w-full flex-1 flex-col gap-3 px-4 py-4{% endblock %}
+{# La page tient dans la fenêtre : le dessin prend la hauteur restante, sans défilement de la page. #}
+{% block body_class %}flex h-dvh flex-col overflow-hidden{% endblock %}
+{# Sans marge autour : le dessin va jusqu'aux bords. #}
+{% block main_class %}flex min-h-0 w-full flex-1 flex-col overflow-y-auto{% endblock %}
 
 {% block content %}
   {% comment %}
@@ -36,7 +39,7 @@
   les remplit ou les branche s'ils sont présents. Ceux qui n'ont de sens qu'avec
   JavaScript sont cachés (hidden) ; le module les montre.
   {% endcomment %}
-  <section class="flex flex-1 flex-col gap-3"
+  <section class="flex min-h-0 flex-1 flex-col"
            data-arbre
            data-api="{{ mount.api }}"
            data-search="{{ mount.search }}"
@@ -56,183 +59,201 @@
            data-map-url="{{ mount.map_url }}"
            data-kinship="{{ mount.kinship }}"
            data-person-api="{{ mount.person_api }}">
-    <header class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-      <div class="flex flex-col gap-0.5">
-        <h1 class="text-2xl font-normal" data-role="title">{% if subject %}Arbre · {{ subject }}{% else %}Arbre{% endif %}</h1>
-        <p class="text-sm text-on-surface-variant" data-role="dates">{% if subject %}{{ subject|lifespan }}{% endif %}</p>
-      </div>
-      {# Fiche de la personne centrale, sans JavaScript ; avec lui, le module cache ce lien : le panneau de la personne sélectionnée a le sien. #}
-      <div data-role="person-link" class="self-start sm:self-auto"{% if not subject %} hidden{% endif %}>
-        {% if subject %}{% url "core:person" subject.pk as person_url %}{% else %}{% url "core:home" as person_url %}{% endif %}
-        {% include "components/button.html" with label="Ouvrir la fiche" icon="person" href=person_url variant="tonal" only %}
-      </div>
-    </header>
-
     <noscript>
-      <div class="flex flex-col gap-3 rounded-xl border border-outline-variant bg-surface-container-low p-5">
+      <div class="m-4 flex flex-col gap-3 rounded-xl border border-outline-variant bg-surface-container-low p-5">
         <p>L'arbre a besoin de JavaScript, qui est désactivé dans ce navigateur.
           Vous pouvez chercher une personne et parcourir sa famille de fiche en fiche.</p>
-        <div>
+        <div class="flex flex-wrap gap-2">
+          {% if subject %}
+            {% url "core:person" subject.pk as person_url %}
+            {% include "components/button.html" with label="Ouvrir la fiche" icon="person" href=person_url variant="tonal" only %}
+          {% endif %}
           {% url "core:home" as home_url %}
           {% include "components/button.html" with label="Rechercher une personne" icon="search" href=home_url only %}
         </div>
       </div>
     </noscript>
 
-    <div class="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-end" data-role="controls" hidden>
-      <form class="relative flex min-w-64 flex-1 items-end gap-2" role="search" data-role="search-form">
-        <div class="flex flex-1 flex-col gap-1">
-          <label for="arbre-recherche" class="text-sm font-medium text-on-surface-variant">Centrer sur une personne</label>
-          {% include "components/search_field.html" with id="arbre-recherche" placeholder="Nom ou prénoms" role="search-input" only %}
-        </div>
-        <ul class="absolute left-0 right-0 top-full z-20 mt-1 flex max-h-72 flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant bg-surface-container-low py-1 shadow-md"
-            data-role="search-results" aria-label="Personnes trouvées" hidden></ul>
-      </form>
+    {# Le dessin, et par-dessus : les commandes, la légende et le panneau de la personne. #}
+    <div class="relative flex min-h-0 flex-1 flex-col">
+      <div class="relative min-h-[18rem] flex-1 overflow-hidden bg-surface-container-low" data-role="graph" hidden>
+        {# Le module y place le dessin (svg) ; l'info-bulle suit la personne survolée ou ayant le focus. #}
+        <div class="glass pointer-events-none absolute z-25 hidden max-w-xs rounded-lg border border-outline-variant px-3 py-2 text-sm shadow-md"
+             data-role="tooltip" role="tooltip" id="arbre-info-bulle"></div>
+      </div>
 
-      <div class="flex flex-wrap items-end gap-3">
-        <fieldset class="flex flex-col gap-1" data-role="radius" data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>
-          <legend class="mb-1 text-sm font-medium text-on-surface-variant">Rayon</legend>
-          <div class="flex h-10 overflow-hidden rounded-full border border-outline text-sm font-medium">
-            <label class="flex cursor-pointer items-center px-4 has-checked:bg-secondary-container has-checked:text-on-secondary-container has-focus-visible:underline">
-              <input type="radio" name="rayon" value="generation" class="sr-only"{% if mount.radius == "generation" %} checked{% endif %}>Génération
-            </label>
-            <label class="flex cursor-pointer items-center border-l border-outline px-4 has-checked:bg-secondary-container has-checked:text-on-secondary-container has-focus-visible:underline">
-              <input type="radio" name="rayon" value="naissance" class="sr-only"{% if mount.radius == "naissance" %} checked{% endif %}>Naissance
-            </label>
+      {# Boîte des commandes, en haut à gauche ; sur petit écran, repliée en un bouton loupe. #}
+      <div class="absolute left-3 top-3 z-20 flex max-h-[calc(100%-1.5rem)] max-w-[calc(100%-1.5rem)] flex-col gap-2" data-role="controls" hidden>
+        <button type="button" data-role="toggle" aria-controls="arbre-commandes" aria-expanded="false" aria-label="Recherche et réglages"
+                class="glass flex h-11 min-w-11 items-center justify-center gap-2 self-start rounded-full border border-outline-variant px-3 text-primary shadow-md sm:hidden">
+          {% include "components/icon.html" with name="search" class="text-xl/none" %}
+          {# Nom de la personne centrale, visible quand la boîte est repliée. #}
+          <span class="truncate text-sm font-medium text-on-surface empty:hidden" data-role="toggle-name">{% if subject %}{{ subject }}{% endif %}</span>
+        </button>
+        <div id="arbre-commandes" data-role="box"
+             class="glass-behind relative hidden w-80 max-w-full flex-col gap-2 rounded-2xl border border-outline-variant p-2 shadow-md sm:flex">
+          <div class="px-2">
+            <h1 class="text-lg font-medium" data-role="title">{% if subject %}Arbre · {{ subject }}{% else %}Arbre{% endif %}</h1>
+            <p class="text-sm text-on-surface-variant empty:hidden" data-role="dates">{% if subject %}{{ subject|lifespan }}{% endif %}</p>
           </div>
-        </fieldset>
-        <div class="flex flex-col gap-1" data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>
-          <p class="text-sm font-medium text-on-surface-variant">
-            <label for="arbre-generations">Générations</label> :
-            <output for="arbre-generations" data-role="generations-value">{% if mount.generations != "" %}{{ mount.generations }}{% else %}toutes{% endif %}</output>
+          <form class="relative flex items-center" role="search" data-role="search-form">
+            <label for="arbre-recherche" class="sr-only">Centrer sur une personne</label>
+            {% include "components/search_field.html" with id="arbre-recherche" placeholder="Rechercher" role="search-input" class="mr-1 flex-1" only %}
+            <span data-role="root" class="contents">
+              <button type="button" aria-label="Personne centrale" title="Personne centrale" class="flex size-10 shrink-0 items-center justify-center rounded-full text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-40">
+                {% include "components/icon.html" with name="center_focus_strong" class="text-xl/none" %}
+              </button>
+            </span>
+            <span data-role="fit" class="contents">
+              <button type="button" aria-label="Tout voir" title="Tout voir" class="flex size-10 shrink-0 items-center justify-center rounded-full text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-40">
+                {% include "components/icon.html" with name="fit_screen" class="text-xl/none" %}
+              </button>
+            </span>
+            <ul class="glass absolute left-0 right-0 top-full z-20 mt-1 flex max-h-72 flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant py-1 shadow-md"
+                data-role="search-results" aria-label="Personnes trouvées" hidden></ul>
+          </form>
+
+          <fieldset class="flex flex-col gap-1 px-2" data-role="radius" data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>
+            <legend class="mb-1 text-sm font-medium text-on-surface-variant">Rayon</legend>
+            <div class="flex h-9 overflow-hidden rounded-full border border-outline text-sm font-medium">
+              <label class="flex flex-1 cursor-pointer items-center justify-center px-3 has-checked:bg-secondary-container has-checked:text-on-secondary-container has-focus-visible:underline">
+                <input type="radio" name="rayon" value="generation" class="sr-only"{% if mount.radius == "generation" %} checked{% endif %}>Génération
+              </label>
+              <label class="flex flex-1 cursor-pointer items-center justify-center border-l border-outline px-3 has-checked:bg-secondary-container has-checked:text-on-secondary-container has-focus-visible:underline">
+                <input type="radio" name="rayon" value="naissance" class="sr-only"{% if mount.radius == "naissance" %} checked{% endif %}>Naissance
+              </label>
+            </div>
+          </fieldset>
+          <div class="flex flex-col px-2" data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>
+            <p class="text-sm font-medium text-on-surface-variant">
+              <label for="arbre-generations">Générations</label> :
+              <output for="arbre-generations" data-role="generations-value">{% if mount.generations != "" %}{{ mount.generations }}{% else %}toutes{% endif %}</output>
+            </p>
+            <input type="range" id="arbre-generations" min="1" max="{% if mount.generations != "" %}{{ mount.generations }}{% else %}1{% endif %}" step="1"
+                   value="{% if mount.generations != "" %}{{ mount.generations }}{% else %}1{% endif %}" data-role="generations"
+                   class="h-8 w-full accent-primary">
+          </div>
+          <div class="flex gap-4 px-2" data-view-only="arbre"{% if mount.view != "arbre" %} hidden{% endif %}>
+            <div class="flex min-w-0 flex-1 flex-col">
+              <p class="text-sm font-medium text-on-surface-variant">
+                <label for="arbre-ascendants">Ascendants</label> :
+                <output for="arbre-ascendants" data-role="ancestors-value">{% if mount.ancestors != "" %}{{ mount.ancestors }}{% else %}tous{% endif %}</output>
+              </p>
+              <input type="range" id="arbre-ascendants" min="{{ mount.min_generations }}" max="{{ mount.max_generations }}" step="1"
+                     value="{% if mount.ancestors != "" %}{{ mount.ancestors }}{% else %}{{ mount.max_generations }}{% endif %}" data-role="ancestors"
+                     class="h-8 w-full accent-primary">
+            </div>
+            <div class="flex min-w-0 flex-1 flex-col">
+              <p class="text-sm font-medium text-on-surface-variant">
+                <label for="arbre-descendants">Descendants</label> :
+                <output for="arbre-descendants" data-role="descendants-value">{% if mount.descendants != "" %}{{ mount.descendants }}{% else %}tous{% endif %}</output>
+              </p>
+              <input type="range" id="arbre-descendants" min="{{ mount.min_generations }}" max="{{ mount.max_generations }}" step="1"
+                     value="{% if mount.descendants != "" %}{{ mount.descendants }}{% else %}{{ mount.max_generations }}{% endif %}" data-role="descendants"
+                     class="h-8 w-full accent-primary">
+            </div>
+          </div>
+          <label class="flex h-8 items-center gap-2 px-2 text-sm font-medium text-on-surface-variant" data-view-only="arbre"{% if mount.view != "arbre" %} hidden{% endif %}>
+            <input type="checkbox" data-role="siblings" class="size-4 accent-primary"{% if mount.siblings == "oui" %} checked{% endif %}>
+            Frères et sœurs
+          </label>
+          <div class="flex flex-wrap gap-1">
+            <span data-role="kinship-open">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="text" only %}</span>
+          </div>
+        </div>
+      </div>
+
+      {# Légende (sur grand écran), décompte et aide, en bas à gauche. #}
+      <div class="glass-behind absolute bottom-3 left-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-col gap-1 rounded-2xl border border-outline-variant py-2 pl-3 pr-2 text-sm text-on-surface-variant shadow-md sm:w-80">
+        <div class="hidden flex-col gap-1 text-xs sm:flex" data-role="legend">
+          <p class="flex items-center gap-2">
+            <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><rect x="-5" y="-5" width="10" height="10" class="fill-male"/></svg>Homme
+            <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><circle r="5" class="fill-female"/></svg>Femme
+            <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><path d="M0 -5.5 5.5 0 0 5.5 -5.5 0Z" class="fill-outline"/></svg>Inconnu
           </p>
-          <input type="range" id="arbre-generations" min="1" max="{% if mount.generations != "" %}{{ mount.generations }}{% else %}1{% endif %}" step="1"
-                 value="{% if mount.generations != "" %}{{ mount.generations }}{% else %}1{% endif %}" data-role="generations"
-                 class="h-10 w-32 accent-primary">
-        </div>
-        <div class="flex flex-col gap-1" data-view-only="arbre"{% if mount.view != "arbre" %} hidden{% endif %}>
-          <p class="text-sm font-medium text-on-surface-variant">
-            <label for="arbre-ascendants">Ascendants</label> :
-            <output for="arbre-ascendants" data-role="ancestors-value">{% if mount.ancestors != "" %}{{ mount.ancestors }}{% else %}tous{% endif %}</output>
+          <p class="flex items-center gap-2">
+            <svg class="h-3 w-6" viewBox="0 0 24 12" aria-hidden="true"><line x1="0" y1="6" x2="24" y2="6" class="stroke-outline" stroke-width="1.5" stroke-dasharray="6 4"/></svg>Filiation adoptive, d'accueil ou autre
           </p>
-          <input type="range" id="arbre-ascendants" min="{{ mount.min_generations }}" max="{{ mount.max_generations }}" step="1"
-                 value="{% if mount.ancestors != "" %}{{ mount.ancestors }}{% else %}{{ mount.max_generations }}{% endif %}" data-role="ancestors"
-                 class="h-10 w-32 accent-primary">
-        </div>
-        <div class="flex flex-col gap-1" data-view-only="arbre"{% if mount.view != "arbre" %} hidden{% endif %}>
-          <p class="text-sm font-medium text-on-surface-variant">
-            <label for="arbre-descendants">Descendants</label> :
-            <output for="arbre-descendants" data-role="descendants-value">{% if mount.descendants != "" %}{{ mount.descendants }}{% else %}tous{% endif %}</output>
+          <p class="flex items-center gap-2">
+            <svg class="h-3 w-6" viewBox="0 0 24 12" aria-hidden="true"><line x1="0" y1="6" x2="24" y2="6" class="stroke-outline" stroke-width="1.5" stroke-dasharray="2 3"/></svg>Filiation de nature inconnue
           </p>
-          <input type="range" id="arbre-descendants" min="{{ mount.min_generations }}" max="{{ mount.max_generations }}" step="1"
-                 value="{% if mount.descendants != "" %}{{ mount.descendants }}{% else %}{{ mount.max_generations }}{% endif %}" data-role="descendants"
-                 class="h-10 w-32 accent-primary">
-        </div>
-        <label class="flex h-10 items-center gap-2 text-sm font-medium text-on-surface-variant" data-view-only="arbre"{% if mount.view != "arbre" %} hidden{% endif %}>
-          <input type="checkbox" data-role="siblings" class="size-4 accent-primary"{% if mount.siblings == "oui" %} checked{% endif %}>
-          Frères et sœurs
-        </label>
-        <span data-role="root">{% include "components/button.html" with label="Personne centrale" icon="center_focus_strong" variant="text" only %}</span>
-        <span data-role="kinship-open">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="outlined" only %}</span>
-        <span data-role="fit">{% include "components/button.html" with label="Tout voir" icon="fit_screen" variant="text" only %}</span>
-      </div>
-    </div>
-
-    <p class="text-sm text-on-surface-variant" data-role="status" role="status" aria-live="polite"></p>
-
-    {# L'arbre, et à sa droite (grand écran) ou en bas par-dessus (petit écran) le panneau de la personne sélectionnée. #}
-    <div class="flex flex-1 flex-col gap-3 lg:flex-row">
-    <div class="relative min-h-[28rem] flex-1 overflow-hidden rounded-xl border border-outline-variant bg-surface-container-low" data-role="graph" hidden>
-      {# Le module y place le dessin (svg) ; l'info-bulle suit la personne survolée ou ayant le focus. #}
-      <div class="pointer-events-none absolute z-10 hidden max-w-xs rounded-lg bg-on-surface px-3 py-2 text-sm text-surface shadow-md"
-           data-role="tooltip" role="tooltip" id="arbre-info-bulle"></div>
-
-      <div class="pointer-events-none absolute bottom-2 left-2 z-10 flex flex-col gap-1 rounded-lg bg-surface/90 px-3 py-2 text-xs text-on-surface-variant">
-        <p class="flex items-center gap-2">
-          <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><rect x="-5" y="-5" width="10" height="10" class="fill-male"/></svg>Homme
-          <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><circle r="5" class="fill-female"/></svg>Femme
-          <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><path d="M0 -5.5 5.5 0 0 5.5 -5.5 0Z" class="fill-outline"/></svg>Inconnu
-        </p>
-        <p class="flex items-center gap-2">
-          <svg class="h-3 w-6" viewBox="0 0 24 12" aria-hidden="true"><line x1="0" y1="6" x2="24" y2="6" class="stroke-outline" stroke-width="1.5" stroke-dasharray="6 4"/></svg>Filiation adoptive, d'accueil ou autre
-        </p>
-        <p class="flex items-center gap-2">
-          <svg class="h-3 w-6" viewBox="0 0 24 12" aria-hidden="true"><line x1="0" y1="6" x2="24" y2="6" class="stroke-outline" stroke-width="1.5" stroke-dasharray="2 3"/></svg>Filiation de nature inconnue
-        </p>
-        <p class="flex items-center gap-2" data-view-only="arbre"{% if mount.view != "arbre" %} hidden{% endif %}>
-          <svg class="h-3 w-6" viewBox="0 0 24 12" aria-hidden="true"><rect x="1" y="1" width="22" height="10" rx="2" class="fill-none stroke-outline" stroke-width="1.5" stroke-dasharray="3 2"/></svg>Implexe : autre place d'une personne (×2 : nombre de places)
-        </p>
-        <p class="flex items-center gap-2" data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>
-          <svg class="h-3 w-6" viewBox="0 0 24 12" aria-hidden="true"><rect x="1" y="1" width="22" height="10" rx="2" class="fill-none stroke-outline" stroke-width="1.5" stroke-dasharray="3 2"/></svg>Case vide : parent à trouver
-        </p>
-        <p class="flex items-center gap-2" data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>
-          ×2 : présente à plusieurs places (implexe) · + : d'autres parents
-        </p>
-        {# Aide de l'arbre, montrée au survol du (?) ou quand il a le focus (clic, toucher, Tab). #}
-        <div class="group pointer-events-auto self-start" data-role="help" hidden>
-          <button type="button" aria-label="Aide sur l'arbre" aria-describedby="arbre-aide"
-                  class="flex rounded-full p-1 hover:bg-surface-container-high">
-            {% include "components/icon.html" with name="help" class="text-lg/none" %}
-          </button>
-          <p id="arbre-aide" role="tooltip"
-             class="glass invisible absolute bottom-full left-0 mb-1 max-h-64 w-80 max-w-[calc(100vw-3rem)] overflow-y-auto scroll-inset rounded-xl border border-outline-variant p-3 text-sm sm:max-h-none shadow-md group-hover:visible group-focus-within:visible sm:w-[30rem]">
-            <span data-view-only="arbre"{% if mount.view != "arbre" %} hidden{% endif %}>Ascendants au-dessus, descendants au-dessous ; un point entre deux personnes marque leur
-            union, d'où partent leurs enfants.</span>
-            <span data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>La personne centrale au milieu, ses ancêtres autour : côté du père à gauche, côté
-            de la mère à droite. Le rayon compte les générations, ou les années : le bord extérieur
-            d'une personne est alors à son année de naissance. Les noms des anneaux lointains se lisent en zoomant.</span>
-            Cliquez sur une personne (ou Entrée au clavier) pour
-            afficher son résumé ; double-cliquez (ou « Centrer l'arbre ici ») pour centrer l'arbre
-            sur elle. Échap ou un clic sur le fond ferme le résumé et le lien de parenté. Ctrl+clic
-            (Cmd sur Mac) sur deux personnes donne leur lien de parenté ; le lien ouvert, un clic change
-            la première personne, un Ctrl+clic la seconde. Molette ou pincement pour
-            zoomer, glisser le fond pour se déplacer ; « Personne centrale » et « Tout voir »
-            recentrent la vue.
+          <p class="flex items-center gap-2" data-view-only="arbre"{% if mount.view != "arbre" %} hidden{% endif %}>
+            <svg class="h-3 w-6" viewBox="0 0 24 12" aria-hidden="true"><rect x="1" y="1" width="22" height="10" rx="2" class="fill-none stroke-outline" stroke-width="1.5" stroke-dasharray="3 2"/></svg>Implexe : autre place d'une personne (×2 : nombre de places)
+          </p>
+          <p class="flex items-center gap-2" data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>
+            <svg class="h-3 w-6" viewBox="0 0 24 12" aria-hidden="true"><rect x="1" y="1" width="22" height="10" rx="2" class="fill-none stroke-outline" stroke-width="1.5" stroke-dasharray="3 2"/></svg>Case vide : parent à trouver
+          </p>
+          <p class="flex items-center gap-2" data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>
+            ×2 : présente à plusieurs places (implexe) · + : d'autres parents
           </p>
         </div>
-      </div>
-    </div>
-
-    {% comment %}
-    Panneau de la personne sélectionnée, rempli par le module. Sur grand écran, contain-size :
-    sa hauteur suit celle de l'arbre (il défile au besoin) au lieu de l'agrandir.
-    Les liens « Ouvrir la fiche » et « Réseau » reçoivent l'adresse de la personne à chaque
-    sélection (au départ, l'accueil et le réseau entier : jamais de lien mort).
-    {% endcomment %}
-    <aside id="arbre-panneau" aria-labelledby="arbre-panneau-titre" data-role="panel" hidden
-           class="[&[data-blank]_[data-person-part]]:hidden [&:not([data-blank])_[data-slot=de]]:hidden [&:not([data-blank])_[data-role=kinship-close]]:hidden fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-4 overflow-y-auto scroll-inset rounded-t-2xl border-t border-outline-variant bg-surface-container-low p-4 shadow-lg lg:static lg:z-auto lg:max-h-none lg:w-80 lg:shrink-0 lg:rounded-xl lg:border lg:shadow-none lg:contain-size">
-      <div class="flex items-start justify-between gap-2" data-person-part>
-        <div class="flex flex-col gap-0.5">
-          <h2 id="arbre-panneau-titre" tabindex="-1" data-role="panel-name" class="text-xl font-medium outline-none">Personne sélectionnée</h2>
-          <p class="text-sm text-on-surface-variant" data-role="panel-sex"></p>
+        <div class="flex items-center justify-between gap-2">
+          <p data-role="status" role="status" aria-live="polite"></p>
+          {# Aide de l'arbre, montrée au survol du (?) ou quand il a le focus (clic, toucher, Tab). #}
+          <div class="group shrink-0" data-role="help" hidden>
+            <button type="button" aria-label="Aide sur l'arbre" aria-describedby="arbre-aide"
+                    class="flex rounded-full p-1 hover:bg-surface-container-high">
+              {% include "components/icon.html" with name="help" class="text-lg/none" %}
+            </button>
+            <p id="arbre-aide" role="tooltip"
+               class="glass invisible absolute bottom-full left-0 mb-1 max-h-64 w-80 max-w-[calc(100vw-3rem)] overflow-y-auto scroll-inset rounded-xl border border-outline-variant p-3 text-sm sm:max-h-none shadow-md group-hover:visible group-focus-within:visible sm:w-[30rem]">
+              <span data-view-only="arbre"{% if mount.view != "arbre" %} hidden{% endif %}>Ascendants au-dessus, descendants au-dessous ; un point entre deux personnes marque leur
+              union, d'où partent leurs enfants.</span>
+              <span data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>La personne centrale au milieu, ses ancêtres autour : côté du père à gauche, côté
+              de la mère à droite. Le rayon compte les générations, ou les années : le bord extérieur
+              d'une personne est alors à son année de naissance. Les noms des anneaux lointains se lisent en zoomant.</span>
+              Cliquez sur une personne (ou Entrée au clavier) pour
+              afficher son résumé ; double-cliquez (ou « Centrer l'arbre ici ») pour centrer l'arbre
+              sur elle. Échap ou un clic sur le fond ferme le résumé et le lien de parenté. Ctrl+clic
+              (Cmd sur Mac) sur deux personnes donne leur lien de parenté ; le lien ouvert, un clic change
+              la première personne, un Ctrl+clic la seconde. Molette ou pincement pour
+              zoomer, glisser le fond pour se déplacer ; « Personne centrale » et « Tout voir »
+              recentrent la vue.
+            </p>
+          </div>
         </div>
-        <span data-role="panel-close">{% include "components/button.html" with label="Fermer" icon="close" variant="text" only %}</span>
       </div>
 
-      <div class="flex flex-col gap-0.5 text-sm" data-role="panel-events" data-person-part></div>
-      <div class="flex flex-col gap-0.5 text-sm text-on-surface-variant" data-role="panel-place" data-person-part></div>
+      {% comment %}
+      Panneau de la personne sélectionnée, rempli par le module : sa hauteur suit son contenu,
+      sans dépasser le dessin (il défile au besoin).
+      Les liens « Ouvrir la fiche » et « Réseau » reçoivent l'adresse de la personne à chaque
+      sélection (au départ, l'accueil et le réseau entier : jamais de lien mort).
+      {% endcomment %}
+      <aside id="arbre-panneau" aria-labelledby="arbre-panneau-titre" data-role="panel" hidden
+             class="glass [&[data-blank]_[data-person-part]]:hidden [&:not([data-blank])_[data-slot=de]]:hidden [&:not([data-blank])_[data-role=kinship-close]]:hidden *:shrink-0 fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-4 overflow-y-auto scroll-inset rounded-t-2xl border-t border-outline-variant p-4 shadow-lg lg:absolute lg:inset-x-auto lg:bottom-auto lg:right-3 lg:top-3 lg:max-h-[calc(100%-1.5rem)] lg:w-80 lg:rounded-2xl lg:border">
+        <div class="flex items-start justify-between gap-2" data-person-part>
+          <div class="flex flex-col gap-0.5">
+            <h2 id="arbre-panneau-titre" tabindex="-1" data-role="panel-name" class="text-xl font-medium outline-none">Personne sélectionnée</h2>
+            <p class="text-sm text-on-surface-variant" data-role="panel-sex"></p>
+          </div>
+          <span data-role="panel-close">{% include "components/button.html" with label="Fermer" icon="close" variant="text" only %}</span>
+        </div>
 
-      <div class="flex flex-wrap gap-2" data-person-part>
-        <span data-role="panel-center">{% include "components/button.html" with label="Centrer l'arbre ici" icon="center_focus_strong" only %}</span>
-        {% url "core:home" as placeholder_url %}
-        <span data-role="panel-link">{% include "components/button.html" with label="Ouvrir la fiche" icon="person" href=placeholder_url variant="tonal" only %}</span>
-        {% url "core:network" as network_url %}
-        <span data-role="panel-network">{% include "components/button.html" with label="Réseau" icon="hub" href=network_url variant="outlined" only %}</span>
-        {% url "core:timeline" as timeline_url %}
-        <span data-role="panel-timeline">{% include "components/button.html" with label="Frise" icon="timeline" href=timeline_url variant="outlined" only %}</span>
-        {% url "core:map" as map_placeholder_url %}
-        <span data-role="panel-map">{% include "components/button.html" with label="Carte" icon="map" href=map_placeholder_url variant="outlined" only %}</span>
-        <span data-role="panel-kinship">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="outlined" only %}</span>
-      </div>
+        <div class="flex flex-col gap-0.5 text-sm" data-role="panel-events" data-person-part></div>
+        <div class="flex flex-col gap-0.5 text-sm text-on-surface-variant" data-role="panel-place" data-person-part></div>
 
-      {# Sous ce qui concerne la première personne : ce qui concerne les deux. #}
-      {% include "core/includes/kinship.html" only %}
-      {# Le chemin sort de l'arbre affiché : les personnes ne sont pas ajoutées au dessin. #}
-      <div class="flex shrink-0 flex-col items-start gap-2" data-role="kinship-missing" hidden>
-        <p class="text-sm text-on-surface-variant" data-role="kinship-missing-text" role="status"></p>
-        <span data-role="kinship-network">{% include "components/button.html" with label="Voir le chemin sur le réseau" icon="hub" href=network_url variant="tonal" only %}</span>
-      </div>
-    </aside>
+        <div class="flex flex-wrap gap-2" data-person-part>
+          <span data-role="panel-center">{% include "components/button.html" with label="Centrer l'arbre ici" icon="center_focus_strong" only %}</span>
+          {% url "core:home" as placeholder_url %}
+          <span data-role="panel-link">{% include "components/button.html" with label="Ouvrir la fiche" icon="person" href=placeholder_url variant="tonal" only %}</span>
+          {% url "core:network" as network_url %}
+          <span data-role="panel-network">{% include "components/button.html" with label="Réseau" icon="hub" href=network_url variant="outlined" only %}</span>
+          {% url "core:timeline" as timeline_url %}
+          <span data-role="panel-timeline">{% include "components/button.html" with label="Frise" icon="timeline" href=timeline_url variant="outlined" only %}</span>
+          {% url "core:map" as map_placeholder_url %}
+          <span data-role="panel-map">{% include "components/button.html" with label="Carte" icon="map" href=map_placeholder_url variant="outlined" only %}</span>
+          <span data-role="panel-kinship">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="outlined" only %}</span>
+        </div>
+
+        {# Sous ce qui concerne la première personne : ce qui concerne les deux. #}
+        {% include "core/includes/kinship.html" only %}
+        {# Le chemin sort de l'arbre affiché : les personnes ne sont pas ajoutées au dessin. #}
+        <div class="flex shrink-0 flex-col items-start gap-2" data-role="kinship-missing" hidden>
+          <p class="text-sm text-on-surface-variant" data-role="kinship-missing-text" role="status"></p>
+          <span data-role="kinship-network">{% include "components/button.html" with label="Voir le chemin sur le réseau" icon="hub" href=network_url variant="tonal" only %}</span>
+        </div>
+      </aside>
     </div>
   </section>
 {% endblock %}
