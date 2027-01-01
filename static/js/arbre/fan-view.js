@@ -354,6 +354,18 @@ export function createFanView(container, { tooltip, panelId, onSelect, onCenter,
     home(false);
   }
 
+  /**
+   * Passe des places par-dessus leurs voisines. Déplacer l'élément qui a le focus le lui
+   * ferait perdre, et Échap ne serait plus entendu : on le lui rend.
+   */
+  function raise(selection) {
+    const active = document.activeElement;
+    selection.raise();
+    if (active !== document.activeElement && svg.node().contains(active)) {
+      active.focus({ preventScroll: true });
+    }
+  }
+
   function select(personId) {
     cardSelection
       .selectAll("[data-selection]")
@@ -361,7 +373,7 @@ export function createFanView(container, { tooltip, panelId, onSelect, onCenter,
         return d3.select(this.parentNode).datum().person.id !== personId;
       });
     cardSelection.attr("aria-pressed", (card) => String(card.person.id === personId));
-    cardSelection.filter((card) => card.person.id === personId).raise();
+    raise(cardSelection.filter((card) => card.person.id === personId));
   }
 
   /** Met un chemin de parenté en évidence (résultat de treePath), ou le retire (null). */
@@ -375,7 +387,7 @@ export function createFanView(container, { tooltip, panelId, onSelect, onCenter,
     if (path === null) return;
     const cards = layout.cards.filter(has);
     if (!cards.length) return;
-    cardSelection.filter(has).raise();
+    raise(cardSelection.filter(has));
     canvas.touched = true;
     const { x, y, width, height } = extent(cards);
     apply(transformFor(x, y, width, height, 1.4).transform, true);
