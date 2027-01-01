@@ -51,9 +51,6 @@ function start(mount) {
     generations: role("generations"),
     generationsValue: role("generations-value"),
     whole: role("whole"),
-    fit: role("fit")?.querySelector("button"),
-    zoomIn: role("zoom-in")?.querySelector("button"),
-    zoomOut: role("zoom-out")?.querySelector("button"),
     toggle: role("toggle"),
     box: role("box"),
     toggleName: role("toggle-name"),
@@ -95,6 +92,7 @@ function start(mount) {
 
   const view = createView(ui.map, {
     tiles: config.tiles,
+    minimap: role("minimap"),
     onSelect: (placeId) => select(placeId, { focus: true }),
     onBackground: () => select(null),
     onTilesError: () => {
@@ -288,9 +286,6 @@ function start(mount) {
   ui.whole?.querySelector("button")?.addEventListener("click", () => {
     navigate({ ...state, person: null, place: null });
   });
-  ui.fit?.addEventListener("click", () => view.fit());
-  ui.zoomIn?.addEventListener("click", () => view.zoomIn());
-  ui.zoomOut?.addEventListener("click", () => view.zoomOut());
 
   ui.year?.addEventListener("input", () => {
     state = { ...state, year: integer(ui.year.value) };

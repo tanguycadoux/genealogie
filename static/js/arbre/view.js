@@ -8,7 +8,7 @@
 // écrites en entier.
 
 import { createCanvas, fitText } from "../shared/canvas.js";
-import { DIMMED, filiationDash, ON_PATH, sexStyle } from "../shared/marks.js";
+import { DIMMED, filiationDash, ON_PATH, sexColor, sexStyle } from "../shared/marks.js";
 import { lifeYears, personLines, siblingLabel, unionLines } from "../shared/people.js";
 import { CARD_HEIGHT, CARD_WIDTH } from "./layout.js";
 
@@ -33,11 +33,11 @@ const DETAIL_SCALE = 0.9;
  * `panelId` : identifiant du panneau que la sélection ouvre (aria-controls) ; `panel` : ce
  * panneau, posé sur le dessin, à côté duquel il est cadré, comme à côté de la boîte des
  * commandes `controls`.
- * Renvoie { render, fit, focusRoot, select, frame, showPath, focusPerson, destroy }.
+ * Renvoie { render, focusRoot, select, frame, showPath, focusPerson, destroy }.
  */
 export function createView(
   container,
-  { tooltip, panelId, panel, controls, onSelect, onCenter, onBackground },
+  { tooltip, panelId, panel, controls, minimap, onSelect, onCenter, onBackground },
 ) {
   const canvas = createCanvas(container, {
     tooltip,
@@ -47,6 +47,8 @@ export function createView(
     maxZoom: 4,
     onBackground,
     onHome: () => home(false),
+    minimap,
+    onFit: () => fitAll(),
   });
   const { svg, scene, hideTooltip, onPointerEnter, transformFor, apply } = canvas;
   const linkLayer = scene.append("g").attr("fill", "none");
@@ -241,6 +243,23 @@ export function createView(
       .text((card) => `×${card.places}`);
   }
 
+  /** « Tout voir » demandé : le dessin n'est plus réajusté seul. */
+  function fitAll() {
+    canvas.cancelFraming();
+    canvas.touched = true;
+    fit();
+  }
+
+  /** Les cartes, pour la vue d'ensemble. */
+  const overviewMarks = () =>
+    layout.cards.map((card) => ({
+      x: card.x - CARD_WIDTH / 2,
+      y: card.y - CARD_HEIGHT / 2,
+      width: CARD_WIDTH,
+      height: CARD_HEIGHT,
+      color: card.role === "root" ? "--color-primary" : sexColor(card.person),
+    }));
+
   /** Tout l'arbre à l'écran (zoom au plus 1). */
   function fit(animate = true) {
     if (!layout) return;
@@ -297,6 +316,7 @@ export function createView(
     drawCards();
     const count = new Set(layout.cards.map((card) => card.person.id)).size;
     svg.attr("aria-label", `Arbre généalogique : ${count} personne${count > 1 ? "s" : ""}`);
+    canvas.setOverview(overviewMarks);
     home(false);
   }
 
@@ -356,11 +376,6 @@ export function createView(
 
   return {
     render,
-    fit: () => {
-      canvas.cancelFraming();
-      canvas.touched = true;
-      fit();
-    },
     focusRoot: () => {
       canvas.cancelFraming();
       canvas.touched = true;

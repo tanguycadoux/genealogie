@@ -4,7 +4,7 @@
 // Tailwind lit ce fichier : les classes doivent y être écrites en entier.
 
 import { createCanvas, fitText } from "../shared/canvas.js";
-import { DIMMED, filiationDash, sexStyle } from "../shared/marks.js";
+import { DIMMED, filiationDash, sexColor, sexStyle } from "../shared/marks.js";
 import { lifeYears, personLines } from "../shared/people.js";
 
 // D3, chargé par canvas.js.
@@ -111,7 +111,7 @@ function extent(places) {
  */
 export function createFanView(
   container,
-  { tooltip, panelId, panel, controls, onSelect, onCenter, onBackground },
+  { tooltip, panelId, panel, controls, minimap, onSelect, onCenter, onBackground },
 ) {
   const canvas = createCanvas(container, {
     tooltip,
@@ -122,6 +122,8 @@ export function createFanView(
     maxZoom: 40,
     onBackground,
     onHome: () => home(false),
+    minimap,
+    onFit: () => fitAll(),
     onZoom: (scale) => sizeRingLabels(scale),
   });
   const { svg, scene, hideTooltip, onPointerEnter, transformFor, apply } = canvas;
@@ -334,6 +336,21 @@ export function createFanView(
     badge(cardSelection.filter((card) => card.others.length > 0), -1, () => "+");
   }
 
+  /** « Tout voir » demandé : le dessin n'est plus réajusté seul. */
+  function fitAll() {
+    canvas.cancelFraming();
+    canvas.touched = true;
+    fit();
+  }
+
+  /** Les secteurs, pour la vue d'ensemble. */
+  const overviewMarks = () =>
+    layout.cards.map((card) => ({
+      ...extent([card]),
+      path: outline(card),
+      color: card.role === "root" ? "--color-primary" : sexColor(card.person),
+    }));
+
   /** Tout l'éventail à l'écran : les branches profondes d'un seul côté le décentrent. */
   function fit(animate = true) {
     if (!layout) return;
@@ -372,6 +389,7 @@ export function createFanView(
     drawRings();
     const count = new Set(layout.cards.map((card) => card.person.id)).size;
     svg.attr("aria-label", `Éventail des ancêtres : ${count} personne${count > 1 ? "s" : ""}`);
+    canvas.setOverview(overviewMarks);
     home(false);
   }
 
@@ -425,11 +443,6 @@ export function createFanView(
 
   return {
     render,
-    fit: () => {
-      canvas.cancelFraming();
-      canvas.touched = true;
-      fit();
-    },
     focusRoot: () => {
       canvas.cancelFraming();
       canvas.touched = true;

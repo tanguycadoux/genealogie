@@ -72,9 +72,11 @@
 
         {% include "core/includes/map_controls.html" with whole_label="Tous les lieux" kinship=True %}
 
-        {# Décompte des événements et aide, en bas à gauche, au-dessus de l'attribution sur petit écran. #}
-        <div class="glass-behind absolute bottom-7 left-3 z-10 flex max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-2xl border border-outline-variant py-1 pl-3 pr-1 text-sm text-on-surface-variant shadow-md sm:bottom-3 sm:max-w-lg">
-          <div>
+        {# Bloc du bas à gauche : vue d'ensemble et zoom, puis décompte et aide. #}
+        <div data-minimap-dock class="glass-behind absolute bottom-3 left-3 z-20 flex w-64 max-w-[calc(100%-1.5rem)] flex-col gap-1 rounded-2xl border border-outline-variant p-1 text-sm text-on-surface-variant shadow-md">
+          {% include "core/includes/minimap.html" only %}
+          <div class="flex items-center gap-1 pl-2">
+          <div class="min-w-0 flex-1">
             <p data-role="status" role="status" aria-live="polite"></p>
             <p class="text-error" data-role="tiles-status" role="status" hidden>
               Le fond de carte ne se charge pas (pas de connexion à Internet ?) ; les lieux restent affichés.
@@ -87,7 +89,7 @@
               {% include "components/icon.html" with name="help" class="text-lg/none" %}
             </button>
             <p id="carte-aide" role="tooltip"
-               class="invisible absolute bottom-full left-0 mb-1 w-80 max-w-full rounded-xl border border-outline-variant glass p-3 shadow-md group-hover:visible group-focus-within:visible">
+               class="w-80 glass invisible absolute bottom-full left-0 z-30 mb-1 max-h-[calc(100dvh-var(--dock-space,0px)-6rem)] max-w-[calc(100vw-1.5rem)] overflow-y-auto scroll-inset rounded-xl border border-outline-variant p-3 shadow-md group-hover:visible group-focus-within:visible">
               Chaque marqueur porte le nombre d'événements d'un lieu ; les lieux proches sont regroupés
               (cliquez sur un groupe pour zoomer). Un marqueur clair à bord en tirets est un lieu sans
               coordonnées précises, placé sur le lieu qui l'englobe. Cliquez sur un marqueur (ou Entrée
@@ -96,11 +98,12 @@
               la première, Ctrl+clic (Cmd sur Mac) sur lui la seconde. Un clic sur le fond ferme tout.
             </p>
           </div>
+          </div>
         </div>
       </div>
 
       {# La hauteur du panneau suit son contenu, sans dépasser la carte (il défile au besoin). #}
-      <aside aria-labelledby="carte-panneau-titre" data-role="panel" hidden
+      <aside data-minimap-avoid aria-labelledby="carte-panneau-titre" data-role="panel" hidden
              class="glass [&[data-blank]_[data-place-part]]:hidden [&[data-blank]_[data-role=kinship]]:border-t-0 [&[data-blank]_[data-role=kinship]]:pt-0 [&:not([data-blank])_[data-role=kinship-close]]:hidden fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-3 overflow-y-auto scroll-inset rounded-t-2xl border-t border-outline-variant p-4 shadow-lg lg:absolute lg:inset-x-auto lg:bottom-auto lg:right-3 lg:top-3 lg:max-h-[calc(100%-3rem)] lg:w-80 lg:rounded-2xl lg:border">
         <div class="flex items-start justify-between gap-2" data-place-part>
           <div class="flex flex-col gap-0.5">

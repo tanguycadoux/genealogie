@@ -46,11 +46,8 @@ def scrolls(page) -> bool:
 
 
 def show_all(page):
-    """« Tout voir » ; sur un téléphone, il est dans la boîte repliée des réglages."""
-    button = page.locator("[data-role=fit] button").first
-    if not button.is_visible():
-        page.locator("[data-role=toggle]").click()
-    button.click()
+    """« Tout voir », le bouton de la vue d'ensemble."""
+    page.locator("[data-minimap=fit]").click()
 
 
 def person(page, name):
@@ -174,9 +171,11 @@ def test_timeline_fills_the_window_and_the_box_hides_nobody(open_page, size):
     page.wait_for_timeout(100)
     # Sur téléphone, la boîte est repliée en un bouton.
     selector = "[data-role=toggle]" if size[0] < 640 else "[data-role=box]"
-    (box,) = boxes(page, selector)
+    blocks = boxes(page, f"{selector}, [data-minimap-dock]")
+    assert len(blocks) == 2
     for bar in boxes(page, "[data-role=graph] [role=button] [data-shapes] > rect:first-child"):
-        assert not overlap(bar, box)
+        for block in blocks:
+            assert not overlap(bar, block)
 
 
 def test_timeline_shows_all_beside_the_panel(open_page):

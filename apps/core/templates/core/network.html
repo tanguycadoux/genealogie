@@ -73,7 +73,7 @@
       </div>
 
       {# Boîte des commandes, en haut à gauche ; sur petit écran, repliée en un bouton loupe. #}
-      <div class="absolute left-3 top-3 z-20 flex max-h-[calc(100%-1.5rem)] max-w-[calc(100%-1.5rem)] flex-col gap-2" data-role="controls" hidden>
+      <div class="absolute left-3 top-3 z-20 flex max-h-[calc(100%-var(--dock-space,0px)-1.5rem)] max-w-[calc(100%-1.5rem)] flex-col gap-2 has-[[data-role=search-results]:not([hidden])]:z-25" data-role="controls" hidden>
         <button type="button" data-role="toggle" aria-controls="reseau-commandes" aria-expanded="false" aria-label="Recherche et réglages"
                 class="glass flex h-11 min-w-11 items-center justify-center gap-2 self-start rounded-full border border-outline-variant px-3 text-primary shadow-md sm:hidden">
           {% include "components/icon.html" with name="search" class="text-xl/none" %}
@@ -81,43 +81,54 @@
           <span class="truncate text-sm font-medium text-on-surface empty:hidden" data-role="toggle-name">{% if subject %}{{ subject }}{% endif %}</span>
         </button>
         <div id="reseau-commandes" data-role="box"
-             class="glass-behind relative hidden w-96 max-w-full flex-col gap-2 rounded-2xl border border-outline-variant p-2 shadow-md sm:flex">
-          <div class="px-2">
+             class="glass-behind relative hidden min-h-0 w-96 max-w-full flex-col gap-2 rounded-2xl border border-outline-variant p-2 shadow-md sm:flex">
+          <div class="shrink-0 px-2">
             <h1 class="text-lg font-medium" data-role="title">{% if subject %}Réseau · {{ subject }}{% else %}Réseau entier{% endif %}</h1>
             <p class="text-sm text-on-surface-variant empty:hidden" data-role="dates">{% if subject %}{{ subject|lifespan }}{% endif %}</p>
           </div>
-          <form class="relative flex items-center gap-1" role="search" data-role="search-form">
+          <form class="relative flex shrink-0 items-center gap-1" role="search" data-role="search-form">
             <label for="reseau-recherche" class="sr-only">Centrer sur une personne</label>
             {% include "components/search_field.html" with id="reseau-recherche" placeholder="Centrer sur une personne" role="search-input" class="mr-1 flex-1" only %}
-            <span data-role="fit" class="contents">
-              <button type="button" aria-label="Tout voir" title="Tout voir" class="flex size-10 shrink-0 items-center justify-center rounded-full text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary">
-                {% include "components/icon.html" with name="fit_screen" class="text-xl/none" %}
-              </button>
-            </span>
-            <ul class="glass absolute left-0 right-0 top-full z-20 mt-1 flex max-h-72 flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant py-1 shadow-md"
+            {# Opaque : la liste peut recouvrir le bloc du bas, que le verre laisserait lire au travers. #}
+            <ul class="bg-surface absolute left-0 right-0 top-full z-20 mt-1 flex max-h-[min(18rem,calc(100dvh-14rem))] flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant py-1 shadow-md"
                 data-role="search-results" aria-label="Personnes trouvées" hidden></ul>
           </form>
 
-          <div class="flex flex-col gap-1 px-2">
-            <p class="text-sm font-medium text-on-surface-variant">
-              <label for="reseau-degres">Degrés</label> :
-              <output for="reseau-degres" data-role="degrees-value">{{ mount.degrees|default:"tous" }}</output>
-            </p>
-            <input type="range" id="reseau-degres" min="{{ mount.min_degrees }}" max="{{ mount.max_degrees }}" step="1"
-                   value="{{ mount.degrees|default:mount.max_degrees }}" data-role="degrees"
-                   class="h-10 w-full accent-primary">
-          </div>
-          <div class="flex flex-wrap gap-1">
-            <span data-role="whole">{% include "components/button.html" with label="Réseau entier" icon="hub" variant="text" class="aria-pressed:bg-secondary-container aria-pressed:text-on-secondary-container" only %}</span>
-            <span data-role="kinship-open">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="text" only %}</span>
-            <span data-role="reset">{% include "components/button.html" with label="Réinitialiser la disposition" icon="restart_alt" variant="text" only %}</span>
+          {# Faute de place, ce qui suit la recherche défile ; ses résultats ne sont pas rognés. #}
+          <div class="-m-0.5 flex min-h-0 flex-col gap-2 overflow-y-auto scroll-inset p-0.5" data-role="box-rest">
+            <div class="flex flex-col gap-1 px-2">
+              <p class="text-sm font-medium text-on-surface-variant">
+                <label for="reseau-degres">Degrés</label> :
+                <output for="reseau-degres" data-role="degrees-value">{{ mount.degrees|default:"tous" }}</output>
+              </p>
+              <input type="range" id="reseau-degres" min="{{ mount.min_degrees }}" max="{{ mount.max_degrees }}" step="1"
+                     value="{{ mount.degrees|default:mount.max_degrees }}" data-role="degrees"
+                     class="h-10 w-full accent-primary">
+            </div>
+            <div class="flex flex-wrap gap-1">
+              <span data-role="whole">{% include "components/button.html" with label="Réseau entier" icon="hub" variant="text" class="aria-pressed:bg-secondary-container aria-pressed:text-on-secondary-container" only %}</span>
+              <span data-role="kinship-open">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="text" only %}</span>
+              <span data-role="reset">{% include "components/button.html" with label="Réinitialiser la disposition" icon="restart_alt" variant="text" only %}</span>
+            </div>
           </div>
         </div>
       </div>
 
-      {# Légende, décompte et aide, en bas à gauche. #}
-      <div class="glass-behind absolute bottom-3 left-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-col gap-1 rounded-2xl border border-outline-variant py-2 pl-3 pr-2 text-sm text-on-surface-variant shadow-md sm:max-w-lg">
-        <div class="flex flex-col gap-1 text-xs" data-role="legend">
+      {# Bloc du bas à gauche : vue d'ensemble et zoom, puis décompte, légende et aide. #}
+      <div data-minimap-dock class="glass-behind absolute bottom-3 left-3 z-20 flex w-64 max-w-[calc(100%-1.5rem)] flex-col gap-1 rounded-2xl border border-outline-variant p-1 text-sm text-on-surface-variant shadow-md">
+        {% include "core/includes/minimap.html" only %}
+        <div class="flex flex-wrap items-center gap-x-1 px-2">
+          <div class="flex-auto">
+            <p data-role="status" role="status" aria-live="polite"></p>
+            {# Échec d'enregistrement de la disposition : un message discret, le graphe reste utilisable. #}
+            <p class="text-error empty:hidden" data-role="save-status" role="status" aria-live="polite"></p>
+          </div>
+          <div class="ml-auto flex items-center gap-1">
+          <div class="group shrink-0">
+            <button type="button" aria-describedby="reseau-legende"
+                    class="flex h-8 items-center rounded-full px-2 font-medium text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary">Légende</button>
+            <div id="reseau-legende" role="tooltip"
+                 class="w-72 text-xs glass invisible absolute bottom-full left-0 z-30 mb-1 flex max-h-[calc(100dvh-var(--dock-space,0px)-6rem)] max-w-[calc(100vw-1.5rem)] flex-col gap-2 overflow-y-auto scroll-inset rounded-xl border border-outline-variant p-3 shadow-md group-hover:visible group-focus-within:visible">
           <p class="flex items-center gap-2">
             <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><rect x="-5" y="-5" width="10" height="10" class="fill-male-container stroke-male" stroke-width="1.5"/></svg>Homme
             <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><circle r="5" class="fill-female-container stroke-female" stroke-width="1.5"/></svg>Femme
@@ -129,12 +140,7 @@
           <p class="flex items-center gap-2">
             <svg class="h-3 w-6" viewBox="0 0 24 12" aria-hidden="true"><line x1="0" y1="6" x2="24" y2="6" class="stroke-outline" stroke-width="1.5" stroke-dasharray="4 3"/></svg>Filiation non biologique
           </p>
-        </div>
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <p data-role="status" role="status" aria-live="polite"></p>
-            {# Échec d'enregistrement de la disposition : un message discret, le graphe reste utilisable. #}
-            <p class="text-error empty:hidden" data-role="save-status" role="status" aria-live="polite"></p>
+            </div>
           </div>
           {# Aide du graphe, montrée au survol du (?) ou quand il a le focus (clic, toucher, Tab). #}
           <div class="group shrink-0" data-role="help" hidden>
@@ -143,7 +149,7 @@
               {% include "components/icon.html" with name="help" class="text-lg/none" %}
             </button>
             <p id="reseau-aide" role="tooltip"
-               class="glass invisible absolute bottom-full left-0 mb-1 w-80 max-w-[calc(100vw-1.5rem)] rounded-xl sm:w-[30rem] border border-outline-variant p-3 shadow-md group-hover:visible group-focus-within:visible">
+               class="w-80 sm:w-[30rem] glass invisible absolute bottom-full left-0 z-30 mb-1 block max-h-[calc(100dvh-var(--dock-space,0px)-6rem)] max-w-[calc(100vw-1.5rem)] overflow-y-auto scroll-inset rounded-xl border border-outline-variant p-3 shadow-md group-hover:visible group-focus-within:visible">
               Cliquez sur une personne (ou Entrée au clavier) pour afficher son résumé et mettre en
               évidence ses proches ; double-cliquez (ou « Centrer le réseau ici ») pour centrer le
               réseau sur elle. Échap ou un clic sur le fond ferme le résumé
@@ -151,11 +157,12 @@
               personnes donne leur lien de parenté ; le lien ouvert, un clic change la première
               personne, un Ctrl+clic la seconde. Survolez une personne
               pour voir ses dates. Molette ou pincement pour zoomer, glisser le fond pour se
-              déplacer. L'année en cours est au centre : plus une personne est née il y a longtemps,
+              déplacer (ou passer par la vue d'ensemble, en bas à gauche). L'année en cours est au centre : plus une personne est née il y a longtemps,
               plus elle en est loin (un cercle tous les 50 ans). Glissez une personne pour réorganiser
               le graphe : relâchée, elle retrouve sa place parmi ses proches, vers le cercle de son
               année. La disposition est enregistrée et partagée par tous les réseaux.
             </p>
+          </div>
           </div>
         </div>
       </div>
@@ -165,7 +172,7 @@
       sans dépasser le graphe (il défile au besoin). Le lien « Ouvrir la fiche » reçoit
       l'adresse de la personne à chaque sélection (au départ, l'accueil : jamais de lien mort).
       {% endcomment %}
-      <aside id="reseau-panneau" aria-labelledby="reseau-panneau-titre" data-role="panel" hidden
+      <aside id="reseau-panneau" data-minimap-avoid aria-labelledby="reseau-panneau-titre" data-role="panel" hidden
              class="glass [&[data-blank]_[data-person-part]]:hidden [&:not([data-blank])_[data-slot=de]]:hidden [&:not([data-blank])_[data-role=kinship-close]]:hidden *:shrink-0 fixed inset-x-0 bottom-0 z-30 flex max-h-[45dvh] flex-col gap-4 overflow-y-auto scroll-inset rounded-t-2xl border-t border-outline-variant p-4 shadow-lg lg:absolute lg:inset-x-auto lg:bottom-auto lg:right-3 lg:top-3 lg:max-h-[calc(100%-1.5rem)] lg:w-80 lg:rounded-2xl lg:border">
         <div class="flex items-start justify-between gap-2" data-person-part>
           <div class="flex flex-col gap-0.5">

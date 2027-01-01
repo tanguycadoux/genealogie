@@ -13,7 +13,8 @@ const d3 = globalThis.d3;
 
 // Par sexe (U : inconnu ou autre). Le symbole seul suffit à les distinguer, sans couleur.
 // `card` : surface claire et son bord ; `fill`, `stroke`, `stop` : couleur pleine d'une
-// surface, d'un trait, d'un dégradé.
+// surface, d'un trait, d'un dégradé ; `color` : son nom dans le thème, pour le canvas de la
+// vue d'ensemble.
 export const SEX_STYLES = {
   M: {
     symbol: d3.symbolSquare,
@@ -21,6 +22,7 @@ export const SEX_STYLES = {
     fill: "fill-male",
     stroke: "stroke-male",
     stop: "[stop-color:var(--color-male)]",
+    color: "--color-male",
   },
   F: {
     symbol: d3.symbolCircle,
@@ -28,6 +30,7 @@ export const SEX_STYLES = {
     fill: "fill-female",
     stroke: "stroke-female",
     stop: "[stop-color:var(--color-female)]",
+    color: "--color-female",
   },
   U: {
     symbol: d3.symbolDiamond,
@@ -35,6 +38,7 @@ export const SEX_STYLES = {
     fill: "fill-outline",
     stroke: "stroke-outline",
     stop: "[stop-color:var(--color-outline)]",
+    color: "--color-outline",
   },
 };
 
@@ -45,6 +49,11 @@ export function sexKey(person) {
 
 export function sexStyle(person) {
   return SEX_STYLES[sexKey(person)];
+}
+
+/** Nom de la couleur pleine d'une personne dans le thème (« --color-male »…). */
+export function sexColor(person) {
+  return sexStyle(person).color;
 }
 
 /**

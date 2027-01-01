@@ -84,7 +84,6 @@ function start(mount) {
     descendantsValue: role("descendants-value"),
     siblings: role("siblings"),
     root: role("root")?.querySelector("button"),
-    fit: role("fit")?.querySelector("button"),
     radius: role("radius"),
     generations: role("generations"),
     generationsValue: role("generations-value"),
@@ -134,6 +133,7 @@ function start(mount) {
     panelId: ui.panel?.id,
     panel: ui.panel,
     controls: ui.box,
+    minimap: role("minimap"),
     onSelect: (person, { add }) => choose(person, add),
     onCenter: center,
     // Un clic dans le vide efface tout : la sélection et le lien de parenté. Sauf quand
@@ -416,7 +416,7 @@ function start(mount) {
       }
     }
     if (ui.siblings) ui.siblings.checked = state.siblings;
-    for (const button of [ui.root, ui.fit, ui.kinshipOpen]) if (button) button.disabled = !root;
+    for (const button of [ui.root, ui.kinshipOpen]) if (button) button.disabled = !root;
   }
 
   /** « 4 », ou « toutes (6) » quand le curseur est au bout. */
@@ -563,7 +563,6 @@ function start(mount) {
   });
 
   ui.root?.addEventListener("click", () => view?.focusRoot());
-  ui.fit?.addEventListener("click", () => view?.fit());
   ui.kinshipOpen?.addEventListener("click", () => {
     openBox(false);
     if (!kinship || kinship.isOpen()) return;
