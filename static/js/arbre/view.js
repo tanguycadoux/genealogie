@@ -7,17 +7,14 @@
 // dur ici. Tailwind lit ce fichier (@source dans app.css) : les classes doivent y être
 // écrites en entier.
 
+import { createCanvas, fitText } from "../shared/canvas.js";
+import { DIMMED, filiationDash, ON_PATH, sexStyle } from "../shared/marks.js";
 import { lifeYears, personLines, siblingLabel, unionLines } from "../shared/people.js";
-import { createCanvas, DIMMED, fitText, sexStyle } from "./canvas.js";
 import { CARD_HEIGHT, CARD_WIDTH } from "./layout.js";
 
 // D3, chargé par canvas.js.
 const d3 = globalThis.d3;
 
-// Traits des filiations : plein (biologique), tirets (adoptive, d'accueil, autre),
-// pointillés (nature inconnue : lien incertain).
-const FILIATION_DASHES = { biological: null, unknown: "2 3" };
-const OTHER_FILIATION_DASH = "6 4";
 // Largeur utile du texte d'une carte (à droite du symbole du sexe).
 const TEXT_LEFT = -CARD_WIDTH / 2 + 22;
 const TEXT_WIDTH = CARD_WIDTH - 28;
@@ -25,8 +22,6 @@ const TEXT_WIDTH = CARD_WIDTH - 28;
 // centrale, à l'échelle DETAIL_SCALE.
 const MIN_FIT_SCALE = 0.45;
 const DETAIL_SCALE = 0.9;
-// Chemin de parenté : ses traits en couleur, le reste atténué.
-const ON_PATH = "stroke-primary!";
 
 /**
  * Crée la vue dans `container` (élément positionné, qui contient déjà l'info-bulle
@@ -98,9 +93,7 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
       .join("path")
       .attr("class", "child stroke-outline")
       .attr("stroke-width", 1.5)
-      .attr("stroke-dasharray", (link) =>
-        link.kind in FILIATION_DASHES ? FILIATION_DASHES[link.kind] : OTHER_FILIATION_DASH,
-      )
+      .attr("stroke-dasharray", (link) => filiationDash(link.kind))
       .attr("d", childPath);
   }
 
@@ -199,7 +192,7 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
       .append("path")
       .attr("transform", `translate(${-CARD_WIDTH / 2 + 12},${-CARD_HEIGHT / 2 + 14})`)
       .attr("d", (card) => d3.symbol(style(card).symbol, 50)())
-      .attr("class", (card) => style(card).mark);
+      .attr("class", (card) => style(card).fill);
 
     // Trois lignes : prénoms, NOM, années de vie.
     const text = (selection, y, className, value) =>

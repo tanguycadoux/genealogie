@@ -10,7 +10,10 @@
 
 import "../../vendor/d3/d3.min.js";
 
+import { fitText } from "../shared/canvas.js";
+import { DIMMED, filiationDash, SEX_STYLES, sexKey } from "../shared/marks.js";
 import { lifeYears, personLines, unionLines } from "../shared/people.js";
+import { createTooltip } from "../shared/tooltip.js";
 import { dateNotes, yearsLabel } from "./notes.js";
 
 const d3 = globalThis.d3;
@@ -31,30 +34,6 @@ const MIN_COLUMN_SCALE = 0.12;
 const MAX_ZOOM = 120;
 const ZOOM_STEP = 1.5;
 const PAN_STEP = 60;
-// Classe des éléments atténués, hors du chemin de parenté.
-const DIMMED = "opacity-15";
-
-const SEXES = {
-  M: { fill: "fill-male", stroke: "stroke-male", stop: "[stop-color:var(--color-male)]" },
-  F: { fill: "fill-female", stroke: "stroke-female", stop: "[stop-color:var(--color-female)]" },
-  U: { fill: "fill-outline", stroke: "stroke-outline", stop: "[stop-color:var(--color-outline)]" },
-};
-const sexKey = (person) => (person.sex === "M" || person.sex === "F" ? person.sex : "U");
-// Traits des filiations, comme dans l'arbre.
-const FILIATION_DASHES = { biological: null, unknown: "2 3" };
-const OTHER_FILIATION_DASH = "6 4";
-
-function remInPixels() {
-  return parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-}
-
-function fitText(element) {
-  let text = element.textContent;
-  while (text.length > 1 && element.getComputedTextLength() > TEXT_WIDTH) {
-    text = text.slice(0, -1);
-    element.textContent = `${text.trimEnd()}…`;
-  }
-}
 
 /**
  * Crée la vue dans `container` (élément positionné, qui contient déjà l'info-bulle).
@@ -75,7 +54,7 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
 
   // Dégradés des extrémités incertaines : « in » apparaît, « out » s'estompe.
   const defs = svg.append("defs");
-  for (const [sex, style] of Object.entries(SEXES)) {
+  for (const [sex, style] of Object.entries(SEX_STYLES)) {
     for (const [direction, from, to] of [["in", 0.05, 1], ["out", 1, 0.05]]) {
       const gradient = defs
         .append("linearGradient")
@@ -86,6 +65,8 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
       }
     }
   }
+
+  const { show: showTooltip, hide: hideTooltip, onPointerEnter } = createTooltip(container, tooltip);
 
   const gridLayer = svg.append("g").attr("aria-hidden", "true");
   const scene = svg.append("g");
@@ -210,7 +191,7 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
       .join("path")
       .attr("class", "child stroke-outline")
       .attr("stroke-width", 1.5)
-      .attr("stroke-dasharray", (link) => (link.kind in FILIATION_DASHES ? FILIATION_DASHES[link.kind] : OTHER_FILIATION_DASH))
+      .attr("stroke-dasharray", (link) => filiationDash(link.kind))
       .attr("d", (link) => {
         // À la hauteur de la naissance (le début de la partie pleine ou estompée).
         const birth = y(childYear(link.child));
@@ -259,7 +240,7 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
   /** Les segments d'une barre : partie pleine, extrémités estompées, pointillés. */
   function drawBar(group, bar) {
     const sex = sexKey(bar.person);
-    const style = SEXES[sex];
+    const style = SEX_STYLES[sex];
     const x = barX(bar);
     const shapes = group.select("[data-shapes]");
     shapes.selectAll("*").remove();
@@ -504,7 +485,7 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
         .attr("class", `stroke-surface-container-low [paint-order:stroke] [stroke-width:3] ${className}`)
         .text(value)
         .each(function () {
-          fitText(this);
+          fitText(this, TEXT_WIDTH);
         });
     const given = (bar) => bar.person.given_names || (bar.person.surname ? "" : bar.person.display_name);
     text(11, "fill-on-surface text-[0.6875rem]", given);
@@ -528,37 +509,6 @@ export function createView(container, { tooltip, panelId, onSelect, onCenter, on
     if (bar.undated) lines.push("Aucune date : placée d'après ses proches");
     if (bar.places > 1) lines.push(`Implexe : présente à ${bar.places} places de la frise`);
     return lines;
-  }
-
-  function showTooltip(lines, x, yPosition) {
-    tooltip.replaceChildren(
-      ...lines.map((line, index) => {
-        const p = document.createElement("p");
-        p.textContent = line;
-        if (index === 0) p.className = "font-medium";
-        return p;
-      }),
-    );
-    tooltip.classList.remove("hidden");
-    const rem = remInPixels();
-    const box = size();
-    const margin = 0.75 * rem;
-    let left = x + margin;
-    let top = yPosition + margin;
-    if (left + tooltip.offsetWidth > box.width) left = Math.max(0, x - margin - tooltip.offsetWidth);
-    if (top + tooltip.offsetHeight > box.height) top = Math.max(0, yPosition - margin - tooltip.offsetHeight);
-    tooltip.style.left = `${left / rem}rem`;
-    tooltip.style.top = `${top / rem}rem`;
-  }
-
-  function hideTooltip() {
-    tooltip.classList.add("hidden");
-  }
-
-  function onPointerEnter(event, lines) {
-    if (event.pointerType === "touch") return;
-    const box = size();
-    showTooltip(lines, event.clientX - box.left, event.clientY - box.top);
   }
 
   // Mouvements.

@@ -1,0 +1,143 @@
+// La zone de dessin commune au réseau, à l'arbre classique et à l'éventail : le svg avec son
+// zoom, son info-bulle et son cadrage, à côté de ce qui est posé dessus.
+
+// D3 v7, copie locale (static/vendor/d3/, voir le README) : le bundle UMD définit
+// `globalThis.d3` quand on l'importe.
+import "../../vendor/d3/d3.min.js";
+
+import { createTooltip } from "./tooltip.js";
+
+const d3 = globalThis.d3;
+
+/** Vrai si la personne a demandé moins d'animations (réglage du système). */
+export function prefersReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/** Raccourcit le texte d'un élément <text> pour qu'il tienne dans `width` (avec « … »). */
+export function fitText(element, width) {
+  let text = element.textContent;
+  if (element.getComputedTextLength() <= width) return;
+  while (text.length > 1 && element.getComputedTextLength() > width) {
+    text = text.slice(0, -1);
+    element.textContent = `${text.trimEnd()}…`;
+  }
+}
+
+/**
+ * Crée le svg dans `container` (élément positionné, qui contient déjà l'info-bulle
+ * `tooltip`), avec zoom et déplacement. `label` : son nom accessible ; `minZoom` et
+ * `maxZoom` : bornes du zoom ; `controls` et `panel`, facultatifs : la boîte des commandes et
+ * le panneau de la personne, s'ils sont posés sur le dessin, qui se cadre alors à côté ;
+ * `onBackground()` : clic sur le fond ; `onHome()` : la zone a changé de taille sans qu'on
+ * ait touché au dessin, à réajuster ; `onZoom(échelle)`, facultatif.
+ */
+export function createCanvas(
+  container,
+  { tooltip, label, minZoom = 0.03, maxZoom, controls, panel, onBackground, onHome, onZoom },
+) {
+  const svg = d3
+    .select(container)
+    .insert("svg", ":first-child")
+    .attr("class", "absolute inset-0 size-full touch-none select-none")
+    .attr("role", "group")
+    .attr("aria-label", label);
+  const scene = svg.append("g");
+
+  // Pas de viewBox : une unité du dessin vaut un pixel, et le zoom (transform de la
+  // scène) fait le reste. Tant qu'on n'a pas touché au dessin, il est réajusté quand la
+  // zone change de taille (mise en page qui se termine, fenêtre, panneau) ; ensuite, rien ne
+  // bouge sous le pointeur (entre les deux clics d'un double-clic, par exemple).
+  const { hide, onPointerEnter, onFocus } = createTooltip(container, tooltip);
+  const canvas = { svg, scene, touched: false, hideTooltip: hide, onPointerEnter, onFocus };
+  const observer = new ResizeObserver(() => {
+    if (!canvas.touched) onHome();
+  });
+  observer.observe(container);
+
+  // Zoom (molette, pincement) et déplacement (glisser le fond). Pas de zoom au
+  // double-clic : il sert à recentrer. D3 n'envoie pas de clic après un déplacement.
+  const zoom = d3
+    .zoom()
+    .scaleExtent([minZoom, maxZoom])
+    .on("zoom", (event) => {
+      scene.attr("transform", event.transform);
+      onZoom?.(event.transform.k);
+      if (event.sourceEvent) canvas.touched = true;
+    });
+  svg.call(zoom).on("dblclick.zoom", null);
+  svg.on("click", () => onBackground());
+
+  /**
+   * La partie du dessin que ne couvrent ni le panneau (à droite, ou en bas) ni, sur grand
+   * écran, la boîte des commandes (à gauche) : { left, width, height }.
+   */
+  function freeArea() {
+    const area = container.getBoundingClientRect();
+    let left = 0;
+    let right = area.width;
+    let height = area.height;
+    const box = controls?.getBoundingClientRect();
+    if (box?.width && box.width < area.width / 2) left = box.right - area.left;
+    if (panel && !panel.hidden) {
+      const cover = panel.getBoundingClientRect();
+      if (cover.width < area.width / 2) right = cover.left - area.left;
+      else height = Math.max(0, cover.top - area.top);
+    }
+    return { left, width: Math.max(0, right - left), height };
+  }
+
+  /** Transformation qui montre la zone (x, y, largeur, hauteur) du dessin, centrée. */
+  canvas.transformFor = (x, y, width, height, maxScale, margin = 40) => {
+    const { left, width: freeWidth, height: freeHeight } = freeArea();
+    const scale = Math.min(
+      maxScale,
+      freeWidth / (width + 2 * margin),
+      freeHeight / (height + 2 * margin),
+    );
+    return {
+      scale,
+      transform: d3.zoomIdentity
+        .translate(left + freeWidth / 2, freeHeight / 2)
+        .scale(scale)
+        .translate(-(x + width / 2), -(y + height / 2)),
+    };
+  };
+
+  /** Le point (0, 0) du dessin au milieu de la zone, à l'échelle `scale`. */
+  canvas.centeredOn = (scale) => {
+    const { left, width, height } = freeArea();
+    return d3.zoomIdentity.translate(left + width / 2, height / 2).scale(scale);
+  };
+
+  /** Applique une transformation ; `animate` : en douceur, sauf avec moins d'animations. */
+  canvas.apply = (transform, animate, duration = 500) => {
+    const target = !animate || prefersReducedMotion() ? svg : svg.transition().duration(duration);
+    target.call(zoom.transform, transform);
+  };
+
+  /** Déplace le dessin juste assez pour que le panneau ne cache pas son point (x, y). */
+  canvas.keepVisible = (x, y) => {
+    const current = d3.zoomTransform(svg.node());
+    const [left, top] = current.apply([x, y]);
+    const free = freeArea();
+    const margin = 40;
+    // Seulement ce que le panneau couvre : un point hors champ ailleurs y reste.
+    const box = container.getBoundingClientRect();
+    const end = free.left + free.width;
+    const dx = end < box.width && left > end - margin ? end - margin - left : 0;
+    const dy = free.height < box.height && top > free.height - margin ? free.height - margin - top : 0;
+    if (!dx && !dy) return;
+    const moved = d3.zoomIdentity.translate(current.x + dx, current.y + dy).scale(current.k);
+    canvas.apply(moved, true, 300);
+  };
+
+  /** Retire le dessin (changement de vue). */
+  canvas.destroy = () => {
+    observer.disconnect();
+    canvas.hideTooltip();
+    svg.remove();
+  };
+
+  return canvas;
+}

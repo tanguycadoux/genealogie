@@ -3,8 +3,9 @@
 //
 // Tailwind lit ce fichier : les classes doivent y être écrites en entier.
 
+import { createCanvas, fitText } from "../shared/canvas.js";
+import { DIMMED, filiationDash, sexStyle } from "../shared/marks.js";
 import { lifeYears, personLines } from "../shared/people.js";
-import { createCanvas, DIMMED, fitText, sexStyle } from "./canvas.js";
 
 // D3, chargé par canvas.js.
 const d3 = globalThis.d3;
@@ -17,9 +18,6 @@ const ALONG_BAND = 60;
 const RING_LABEL_SIZE = 11;
 const FONT = 10;
 const LINE = 1.2 * FONT;
-// Bord des secteurs selon la filiation qui les a placés, comme les traits de l'arbre.
-const FILIATION_DASHES = { biological: null, unknown: "2 3" };
-const OTHER_FILIATION_DASH = "6 4";
 const UNKNOWN_LABELS = { father: "Père", mother: "Mère" };
 
 /** Angles (0 en haut, sens horaire) et rayons d'une place : l'angle part du bas. */
@@ -304,11 +302,10 @@ export function createFanView(container, { tooltip, panelId, onSelect, onCenter,
       .attr("class", (card) => sexStyle(card.person).card)
       .attr("fill-opacity", (card) => (card.repeat ? 0.5 : 1))
       .attr("stroke-width", (card) => (card.role === "root" ? 2.5 : 1))
+      // Le bord dit la filiation qui a placé le secteur, comme les traits de l'arbre.
       .attr("stroke-dasharray", (card) => {
         if (card.repeat) return "5 3";
-        if (card.kind === null) return null;
-        const dash = FILIATION_DASHES[card.kind];
-        return dash === undefined ? OTHER_FILIATION_DASH : dash;
+        return card.kind === null ? null : filiationDash(card.kind);
       });
     // Cadres : sélection (affiché par select()), chemin de parenté (showPath()), focus.
     for (const [mark, className, width] of [
