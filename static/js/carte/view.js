@@ -3,6 +3,7 @@
 // Les marqueurs sont des éléments HTML aux couleurs du thème (ni images ni styles de
 // Leaflet pour eux).
 
+import { ROOMY } from "../shared/box.js";
 import "../../vendor/leaflet/leaflet.js";
 import "../../vendor/leaflet.markercluster/leaflet.markercluster.js";
 import { createBasemap, createOverview, DEFAULT_CENTER, DEFAULT_ZOOM, FIT_MAX_ZOOM, mapPoint } from "./basemap.js";
@@ -39,7 +40,8 @@ export function createView(container, { tiles, minimap, onSelect, onBackground, 
   const overview = createOverview(map, { minimap, onFit: () => fit(onFitPanel) });
   /** Marges des cadrages, pour que les lieux ne passent pas sous les commandes. */
   const padding = () => ({
-    paddingTopLeft: container.clientWidth >= 640 ? [420, 40] : [40, 64],
+    // La boîte, à gauche, quand elle reste ouverte ; repliée, seul son bouton est en haut.
+    paddingTopLeft: window.matchMedia(ROOMY).matches ? [360, 40] : [40, 64],
     paddingBottomRight: [40, 64],
   });
   const cluster = L.markerClusterGroup({

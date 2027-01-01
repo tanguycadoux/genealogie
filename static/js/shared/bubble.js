@@ -1,5 +1,6 @@
 // Les bulles d'aide et de légende au pied de la boîte d'un affichage : chacune s'ouvre sous
 // la boîte, ou par-dessus elle quand la place manque dessous, sans dépasser du dessin.
+// Échap ferme celle qu'on a ouverte en donnant le focus à son bouton.
 //
 // Module partagé : il n'importe aucun affichage.
 
@@ -20,6 +21,13 @@ export function placeBubbles(mount) {
       bubble.toggleAttribute("data-up", up);
       bubble.style.maxHeight = `${Math.max(up ? above : below, 0)}px`;
     };
-    for (const type of ["pointerenter", "focusin"]) bubble.parentElement.addEventListener(type, place);
+    const group = bubble.parentElement;
+    for (const type of ["pointerenter", "focusin"]) group.addEventListener(type, place);
+    group.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      // Seule la bulle se ferme, pas le panneau.
+      event.stopPropagation();
+      event.target.blur();
+    });
   }
 }

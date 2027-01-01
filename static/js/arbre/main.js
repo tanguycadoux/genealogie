@@ -193,7 +193,7 @@ function start(mount) {
     // Un nom du chemin : l'arbre le désigne, s'il y est.
     onPathName: (person) => {
       if (card(person.id)) view?.focusPerson(person.id);
-      else setStatus(`${person.display_name} n'est pas dans ${drawing()}.`);
+      else setStatus(`${person.display_name} n'est pas dans ${drawing()}.`, false, { show: true });
     },
     // Au bas de la carte : ce que l'arbre ne montre pas du chemin, sinon l'outil.
     revealed: () => (ui.missing && !ui.missing.hidden ? ui.missing : role("kinship")),

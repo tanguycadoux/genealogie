@@ -2,6 +2,7 @@
 // personnes, jamais regroupé, pour que les trajets y aboutissent) et une flèche courbe
 // par couple de lieux, de l'ancien vers le nouveau.
 
+import { ROOMY } from "../shared/box.js";
 import "../../vendor/leaflet/leaflet.js";
 import { createBasemap, createOverview, DEFAULT_CENTER, DEFAULT_ZOOM, FIT_MAX_ZOOM, mapPoint } from "./basemap.js";
 import { boundsOf } from "../shared/minimap-geometry.js";
@@ -50,7 +51,8 @@ export function createView(container, { tiles, minimap, onSelect, onBackground, 
   let bounds = null;
 
   const padding = () => ({
-    paddingTopLeft: container.clientWidth >= 640 ? [420, 40] : [40, 64],
+    // La boîte, à gauche, quand elle reste ouverte ; repliée, seul son bouton est en haut.
+    paddingTopLeft: window.matchMedia(ROOMY).matches ? [360, 40] : [40, 64],
     paddingBottomRight: [40, 130],
   });
 

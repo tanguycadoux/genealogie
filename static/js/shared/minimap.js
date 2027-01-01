@@ -133,7 +133,11 @@ export function createMinimap(element, adapter) {
   /** Monte le bloc au-dessus de ce qu'il recouvrirait, et dit la place qu'il prend. */
   function place() {
     const parent = dock?.offsetParent;
-    if (!parent) return;
+    // Bloc caché (rien à montrer) : il ne prend plus de place.
+    if (!parent) {
+      scope.style.removeProperty("--dock-space");
+      return;
+    }
     const area = parent.getBoundingClientRect();
     const obstacles = [...scope.querySelectorAll("[data-minimap-avoid], .leaflet-control-attribution")]
       .map((item) => item.getBoundingClientRect())

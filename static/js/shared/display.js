@@ -69,11 +69,12 @@ export function roles(mount) {
 
 /**
  * Écrit le message d'état dans `element` (facultatif), en rouge pour une erreur.
- * `reveal()`, facultatif : montre le message d'une erreur (boîte repliée sur petit écran).
+ * `reveal()`, facultatif : montre le message d'une erreur, ou celui qu'on écrit avec
+ * `show` (réponse à un geste) : la boîte peut être repliée sur petit écran.
  */
 export function statusWriter(element, reveal) {
-  return (text, isError = false) => {
-    if (isError) reveal?.();
+  return (text, isError = false, { show = isError } = {}) => {
+    if (show) reveal?.();
     if (!element) return;
     element.textContent = text;
     element.classList.toggle("text-error", isError);

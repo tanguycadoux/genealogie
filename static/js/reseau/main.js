@@ -174,6 +174,7 @@ function start(mount) {
   const { kinship } = selection;
 
   function setSaveStatus(text) {
+    if (text) openBox(true);
     if (ui.saveStatus) ui.saveStatus.textContent = text;
   }
 

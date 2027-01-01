@@ -304,6 +304,35 @@ def test_search_comes_back_once_the_person_is_removed(open_page, path):
     expect(remove).to_be_focused()
 
 
+@pytest.mark.parametrize("path", ["/carte/1/", "/carte/migrations/1/"], ids=["carte", "migr"])
+def test_dates_follow_the_person_on_the_maps(open_page, path):
+    page = open_page(path)
+    loaded(page)
+    dates = page.locator("[data-role=dates]")
+    expect(dates).to_have_text("1900 – 1970")
+    page.get_by_role("button", name="Retirer la personne choisie").click()
+    loaded(page)
+    expect(dates).to_be_empty()
+    page.go_back()
+    loaded(page)
+    expect(dates).to_have_text("1900 – 1970")
+
+
+def test_escape_closes_a_bubble_before_the_panel(open_page):
+    page = open_page("/arbre/1/")
+    loaded(page)
+    person(page, "Paul").focus()
+    page.keyboard.press("Enter")
+    panel = page.locator("[data-role=panel]")
+    expect(panel).to_be_visible()
+    page.get_by_role("button", name="Légende").focus()
+    bubble = page.locator("#arbre-legende")
+    expect(bubble).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(bubble).to_be_hidden()
+    expect(panel).to_be_visible()
+
+
 @pytest.mark.parametrize("path", graphs())
 def test_back_finds_the_removed_person_again(open_page, path):
     page = open_page(path)

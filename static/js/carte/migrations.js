@@ -82,7 +82,9 @@ function start(mount) {
     onSelect: (placeId) => select(placeId, { focus: true }),
     onBackground: () => select(null),
     onTilesError: () => {
-      if (ui.tilesStatus) ui.tilesStatus.hidden = false;
+      if (!ui.tilesStatus) return;
+      ui.tilesStatus.hidden = false;
+      openBox(true);
     },
   });
 

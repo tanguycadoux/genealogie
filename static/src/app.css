@@ -105,7 +105,7 @@
  * (le conteneur porte « group ») ; sa largeur reste dans le gabarit.
  */
 @utility help-bubble {
-  @apply glass scroll-inset invisible absolute top-full left-0 z-30 mt-1 max-h-[calc(100dvh-8rem)] overflow-y-auto data-up:top-auto data-up:bottom-full data-up:mt-0 data-up:mb-1 rounded-xl border border-outline-variant p-3 shadow-md group-hover:visible group-focus-within:visible;
+  @apply glass scroll-inset invisible absolute top-full left-0 z-30 max-h-[calc(100dvh-8rem)] overflow-y-auto data-up:top-auto data-up:bottom-full rounded-xl border border-outline-variant p-3 shadow-md group-hover:visible group-focus-within:visible;
 }
 
 /*

@@ -5,6 +5,7 @@
 import { urlFor } from "../shared/api.js";
 import { bindDepthSlider, showDepthSlider } from "../shared/depth.js";
 import { integer, titleWriter, withQuery } from "../shared/display.js";
+import { lifeDates } from "../shared/people.js";
 
 /** La lignée demandée par le point de montage (`person` null : tous les lieux). */
 export function readLineage(mount) {
@@ -19,6 +20,7 @@ export function readLineage(mount) {
 export function lineageUi(role) {
   return {
     title: role("title"),
+    dates: role("dates"),
     lineage: role("lineage"),
     branch: role("branch"),
     generations: role("generations"),
@@ -73,6 +75,8 @@ export function createLineageHeader(mount, ui, page) {
     const name = root?.display_name ?? (state.person !== null ? names.get(state.person) : null);
     if (root) names.set(root.id, root.display_name);
     if (ui.title) ui.title.textContent = name ?? page;
+    // Sans événement localisé, la personne n'est pas dans la réponse : pas de dates.
+    if (ui.dates) ui.dates.textContent = root ? lifeDates(root) : "";
     if (ui.toggleName) ui.toggleName.textContent = name ?? "";
     setTitle(name ? `${page} · ${name}` : page);
     if (ui.lineage) ui.lineage.hidden = state.person === null;

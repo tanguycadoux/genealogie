@@ -146,7 +146,9 @@ function start(mount) {
     onPath: () => showKinship(),
     // Un nom du chemin : la frise le désigne, la carte reste sur la première personne.
     onPathName: (person) => {
-      if (!view.showPerson(person.id)) setStatus(`${person.display_name} n'est pas sur la frise.`);
+      if (!view.showPerson(person.id)) {
+        setStatus(`${person.display_name} n'est pas sur la frise.`, false, { show: true });
+      }
     },
   });
   const { kinship } = selection;

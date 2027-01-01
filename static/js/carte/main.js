@@ -102,7 +102,9 @@ function start(mount) {
       if (!kinship?.isAiming()) clear();
     },
     onTilesError: () => {
-      if (ui.tilesStatus) ui.tilesStatus.hidden = false;
+      if (!ui.tilesStatus) return;
+      ui.tilesStatus.hidden = false;
+      openBox(true);
     },
   });
 
