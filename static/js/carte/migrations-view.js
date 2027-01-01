@@ -4,6 +4,7 @@
 
 import "../../vendor/leaflet/leaflet.js";
 import { createBasemap, createOverview, DEFAULT_CENTER, DEFAULT_ZOOM, FIT_MAX_ZOOM, mapPoint } from "./basemap.js";
+import { boundsOf } from "../shared/minimap-geometry.js";
 
 const L = globalThis.L;
 
@@ -175,17 +176,11 @@ export function createView(container, { tiles, minimap, onSelect, onBackground, 
   /** Les lieux et les trajets, pour la vue d'ensemble. */
   function showOverview(places, moves) {
     const lines = moves.map((move) => {
-      const path = curve(move)
-        .points.map((point) => mapPoint(map, point))
-        .map(({ x, y }, index) => `${index ? "L" : "M"}${x},${y}`)
-        .join("");
-      const ends = [move.from, move.to].map((place) => mapPoint(map, position(place)));
+      const points = curve(move).points.map((point) => mapPoint(map, point));
       return {
-        x: Math.min(ends[0].x, ends[1].x),
-        y: Math.min(ends[0].y, ends[1].y),
-        width: Math.abs(ends[0].x - ends[1].x),
-        height: Math.abs(ends[0].y - ends[1].y),
-        path,
+        // L'encombrement de la courbe, qui déborde de ses deux lieux.
+        ...boundsOf(points),
+        path: points.map(({ x, y }, index) => `${index ? "L" : "M"}${x},${y}`).join(""),
         stroke: true,
         color: move.root ? "--color-tertiary" : "--color-outline",
       };

@@ -5,6 +5,7 @@
 
 import "../../vendor/leaflet/leaflet.js";
 import { createMinimap } from "../shared/minimap.js";
+import { capPadding } from "../shared/minimap-geometry.js";
 
 const L = globalThis.L;
 
@@ -23,7 +24,7 @@ export function mapPoint(map, latlng) {
 /**
  * La vue d'ensemble de la carte. `minimap` : sa boîte ; `onFit()` : « Tout voir ».
  * Renvoie { setContent, padding } ; `padding(marges)` : les marges d'un cadrage, élargies
- * pour que les lieux ne passent pas sous la boîte.
+ * pour que les lieux ne passent pas sous le bloc.
  */
 export function createOverview(map, { minimap, onFit }) {
   const container = map.getContainer();
@@ -45,15 +46,19 @@ export function createOverview(map, { minimap, onFit }) {
   map.on("move zoom resize", () => overview.update());
 
   function padding({ paddingTopLeft, paddingBottomRight }) {
-    let [right, bottom] = paddingBottomRight;
+    const [right] = paddingBottomRight;
+    let [left, top] = paddingTopLeft;
+    let [, bottom] = paddingBottomRight;
     const box = overview.rect();
     if (box) {
       const area = container.getBoundingClientRect();
-      // Grand écran : à côté de la boîte ; petit écran, trop étroit : au-dessus.
-      if (area.width >= 640) right = Math.max(right, area.right - box.left + 8);
+      // Grand écran : à côté du bloc ; petit écran, trop étroit : au-dessus.
+      if (area.width >= 640) left = Math.max(left, box.right - area.left + 8);
       else bottom = Math.max(bottom, area.bottom - box.top + 8);
     }
-    return { paddingTopLeft, paddingBottomRight: [right, bottom] };
+    // Petite carte, panneau ouvert : les marges laissent toujours de la place aux lieux.
+    const size = { width: container.clientWidth, height: container.clientHeight };
+    return capPadding(size, { paddingTopLeft: [left, top], paddingBottomRight: [right, bottom] });
   }
 
   return { setContent: overview.setContent, padding };
