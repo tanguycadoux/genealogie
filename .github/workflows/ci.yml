@@ -52,6 +52,42 @@ jobs:
           REQUIRE_HTML_VALIDATOR: "1"
         run: pytest -rs
 
+  # Le JavaScript des affichages : les calculs avec Node, les pages dans Chromium. À part des
+  # tests Python, qui n'ont besoin ni de Node, ni d'un navigateur.
+  javascript:
+    runs-on: ubuntu-latest
+    env:
+      SECRET_KEY: cle-de-ci-non-secrete
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Calculs (node --test)
+        run: node --test "tests/js/*.test.mjs"
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Installer les dépendances
+        run: pip install -r requirements-browser.txt
+
+      - name: Installer Tailwind et compiler les styles
+        run: |
+          python scripts/tailwind.py install
+          python scripts/tailwind.py build
+
+      - name: Installer Chromium
+        run: playwright install --with-deps chromium
+
+      - name: Pages dans le navigateur
+        run: pytest tests/browser -ra
+
   windows:
     runs-on: windows-latest
     env:

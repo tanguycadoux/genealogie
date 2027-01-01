@@ -265,7 +265,26 @@ lint-imports         # règles de dépendances entre applications
 python manage.py makemigrations --check --dry-run   # migrations à jour
 ```
 
-La CI (GitHub Actions) vérifie à chaque PR et sur `main` : formatage, lint, règles d'architecture, migrations à jour et tests (dont la validation HTML). Une seconde tâche, sous Windows, compile les styles, crée la base, lance les tests et vérifie que l'application répond. La configuration de ruff et de pytest est dans `pyproject.toml` ; les tests sont rangés dans un dossier `tests/` de chaque application.
+La CI (GitHub Actions) vérifie à chaque PR et sur `main` : formatage, lint, règles d'architecture, migrations à jour et tests (dont la validation HTML). Une deuxième tâche teste le [JavaScript](#javascript). Une troisième, sous Windows, compile les styles, crée la base, lance les tests et vérifie que l'application répond. La configuration de ruff et de pytest est dans `pyproject.toml` ; les tests sont rangés dans un dossier `tests/` de chaque application.
+
+### JavaScript
+
+Les affichages ont leurs propres tests, dans `tests/`, lancés à part :
+
+```bash
+node --test "tests/js/*.test.mjs"   # calculs : positions, barres de vie, chemins, migrations
+pytest tests/browser                # pages dans Chromium
+```
+
+Les premiers demandent [Node.js](https://nodejs.org/) 22.7 ou plus récent, sans rien d'autre à installer. L'application, elle, n'a pas besoin de Node. Les seconds demandent Playwright, son navigateur et les styles compilés :
+
+```bash
+pip install -r requirements-browser.txt
+playwright install chromium          # ou CHROMIUM_PATH=/chemin/vers/chromium
+python scripts/tailwind.py build
+```
+
+Ils ouvrent chaque affichage à plusieurs tailles de fenêtre, sur une famille fictive : aucune erreur JavaScript, page sans défilement, dessin visible en entier, puis les gestes communs (sélection, précédent, Échap, double-clic, lien de parenté). Un nouvel affichage s'ajoute à `GRAPHS` ou à `MAPS`, en tête de `tests/browser/test_displays.py`.
 
 ### Validation HTML
 
