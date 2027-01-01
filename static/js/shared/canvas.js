@@ -172,8 +172,9 @@ export function createCanvas(
     };
   }
 
-  /** Comme transformIn, dans la place libre ; si un repère passait sous la vue d'ensemble,
-   * au-dessus ou à côté d'elle, selon ce qui laisse le dessin le plus grand. */
+  /** Comme transformIn, dans la place libre ; si un repère passait sous le bloc de la vue
+   * d'ensemble (en bas à gauche), au-dessus ou à côté de lui, selon ce qui laisse le dessin
+   * le plus grand. */
   canvas.transformFor = (x, y, width, height, maxScale, margin = 40) => {
     const free = freeArea();
     const view = transformIn(free, x, y, width, height, maxScale, margin);
@@ -188,7 +189,11 @@ export function createCanvas(
     if (!marksTouch(shown, { x: dx, y: dy, k }, corner)) return view;
     const smaller = [
       { ...free, height: Math.min(free.height, corner.y) },
-      { ...free, width: Math.min(free.width, corner.x - free.left) },
+      {
+        ...free,
+        left: Math.max(free.left, corner.x + corner.width),
+        width: free.left + free.width - Math.max(free.left, corner.x + corner.width),
+      },
     ]
       .filter((part) => part.width > 0 && part.height > 0)
       .map((part) => transformIn(part, x, y, width, height, maxScale, margin))

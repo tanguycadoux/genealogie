@@ -83,7 +83,7 @@
       </div>
 
       {# Boîte des commandes, en haut à gauche ; sur petit écran, repliée en un bouton loupe. #}
-      <div class="absolute left-3 top-3 z-20 flex max-h-[calc(100%-1.5rem)] max-w-[calc(100%-1.5rem)] flex-col gap-2" data-role="controls" hidden>
+      <div class="absolute left-3 top-3 z-20 flex max-h-[calc(100%-var(--dock-space,0px)-1.5rem)] max-w-[calc(100%-1.5rem)] flex-col gap-2" data-role="controls" hidden>
         <button type="button" data-role="toggle" aria-controls="arbre-commandes" aria-expanded="false" aria-label="Recherche et réglages"
                 class="glass flex h-11 min-w-11 items-center justify-center gap-2 self-start rounded-full border border-outline-variant px-3 text-primary shadow-md sm:hidden">
           {% include "components/icon.html" with name="search" class="text-xl/none" %}
@@ -91,7 +91,7 @@
           <span class="truncate text-sm font-medium text-on-surface empty:hidden" data-role="toggle-name">{% if subject %}{{ subject }}{% endif %}</span>
         </button>
         <div id="arbre-commandes" data-role="box"
-             class="glass-behind relative hidden w-80 max-w-full flex-col gap-2 rounded-2xl border border-outline-variant p-2 shadow-md sm:flex">
+             class="glass-behind relative hidden min-h-0 [@media(max-height:40rem)]:overflow-y-auto [@media(max-height:40rem)]:scroll-inset w-80 max-w-full flex-col gap-2 rounded-2xl border border-outline-variant p-2 shadow-md sm:flex">
           <div class="px-2">
             <h1 class="text-lg font-medium" data-role="title">{% if subject %}Arbre · {{ subject }}{% else %}Arbre{% endif %}</h1>
             <p class="text-sm text-on-surface-variant empty:hidden" data-role="dates">{% if subject %}{{ subject|lifespan }}{% endif %}</p>
@@ -158,11 +158,17 @@
         </div>
       </div>
 
-      {% include "core/includes/minimap.html" only %}
-
-      {# Légende (sur grand écran), décompte et aide, en bas à gauche. #}
-      <div data-minimap-avoid class="glass-behind absolute bottom-3 left-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-col gap-1 rounded-2xl border border-outline-variant py-2 pl-3 pr-2 text-sm text-on-surface-variant shadow-md sm:w-80">
-        <div class="hidden flex-col gap-1 text-xs sm:flex" data-role="legend">
+      {# Bloc du bas à gauche : vue d'ensemble et zoom, puis décompte, légende et aide. #}
+      <div data-minimap-dock class="glass-behind absolute bottom-3 left-3 z-20 flex w-64 max-w-[calc(100%-1.5rem)] flex-col gap-1 rounded-2xl border border-outline-variant p-1 text-sm text-on-surface-variant shadow-md">
+        {% include "core/includes/minimap.html" only %}
+        <div class="flex flex-wrap items-center gap-x-1 px-2">
+          <p class="flex-auto" data-role="status" role="status" aria-live="polite"></p>
+          <div class="ml-auto flex items-center gap-1">
+          <div class="group shrink-0">
+            <button type="button" aria-describedby="arbre-legende"
+                    class="flex h-8 items-center rounded-full px-2 font-medium text-primary hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-primary">Légende</button>
+            <div id="arbre-legende" role="tooltip"
+                 class="w-72 text-xs glass invisible absolute bottom-full left-0 z-30 mb-1 flex max-h-[calc(100dvh-var(--dock-space,0px)-6rem)] max-w-[calc(100vw-1.5rem)] flex-col gap-2 overflow-y-auto scroll-inset rounded-xl border border-outline-variant p-3 shadow-md group-hover:visible group-focus-within:visible">
           <p class="flex items-center gap-2">
             <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><rect x="-5" y="-5" width="10" height="10" class="fill-male"/></svg>Homme
             <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><circle r="5" class="fill-female"/></svg>Femme
@@ -183,9 +189,8 @@
           <p class="flex items-center gap-2" data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>
             ×2 : présente à plusieurs places (implexe) · + : d'autres parents
           </p>
-        </div>
-        <div class="flex items-center justify-between gap-2">
-          <p data-role="status" role="status" aria-live="polite"></p>
+            </div>
+          </div>
           {# Aide de l'arbre, montrée au survol du (?) ou quand il a le focus (clic, toucher, Tab). #}
           <div class="group shrink-0" data-role="help" hidden>
             <button type="button" aria-label="Aide sur l'arbre" aria-describedby="arbre-aide"
@@ -193,7 +198,7 @@
               {% include "components/icon.html" with name="help" class="text-lg/none" %}
             </button>
             <p id="arbre-aide" role="tooltip"
-               class="glass invisible absolute bottom-full left-0 mb-1 max-h-64 w-80 max-w-[calc(100vw-3rem)] overflow-y-auto scroll-inset rounded-xl border border-outline-variant p-3 text-sm sm:max-h-none shadow-md group-hover:visible group-focus-within:visible sm:w-[30rem]">
+               class="w-80 text-sm sm:w-[30rem] glass invisible absolute bottom-full left-0 z-30 mb-1 block max-h-[calc(100dvh-var(--dock-space,0px)-6rem)] max-w-[calc(100vw-1.5rem)] overflow-y-auto scroll-inset rounded-xl border border-outline-variant p-3 shadow-md group-hover:visible group-focus-within:visible">
               <span data-view-only="arbre"{% if mount.view != "arbre" %} hidden{% endif %}>Ascendants au-dessus, descendants au-dessous ; un point entre deux personnes marque leur
               union, d'où partent leurs enfants.</span>
               <span data-view-only="eventail"{% if mount.view != "eventail" %} hidden{% endif %}>La personne centrale au milieu, ses ancêtres autour : côté du père à gauche, côté
@@ -205,8 +210,9 @@
               (Cmd sur Mac) sur deux personnes donne leur lien de parenté ; le lien ouvert, un clic change
               la première personne, un Ctrl+clic la seconde. Molette ou pincement pour
               zoomer, glisser le fond pour se déplacer ; « Personne centrale » recentre la vue.
-              En bas à droite, la vue d'ensemble : cliquer ou glisser pour se déplacer, zoomer, « Tout voir ».
+              En bas à gauche, la vue d'ensemble : cliquer ou glisser pour se déplacer, zoomer, « Tout voir ».
             </p>
+          </div>
           </div>
         </div>
       </div>

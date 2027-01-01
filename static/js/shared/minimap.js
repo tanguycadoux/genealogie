@@ -19,10 +19,13 @@
 // rempli ; `min` : son côté le plus petit dans la vignette, en pixels (2 par défaut). Il n'est redessiné que quand le dessin change (invalidate) ; un déplacement de
 // la vue (update) ne bouge que le cadre.
 //
-// La boîte est en bas à droite, à côté de ce qui y est déjà : les éléments marqués
-// data-minimap-avoid de la page (panneau, légende) et l'attribution de la carte.
+// La vue d'ensemble est en haut d'un bloc posé en bas à gauche (data-minimap-dock, avec le
+// décompte, la légende et l'aide de la page). Le module monte ce bloc au-dessus de ce qu'il
+// recouvrirait : les éléments marqués data-minimap-avoid (la feuille du panneau, sur petit
+// écran) et l'attribution de la carte. La place qu'il prend en bas est écrite dans
+// --dock-space, sur la section : la boîte du haut et les bulles s'arrêtent avant lui.
 
-import { boundsOf, cornerPlace, frameRect, projection } from "./minimap-geometry.js";
+import { boundsOf, clearBottom, frameRect, projection } from "./minimap-geometry.js";
 
 // Délai entre deux dessins du contenu pendant qu'il bouge (simulation du réseau).
 const REDRAW_DELAY = 150;
@@ -46,6 +49,7 @@ export function createMinimap(element, adapter) {
   const canvas = overview.querySelector("canvas");
   const frame = part("frame");
   const toggle = part("toggle");
+  const dock = element.closest("[data-minimap-dock]");
   const scope = element.closest("section") ?? document.body;
   const listeners = new AbortController();
   const { signal } = listeners;
@@ -68,8 +72,8 @@ export function createMinimap(element, adapter) {
     marks = content();
     const bounds = boundsOf(marks);
     element.hidden = !bounds || !adapter.container.offsetWidth;
-    if (element.hidden) return;
     place();
+    if (element.hidden) return;
     view = null;
     if (overview.hidden) return;
     const { width, height } = size();
@@ -121,22 +125,19 @@ export function createMinimap(element, adapter) {
     pending ??= requestAnimationFrame(moveFrame);
   };
 
-  /** Met la boîte en bas à droite, sans recouvrir ce qui est déjà là. */
+  /** Monte le bloc au-dessus de ce qu'il recouvrirait, et dit la place qu'il prend. */
   function place() {
-    const parent = element.offsetParent;
+    const parent = dock?.offsetParent;
     if (!parent) return;
     const area = parent.getBoundingClientRect();
     const obstacles = [...scope.querySelectorAll("[data-minimap-avoid], .leaflet-control-attribution")]
       .map((item) => item.getBoundingClientRect())
       .filter((box) => box.width && box.height)
       .map((box) => ({ x: box.left - area.left, y: box.top - area.top, width: box.width, height: box.height }));
-    const { right, bottom } = cornerPlace(
-      area,
-      { width: element.offsetWidth, height: element.offsetHeight },
-      obstacles,
-    );
-    element.style.right = `${right}px`;
-    element.style.bottom = `${bottom}px`;
+    const height = dock.offsetHeight;
+    const bottom = clearBottom(area, { x: dock.offsetLeft, width: dock.offsetWidth, height }, obstacles);
+    dock.style.bottom = `${bottom}px`;
+    scope.style.setProperty("--dock-space", `${bottom + height}px`);
   }
 
   function open(expanded) {
@@ -235,6 +236,7 @@ export function createMinimap(element, adapter) {
     update();
   });
   observer.observe(adapter.container);
+  if (dock) observer.observe(dock);
   for (const item of scope.querySelectorAll("[data-minimap-avoid], .leaflet-control-attribution")) {
     observer.observe(item);
   }
@@ -251,11 +253,11 @@ export function createMinimap(element, adapter) {
       redraw ??= setTimeout(drawContent, REDRAW_DELAY);
     },
     update,
-    /** La place qu'occupe la boîte à l'écran (getBoundingClientRect), ou null. */
+    /** La place qu'occupe le bloc à l'écran (getBoundingClientRect), ou null. */
     rect() {
-      if (!shown()) return null;
+      if (!dock) return null;
       place();
-      return element.getBoundingClientRect();
+      return dock.getBoundingClientRect();
     },
     destroy() {
       listeners.abort();

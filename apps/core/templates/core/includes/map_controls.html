@@ -4,7 +4,7 @@ réglages de la lignée. Paramètres : whole_label, le bouton qui revient à
 toute la famille ; kinship, pour le bouton « Lien de parenté » (carte des lieux). Lit aussi « subject » et « mount » de la page.
 {% endcomment %}
 {# Boîte des commandes, en haut à gauche ; sur petit écran, repliée en un bouton loupe. #}
-<div class="absolute left-3 top-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-col gap-2" data-role="controls" hidden>
+<div class="absolute left-3 top-3 z-20 flex max-h-[calc(100%-var(--dock-space,0px)-1.5rem)] max-w-[calc(100%-1.5rem)] flex-col gap-2" data-role="controls" hidden>
   <button type="button" data-role="toggle" aria-controls="carte-commandes" aria-expanded="false" aria-label="Recherche et réglages"
           class="flex h-11 min-w-11 items-center justify-center gap-2 self-start rounded-full border border-outline-variant glass px-3 text-primary shadow-md sm:hidden">
     {% include "components/icon.html" with name="search" class="text-xl/none" %}
@@ -12,7 +12,7 @@ toute la famille ; kinship, pour le bouton « Lien de parenté » (carte des lie
     <span class="truncate text-sm font-medium text-on-surface empty:hidden" data-role="toggle-name">{% if subject %}{{ subject }}{% endif %}</span>
   </button>
   <div id="carte-commandes" data-role="box"
-       class="glass-behind relative hidden w-96 max-w-full flex-col gap-2 rounded-2xl border border-outline-variant p-2 shadow-md sm:flex">
+       class="glass-behind relative hidden min-h-0 w-96 [@media(max-height:40rem)]:overflow-y-auto [@media(max-height:40rem)]:scroll-inset max-w-full flex-col gap-2 rounded-2xl border border-outline-variant p-2 shadow-md sm:flex">
     <h1 class="{% if subject %}px-2 text-lg font-medium{% else %}sr-only{% endif %}" data-role="title">{% if subject %}{{ subject }}{% else %}Carte{% endif %}</h1>
     <form class="relative flex items-center gap-1" role="search" data-role="search-form">
       <label for="carte-recherche" class="sr-only">Lignée d'une personne</label>

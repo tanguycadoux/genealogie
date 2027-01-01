@@ -1,11 +1,11 @@
-// La géométrie de la vue d'ensemble : repères, passage à la vignette, cadre, place.
+// La géométrie de la vue d'ensemble : repères, passage à la vignette, cadre, place du bloc.
 
 import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
   boundsOf,
-  cornerPlace,
+  clearBottom,
   frameRect,
   marksTouch,
   overlaps,
@@ -55,16 +55,16 @@ test("le cadre montre la partie visible", () => {
   });
 });
 
-test("le cadre est coupé aux bords et reste visible, même loin du dessin", () => {
+test("le cadre reste entier, à distance des bords, même loin du dessin", () => {
   assert.deepEqual(frameRect(view, { x: -100, y: -100, width: 500, height: 500 }, SIZE), {
-    x: 0,
-    y: 0,
-    width: 200,
-    height: 100,
+    x: 3,
+    y: 3,
+    width: 194,
+    height: 94,
   });
   assert.deepEqual(frameRect(view, { x: 900, y: -900, width: 50, height: 50 }, SIZE), {
-    x: 194,
-    y: 0,
+    x: 191,
+    y: 3,
     width: 6,
     height: 6,
   });
@@ -79,35 +79,25 @@ test("recouvrement : des bords qui se touchent ne comptent pas", () => {
 });
 
 const AREA = { width: 1000, height: 600 };
-const BOX = { width: 200, height: 150 };
+const DOCK = { x: 12, width: 250, height: 200 };
 
-test("en bas à droite quand la place est libre", () => {
-  const panelAbove = { x: 680, y: 10, width: 300, height: 200 };
-  assert.deepEqual(cornerPlace(AREA, BOX, [panelAbove], 10), { right: 10, bottom: 10 });
+test("en bas quand la place est libre, ou que l'obstacle est à côté", () => {
+  const panel = { x: 680, y: 10, width: 300, height: 580 };
+  assert.equal(clearBottom(AREA, DOCK, [panel], 10), 10);
 });
 
-test("à gauche d'un panneau qui descend jusqu'en bas", () => {
-  const panel = { x: 680, y: 10, width: 310, height: 580 };
-  assert.deepEqual(cornerPlace(AREA, BOX, [panel], 10), { right: 330, bottom: 10 });
+test("au-dessus d'une feuille en bas d'écran", () => {
+  assert.equal(clearBottom(AREA, DOCK, [{ x: 0, y: 320, width: 1000, height: 280 }], 10), 290);
 });
 
-test("au-dessus d'une feuille en bas d'écran, et de l'attribution", () => {
-  assert.deepEqual(cornerPlace(AREA, BOX, [{ x: 0, y: 400, width: 1000, height: 200 }], 10), {
-    right: 10,
-    bottom: 210,
-  });
-  assert.deepEqual(cornerPlace(AREA, BOX, [{ x: 770, y: 584, width: 230, height: 16 }], 10), {
-    right: 10,
-    bottom: 26,
-  });
-});
-
-test("plusieurs obstacles : l'attribution puis la légende qui prend toute la largeur", () => {
+test("au-dessus de l'attribution puis de ce qui est encore dessus", () => {
   const obstacles = [
-    { x: 180, y: 780, width: 210, height: 16 },
-    { x: 12, y: 640, width: 366, height: 120 },
+    { x: 200, y: 360, width: 200, height: 40 },
+    { x: 180, y: 584, width: 230, height: 16 },
   ];
-  const { right, bottom } = cornerPlace({ width: 390, height: 796 }, { width: 170, height: 46 }, obstacles, 12);
-  assert.equal(right, 12);
-  assert.equal(bottom, 796 - 640 + 12);
+  assert.equal(clearBottom(AREA, DOCK, obstacles, 10), 250);
+});
+
+test("sans place au-dessus, le bloc reste dans la zone", () => {
+  assert.equal(clearBottom(AREA, DOCK, [{ x: 0, y: 100, width: 1000, height: 500 }], 10), 10);
 });
