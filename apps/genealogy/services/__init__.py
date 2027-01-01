@@ -13,7 +13,7 @@ Un fichier par sujet :
 - ``timeline`` : la frise ;
 - ``geography`` : la carte ;
 - ``neighbourhood`` : le graphe en réseau ;
-- ``profile`` : la fiche d'une personne et les citations ;
+- ``profile`` : la fiche d'une personne, avec ses citations ;
 - ``kinship_path`` : le lien de parenté entre deux personnes ;
 - ``common`` : ce que plusieurs d'entre eux partagent.
 
@@ -48,9 +48,7 @@ from apps.genealogy.services.profile import (
     ParentUnion,
     PersonProfile,
     UnionDetail,
-    person_citations,
     person_profile,
-    union_citations,
 )
 from apps.genealogy.services.relatives import (
     ChildLink,
@@ -95,10 +93,8 @@ __all__ = [
     "network",
     "parents",
     "partners",
-    "person_citations",
     "person_profile",
     "person_timeline",
     "siblings",
-    "union_citations",
     "unions_of",
 ]
