@@ -94,7 +94,8 @@
           <form class="relative flex shrink-0 items-center" role="search" data-role="search-form">
             <label for="frise-recherche" class="sr-only">Centrer sur une personne</label>
             {% include "components/search_field.html" with id="frise-recherche" placeholder="Centrer sur une personne" role="search-input" class="flex-1" only %}
-            <ul class="glass absolute left-0 right-0 top-full z-20 mt-1 flex max-h-[min(18rem,calc(100dvh-14rem))] flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant py-1 shadow-md"
+            {# Opaque : la liste peut recouvrir le bloc du bas, que le verre laisserait lire au travers. #}
+            <ul class="bg-surface absolute left-0 right-0 top-full z-20 mt-1 flex max-h-[min(18rem,calc(100dvh-14rem))] flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant py-1 shadow-md"
                 data-role="search-results" aria-label="Personnes trouvées" hidden></ul>
           </form>
 

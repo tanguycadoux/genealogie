@@ -17,7 +17,8 @@ toute la famille ; kinship, pour le bouton « Lien de parenté » (carte des lie
     <form class="relative flex shrink-0 items-center gap-1" role="search" data-role="search-form">
       <label for="carte-recherche" class="sr-only">Lignée d'une personne</label>
       {% include "components/search_field.html" with id="carte-recherche" placeholder="Rechercher" role="search-input" class="mr-1 flex-1" only %}
-      <ul class="absolute left-0 right-0 top-full z-20 mt-1 flex max-h-[min(18rem,calc(100dvh-14rem))] flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant glass py-1 shadow-md"
+      {# Opaque : la liste peut recouvrir le bloc du bas, que le verre laisserait lire au travers. #}
+      <ul class="absolute left-0 right-0 top-full z-20 mt-1 flex max-h-[min(18rem,calc(100dvh-14rem))] flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant bg-surface py-1 shadow-md"
           data-role="search-results" aria-label="Personnes trouvées" hidden></ul>
     </form>
 

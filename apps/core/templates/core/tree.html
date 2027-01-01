@@ -104,7 +104,8 @@
                 {% include "components/icon.html" with name="center_focus_strong" class="text-xl/none" %}
               </button>
             </span>
-            <ul class="glass absolute left-0 right-0 top-full z-20 mt-1 flex max-h-[min(18rem,calc(100dvh-14rem))] flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant py-1 shadow-md"
+            {# Opaque : la liste peut recouvrir le bloc du bas, que le verre laisserait lire au travers. #}
+            <ul class="bg-surface absolute left-0 right-0 top-full z-20 mt-1 flex max-h-[min(18rem,calc(100dvh-14rem))] flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant py-1 shadow-md"
                 data-role="search-results" aria-label="Personnes trouvées" hidden></ul>
           </form>
 
