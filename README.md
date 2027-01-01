@@ -232,7 +232,7 @@ python scripts/tailwind.py watch   # recompilation automatique pendant le dével
 
 - Couleurs du thème (inspirées de Material 3) : bloc `@theme` de `static/src/app.css` (`bg-primary`, `text-on-surface`…).
 - Gabarit de base : `templates/base.html` (blocs `title`, `head` et `content`).
-- Composants réutilisables dans `templates/components/` : `icon.html`, `button.html`, `card.html` ; leurs paramètres sont décrits en tête de chaque fichier. Exemple : `{% include "components/icon.html" with name="home" %}`.
+- Composants réutilisables dans `templates/components/` : `icon.html`, `button.html`, `icon_button.html`, `range.html`, `help_button.html`, `nav_link.html`, `nav_menu.html` ; le cadre d'une carte de contenu est la classe `card` (`static/src/app.css`). Leurs paramètres sont décrits en tête de chaque fichier. Exemple : `{% include "components/icon.html" with name="home" %}`.
 - Police et CSS des icônes : `static/fonts/` (licence Apache 2.0).
 - Tailwind lit aussi les modules des affichages (`static/js/**/*.js`), qui emploient des classes du thème.
 
