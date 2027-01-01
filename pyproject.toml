@@ -79,6 +79,17 @@ layers = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "Niveaux internes des services du domaine : sujets, puis lignée, puis proches, puis commun"
+type = "layers"
+containers = ["apps.genealogy.services"]
+layers = [
+    "timeline | geography | neighbourhood | profile | kinship_path",
+    "lineage",
+    "relatives",
+    "common",
+]
+
+[[tool.importlinter.contracts]]
 name = "Lecture GEDCOM, conversions et rapport en Python pur (sans Django)"
 type = "forbidden"
 source_modules = ["apps.gedcom.reader", "apps.gedcom.convert", "apps.gedcom.report"]
