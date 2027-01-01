@@ -83,16 +83,14 @@
     {% include "components/icon_button.html" with label="Voir cette période" icon="date_range" type="submit" only %}
   </form>
 
-  <div class="flex items-center justify-between gap-2 pl-2">
-    <label class="flex h-10 items-center gap-2 text-sm font-medium text-on-surface-variant">
-      <input type="checkbox" data-role="partners" class="size-4 accent-primary"{% if mount.partners == "oui" %} checked{% endif %}>
-      Conjoints
-    </label>
-    <div class="flex">
-      <span data-role="root">{% include "components/icon_button.html" with label="Personne centrale" icon="center_focus_strong" only %}</span>
-    </div>
+  <label class="flex h-8 items-center gap-2 px-2 text-sm font-medium text-on-surface-variant">
+    <input type="checkbox" data-role="partners" class="size-4 accent-primary"{% if mount.partners == "oui" %} checked{% endif %}>
+    Conjoints
+  </label>
+  <div class="flex items-center justify-between gap-1">
+    <span data-role="kinship-open">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="text" only %}</span>
+    <span data-role="root">{% include "components/icon_button.html" with label="Personne centrale" icon="center_focus_strong" only %}</span>
   </div>
-  <span data-role="kinship-open" class="self-start">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="text" only %}</span>
 {% endblock %}
 
 {% block legend_width %}w-80 max-w-[calc(100vw-4.75rem)]{% endblock %}
