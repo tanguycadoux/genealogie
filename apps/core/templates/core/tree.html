@@ -61,17 +61,12 @@
   Vous pouvez chercher une personne et parcourir sa famille de fiche en fiche.
 {% endblock %}
 
-{% block display %}{% with prefix="arbre" center_label="Centrer l'arbre ici" %}{{ block.super }}{% endwith %}{% endblock %}
-
-{% block box_title %}{% if subject %}Arbre · {{ subject }}{% else %}Arbre{% endif %}{% endblock %}
+{% block display %}{% with prefix="arbre" center_label="Centrer l'arbre ici" empty_title="Arbre" %}{{ block.super }}{% endwith %}{% endblock %}
 
 {% block search %}
-  <form class="relative flex shrink-0 items-center" role="search" data-role="search-form">
-    <label for="arbre-recherche" class="sr-only">Centrer sur une personne</label>
-    {% include "components/search_field.html" with id="arbre-recherche" placeholder="Rechercher" role="search-input" class="mr-1 flex-1" only %}
-    <span data-role="root" class="contents">
-      {% include "components/icon_button.html" with label="Personne centrale" icon="center_focus_strong" only %}
-    </span>
+  <form class="relative flex shrink-0 items-center" role="search" data-role="search-form"{% if subject %} hidden{% endif %}>
+    <label for="arbre-recherche" class="sr-only">Rechercher une personne</label>
+    {% include "components/search_field.html" with id="arbre-recherche" placeholder="Rechercher" role="search-input" class="flex-1" only %}
     {# Opaque : la liste peut recouvrir le bloc du bas, que le verre laisserait lire au travers. #}
     <ul class="bg-surface absolute left-0 right-0 top-full z-20 mt-1 flex max-h-[min(18rem,calc(100dvh-14rem))] flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant py-1 shadow-md"
         data-role="search-results" aria-label="Personnes trouvées" hidden></ul>
@@ -100,8 +95,9 @@
     <input type="checkbox" data-role="siblings" class="size-4 accent-primary"{% if mount.siblings == "oui" %} checked{% endif %}>
     Frères et sœurs
   </label>
-  <div class="flex flex-wrap gap-1">
+  <div class="flex items-center justify-between gap-1">
     <span data-role="kinship-open">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="text" only %}</span>
+    <span data-role="root">{% include "components/icon_button.html" with label="Personne centrale" icon="center_focus_strong" only %}</span>
   </div>
 {% endblock %}
 

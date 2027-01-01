@@ -8,6 +8,7 @@
 // Module partagé : il n'importe aucun affichage.
 
 import { ApiError } from "./api.js";
+import { placeBubbles } from "./bubble.js";
 import { lifeDates } from "./people.js";
 
 /** Entier lu dans un attribut data-* ou l'adresse ; null s'il est vide ou invalide. */
@@ -23,7 +24,10 @@ export function plural(count, word) {
 
 /** Appelle `start(mount)` pour chaque point de montage [data-`name`] de la page. */
 export function forEachMount(name, start) {
-  for (const mount of document.querySelectorAll(`[data-${name}]`)) start(mount);
+  for (const mount of document.querySelectorAll(`[data-${name}]`)) {
+    placeBubbles(mount);
+    start(mount);
+  }
 }
 
 /**
@@ -63,14 +67,37 @@ export function roles(mount) {
   };
 }
 
-/** Écrit le message d'état dans `element` (facultatif), en rouge pour une erreur. */
-export function statusWriter(element) {
-  return (text, isError = false) => {
+/**
+ * Écrit le message d'état dans `element` (facultatif), en rouge pour une erreur.
+ * `reveal()`, facultatif : montre le message d'une erreur, ou celui qu'on écrit avec
+ * `show` (réponse à un geste) : la boîte peut être repliée sur petit écran.
+ */
+export function statusWriter(element, reveal) {
+  return (text, isError = false, { show = isError } = {}) => {
+    if (show) reveal?.();
     if (!element) return;
     element.textContent = text;
     element.classList.toggle("text-error", isError);
     element.classList.toggle("text-on-surface-variant", !isError);
   };
+}
+
+/**
+ * La recherche sans personne choisie, sinon la croix qui retire la personne : `ui.searchForm`
+ * et `ui.clear`, facultatifs.
+ */
+export function showSearchOrClear(ui, person) {
+  if (ui.searchForm) ui.searchForm.hidden = person !== null;
+  if (ui.clear) ui.clear.hidden = person === null;
+}
+
+/**
+ * Après un choix par la recherche, qui disparaît : le focus va à la croix, ou, boîte
+ * repliée, à son bouton.
+ */
+export function focusAfterChoice(ui) {
+  ui.clear?.querySelector("button")?.focus();
+  if (!ui.clear?.contains(document.activeElement)) ui.toggle?.focus();
 }
 
 /** Écrit le titre de la page, en gardant son suffixe (« · Généalogie »). */

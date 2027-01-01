@@ -1,17 +1,20 @@
 {% comment %}
 Boîte des commandes des pages de la carte (lieux et migrations) : titre, recherche,
-réglages de la lignée. Paramètres : whole_label, le bouton qui revient à
-toute la famille ; kinship, pour le bouton « Lien de parenté » (carte des lieux). Lit aussi « subject » et « mount » de la page.
+réglages de la lignée, décompte et aide. Paramètres : page (titre sans personne) ;
+help, le gabarit de l'aide ; kinship, pour le bouton « Lien de parenté » (carte des lieux) ;
+filiations, pour la case des liens parents → enfants (migrations). Lit aussi « subject » et
+« mount » de la page.
 {% endcomment %}
 {# Boîte des commandes, en haut à gauche ; sur petit écran, repliée en un bouton loupe. #}
-<div class="absolute left-3 top-3 z-20 flex max-h-[calc(100%-var(--dock-space,0px)-1.5rem)] max-w-[calc(100%-1.5rem)] flex-col gap-2 has-[[data-role=search-results]:not([hidden])]:z-25" data-role="controls" hidden>
+<div class="absolute left-3 top-3 z-20 has-[.group:focus-within]:z-35 has-[.group:hover]:z-35 flex max-h-[calc(100%-var(--dock-space,0px)-1.5rem)] max-w-[calc(100%-1.5rem)] flex-col gap-2 has-[[data-role=search-results]:not([hidden])]:z-25" data-role="controls" hidden>
   {% include "core/includes/box_toggle.html" with controls="carte-commandes" %}
   <div id="carte-commandes" data-role="box"
-       class="glass-behind relative hidden min-h-0 w-96 max-w-full flex-col gap-2 rounded-2xl border border-outline-variant p-2 shadow-md sm:flex">
-    <h1 class="{% if subject %}shrink-0 px-2 text-lg font-medium{% else %}sr-only{% endif %}" data-role="title">{% if subject %}{{ subject }}{% else %}Carte{% endif %}</h1>
-    <form class="relative flex shrink-0 items-center gap-1" role="search" data-role="search-form">
-      <label for="carte-recherche" class="sr-only">Lignée d'une personne</label>
-      {% include "components/search_field.html" with id="carte-recherche" placeholder="Rechercher" role="search-input" class="mr-1 flex-1" only %}
+       class="glass-behind relative hidden min-h-0 w-80 max-w-full flex-col gap-2 rounded-2xl border border-outline-variant p-2 shadow-md roomy:flex">
+    {% firstof subject page as title %}
+    {% include "core/includes/subject_header.html" with title=title subject=subject only %}
+    <form class="relative flex shrink-0 items-center gap-1" role="search" data-role="search-form"{% if subject %} hidden{% endif %}>
+      <label for="carte-recherche" class="sr-only">Rechercher une personne</label>
+      {% include "components/search_field.html" with id="carte-recherche" placeholder="Rechercher" role="search-input" class="flex-1" only %}
       {# Opaque : la liste peut recouvrir le bloc du bas, que le verre laisserait lire au travers. #}
       <ul class="absolute left-0 right-0 top-full z-20 mt-1 flex max-h-[min(18rem,calc(100dvh-14rem))] flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant bg-surface py-1 shadow-md"
           data-role="search-results" aria-label="Personnes trouvées" hidden></ul>
@@ -33,9 +36,27 @@ toute la famille ; kinship, pour le bouton « Lien de parenté » (carte des lie
           {% include "components/range.html" with id="carte-generations" label="Générations" role="generations" min=mount.min_generations max=mount.max_generations value=mount.generations start=mount.max_generations empty_label="toutes" class="h-10" only %}
         </div>
       </div>
+      {% if filiations %}
+        <label class="flex items-center gap-2 px-2 text-sm font-medium text-on-surface-variant">
+          <input type="checkbox" checked data-role="filiations" class="size-4 accent-primary">
+          Liens parents → enfants (en tirets)
+        </label>
+      {% endif %}
       <div class="flex flex-wrap gap-1 empty:hidden">
-        <span data-role="whole"{% if not subject %} hidden{% endif %}>{% include "components/button.html" with label=whole_label icon="public" variant="text" only %}</span>
         {% if kinship %}<span data-role="kinship-open">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="text" only %}</span>{% endif %}
+      </div>
+    </div>
+    {# Décompte et aide. #}
+    <div class="relative flex shrink-0 items-center gap-1 border-t border-outline-variant px-2 pt-1 text-sm text-on-surface-variant">
+      <div class="min-w-0 flex-1">
+        <p data-role="status" role="status" aria-live="polite"></p>
+        <p class="text-error" data-role="tiles-status" role="status" hidden>
+          Le fond de carte ne se charge pas (pas de connexion à Internet ?) ; les lieux restent affichés.
+        </p>
+      </div>
+      {# Aide de la carte, montrée au survol du (?) ou quand il a le focus (clic, toucher, Tab). #}
+      <div class="group shrink-0" data-role="help" hidden>
+        {% include help only %}
       </div>
     </div>
   </div>

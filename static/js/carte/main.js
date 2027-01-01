@@ -22,6 +22,7 @@ import { setUpBox } from "../shared/box.js";
 import {
   createLoader,
   createStore,
+  focusAfterChoice,
   forEachMount,
   integer,
   onEscape,
@@ -29,6 +30,7 @@ import {
   readConfig,
   reportError,
   roles,
+  showSearchOrClear,
   statusWriter,
 } from "../shared/display.js";
 import { createKinshipTool, readKinship, restoreKinship, writeKinship } from "../shared/kinship.js";
@@ -67,7 +69,8 @@ function start(mount) {
   ui.controls?.removeAttribute("hidden");
   ui.map.removeAttribute("hidden");
   ui.help?.removeAttribute("hidden");
-  const setStatus = statusWriter(ui.status);
+  const openBox = setUpBox(ui.toggle, ui.box, () => ui.searchInput?.focus());
+  const setStatus = statusWriter(ui.status, () => openBox(true));
   const loader = createLoader(mount, setStatus);
   const header = createLineageHeader(mount, ui, "Carte");
 
@@ -99,7 +102,9 @@ function start(mount) {
       if (!kinship?.isAiming()) clear();
     },
     onTilesError: () => {
-      if (ui.tilesStatus) ui.tilesStatus.hidden = false;
+      if (!ui.tilesStatus) return;
+      ui.tilesStatus.hidden = false;
+      openBox(true);
     },
   });
 
@@ -282,6 +287,7 @@ function start(mount) {
   /** Charge et dessine la carte de l'état courant ; annule un chargement en cours. */
   function load() {
     const current = store.state;
+    showSearchOrClear(ui, current.person);
     return loader.run({
       loading: "Chargement de la carte…",
       failure: "La carte n'a pas pu être affichée.",
@@ -308,6 +314,8 @@ function start(mount) {
 
   // Le lien de parenté suit l'entrée d'historique.
   store.onBack({ place: null, de: null, a: null }, (state) => {
+    // La carte d'un chemin est oubliée d'abord : la fermer ne doit pas y chercher le lieu.
+    onPath = false;
     restoreKinship(kinship, state);
     load();
   });
@@ -319,9 +327,7 @@ function start(mount) {
     close: () => clear(),
   });
 
-  bindLineage(ui, explore);
-
-  const openBox = setUpBox(ui.toggle, ui.box, () => ui.searchInput?.focus());
+  bindLineage(ui, explore, openBox);
 
   ui.kinshipOpen?.addEventListener("click", () => {
     if (!kinship) return;
@@ -335,6 +341,7 @@ function start(mount) {
     header.remember(person);
     openBox(false);
     explore({ person: person.id });
+    focusAfterChoice(ui);
   });
 
   store.start();

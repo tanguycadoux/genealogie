@@ -1,6 +1,9 @@
 // Boîte des commandes posée sur un affichage en pleine page (réseau, frise, cartes) : sur petit
-// écran, elle est repliée en un bouton loupe (les classes « sm: » du gabarit la gardent
-// ouverte sur grand écran).
+// écran (étroit ou bas), elle est repliée en un bouton loupe (les classes « roomy: » du
+// gabarit la gardent ouverte sur grand écran).
+
+/** La boîte reste ouverte : le contraire d'un écran étroit ou bas (« roomy », app.css). */
+export const ROOMY = "(min-width: 640px) and (min-height: 480px)";
 
 /** Branche le bouton `toggle` sur la boîte `box` ; `onOpen` : la boîte vient d'être
  * ouverte par lui. Renvoie la fonction qui l'ouvre ou la referme. */

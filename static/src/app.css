@@ -86,6 +86,12 @@
 }
 
 /*
+ * Assez de place pour laisser la boîte d'un affichage ouverte : ni téléphone debout (étroit),
+ * ni téléphone couché (bas). Voir aussi SMALL_SCREEN dans static/js/shared/minimap.js.
+ */
+@custom-variant roomy (@media (width >= 40rem) and (height >= 30rem));
+
+/*
  * Carte de contenu inspirée de Material 3 : coins arrondis, bordure et fond un peu plus
  * soutenu que la page. La marge intérieure et la disposition restent dans le gabarit.
  */
@@ -94,11 +100,12 @@
 }
 
 /*
- * Bulle d'aide ou de légende du bloc en bas à gauche, au-dessus de son bouton : montrée au
- * survol ou au focus (le conteneur porte « group ») ; sa largeur reste dans le gabarit.
+ * Bulle d'aide ou de légende au pied de la boîte d'un affichage, sous elle, ou au-dessus
+ * (data-up) faute de place, voir static/js/shared/bubble.js : montrée au survol ou au focus
+ * (le conteneur porte « group ») ; sa largeur reste dans le gabarit.
  */
 @utility help-bubble {
-  @apply glass scroll-inset invisible absolute bottom-full left-0 z-30 mb-1 max-h-[calc(100dvh-var(--dock-space,0px)-6rem)] overflow-y-auto rounded-xl border border-outline-variant p-3 shadow-md group-hover:visible group-focus-within:visible;
+  @apply glass scroll-inset invisible absolute top-full left-0 z-30 max-h-[calc(100dvh-8rem)] overflow-y-auto data-up:top-auto data-up:bottom-full rounded-xl border border-outline-variant p-3 shadow-md group-hover:visible group-focus-within:visible;
 }
 
 /*

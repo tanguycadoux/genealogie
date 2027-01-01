@@ -268,3 +268,120 @@ def test_depth_slider_goes_down_and_back_up_to_everything(
     loaded(page)
     assert f"{parameter}=" not in page.url
     expect(label).to_have_text(everything)
+
+
+# La carte principale (#123) : le nom de la personne et sa croix, la recherche sans personne,
+# le décompte, la légende et l'aide.
+
+
+@pytest.mark.parametrize("path", [pytest.param(p, id=n) for n, p in {**GRAPHS, **MAPS}.items()])
+def test_search_comes_back_once_the_person_is_removed(open_page, path):
+    page = open_page(path)
+    loaded(page)
+    box = page.locator("[data-role=box]")
+    title = box.locator("[data-role=title]")
+    search = box.get_by_role("searchbox", name="Rechercher une personne")
+    remove = box.get_by_role("button", name="Retirer la personne choisie")
+    expect(box.locator("[data-role=status]")).not_to_be_empty()
+    chosen = "Paul KERIVEL" in title.inner_text()
+
+    if chosen:
+        expect(search).to_be_hidden()
+        remove.click()
+        loaded(page)
+    expect(title).not_to_contain_text("Paul")
+    expect(search).to_be_visible()
+    expect(remove).to_be_hidden()
+
+    search.fill("paul kerivel")
+    search.press("Enter")
+    box.locator("[data-role=search-results] button").filter(
+        has_text=re.compile("^Paul KERIVEL", re.IGNORECASE)
+    ).first.click()
+    loaded(page)
+    expect(title).to_have_text("Paul KERIVEL")
+    expect(search).to_be_hidden()
+    expect(remove).to_be_focused()
+
+
+@pytest.mark.parametrize("path", ["/carte/1/", "/carte/migrations/1/"], ids=["carte", "migr"])
+def test_dates_follow_the_person_on_the_maps(open_page, path):
+    page = open_page(path)
+    loaded(page)
+    dates = page.locator("[data-role=dates]")
+    expect(dates).to_have_text("1900 – 1970")
+    page.get_by_role("button", name="Retirer la personne choisie").click()
+    loaded(page)
+    expect(dates).to_be_empty()
+    page.go_back()
+    loaded(page)
+    expect(dates).to_have_text("1900 – 1970")
+
+
+def test_escape_closes_a_bubble_before_the_panel(open_page):
+    page = open_page("/arbre/1/")
+    loaded(page)
+    person(page, "Paul").focus()
+    page.keyboard.press("Enter")
+    panel = page.locator("[data-role=panel]")
+    expect(panel).to_be_visible()
+    page.get_by_role("button", name="Légende").focus()
+    bubble = page.locator("#arbre-legende")
+    expect(bubble).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(bubble).to_be_hidden()
+    expect(panel).to_be_visible()
+
+
+@pytest.mark.parametrize("path", graphs())
+def test_back_finds_the_removed_person_again(open_page, path):
+    page = open_page(path)
+    loaded(page)
+    title = page.locator("[data-role=title]")
+    page.get_by_role("button", name="Retirer la personne choisie").click()
+    loaded(page)
+    expect(title).not_to_contain_text("Paul")
+
+    page.go_back()
+    loaded(page)
+    expect(title).to_have_text("Paul KERIVEL")
+
+
+def test_back_keeps_the_selection_the_kinship_drawing_did_not_have(open_page):
+    """Le lien de parenté restauré ne cherche pas la personne sélectionnée sur l'ancien
+    dessin, qui ne l'a pas."""
+    page = open_page("/reseau/1/")
+    loaded(page)
+    show_all(page)
+    symbol(page, "Père de Paul a").click()
+    expect(page.locator("[data-role=panel]")).to_be_visible()
+    selected = page.url.split("?")[1]
+
+    page.locator("[data-role=degrees]").fill("1")
+    loaded(page)
+    show_all(page)
+    symbol(page, "Paul").click(modifiers=["Control"])
+    symbol(page, "Jeanne").click(modifiers=["Control"])
+    expect(page.locator("[data-role=kinship-sentence]")).to_contain_text("Jeanne")
+
+    page.go_back()
+    loaded(page)
+    assert page.url.endswith(f"/reseau/1/?{selected}")
+    expect(page.locator("[data-role=panel-name]")).to_contain_text("Père de Paul a")
+
+
+@pytest.mark.parametrize("path", graphs())
+def test_lying_phone_keeps_the_overview_above_the_panel(open_page, path):
+    page = open_page(path, (844, 390))
+    loaded(page)
+    expect(page.locator("[data-role=box]")).to_be_hidden()
+    expect(page.locator("[data-minimap=overview]")).to_be_hidden()
+
+    person(page, "Paul").focus()
+    page.keyboard.press("Enter")
+    panel = page.locator("[data-role=panel]")
+    expect(panel).to_be_visible()
+    page.wait_for_timeout(100)
+    dock = page.locator("[data-minimap-dock]").bounding_box()
+    assert dock["y"] >= page.locator("[data-role=graph]").bounding_box()["y"]
+    assert dock["y"] + dock["height"] <= panel.bounding_box()["y"]

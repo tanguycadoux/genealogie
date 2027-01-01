@@ -19,8 +19,8 @@
 // rempli ; `min` : son côté le plus petit dans la vignette, en pixels (2 par défaut). Il n'est redessiné que quand le dessin change (invalidate) ; un déplacement de
 // la vue (update) ne bouge que le cadre.
 //
-// La vue d'ensemble est en haut d'un bloc posé en bas à gauche (data-minimap-dock, avec le
-// décompte, la légende et l'aide de la page). Le module monte ce bloc au-dessus de ce qu'il
+// La vue d'ensemble est dans un bloc posé en bas à gauche (data-minimap-dock, avec la barre
+// des années sur les migrations). Le module monte ce bloc au-dessus de ce qu'il
 // recouvrirait : les éléments marqués data-minimap-avoid (la feuille du panneau, sur petit
 // écran) et l'attribution de la carte. La place qu'il prend en bas est écrite dans
 // --dock-space, sur la section : la boîte du haut et les bulles s'arrêtent avant lui.
@@ -31,8 +31,9 @@ import { boundsOf, clearBottom, frameRect, projection } from "./minimap-geometry
 const REDRAW_DELAY = 150;
 // Part de la partie visible parcourue par une flèche du clavier.
 const KEY_STEP = 0.2;
-// En dessous de cette largeur, la vue d'ensemble est repliée au départ (« sm » de Tailwind).
-const SMALL_SCREEN = "(max-width: 639px)";
+// Écran étroit ou bas (téléphone, debout ou couché) : la vue d'ensemble est repliée au
+// départ (le contraire de « roomy », static/src/app.css).
+const SMALL_SCREEN = "(max-width: 639px), (max-height: 479px)";
 
 /**
  * Branche la boîte `element` (ou rien) sur `adapter`. Renvoie
@@ -132,7 +133,11 @@ export function createMinimap(element, adapter) {
   /** Monte le bloc au-dessus de ce qu'il recouvrirait, et dit la place qu'il prend. */
   function place() {
     const parent = dock?.offsetParent;
-    if (!parent) return;
+    // Bloc caché (rien à montrer) : il ne prend plus de place.
+    if (!parent) {
+      scope.style.removeProperty("--dock-space");
+      return;
+    }
     const area = parent.getBoundingClientRect();
     const obstacles = [...scope.querySelectorAll("[data-minimap-avoid], .leaflet-control-attribution")]
       .map((item) => item.getBoundingClientRect())
