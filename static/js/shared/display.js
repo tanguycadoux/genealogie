@@ -159,7 +159,11 @@ export function reportError(setStatus, error, failure) {
 export function createLoader(mount, setStatus) {
   let request = null;
   return {
-    abort: () => request?.abort(),
+    // Un chargement annulé sans successeur ne retire pas lui-même aria-busy.
+    abort: () => {
+      request?.abort();
+      mount.removeAttribute("aria-busy");
+    },
     async run({ loading, failure, work, onError }) {
       request?.abort();
       request = new AbortController();

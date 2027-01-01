@@ -125,7 +125,7 @@ Un geste commun ne s'écrit qu'une fois, dans `shared/` (#124) :
 
 - `display.js` : la lecture des `data-*` et des `data-role`, l'état et l'adresse (`pushState`, `replaceState`, `popstate`), les chargements avec annulation, le message d'état, l'en-tête et Échap ;
 - `selection.js` : la personne sélectionnée et le lien de parenté (réseau, arbre, frise) ;
-- `panel.js` : le panneau de la personne, le même sur les trois ;
+- `panel.js` : le panneau de la personne, le même sur les trois (`carte/panel.js`, lui, est le panneau du lieu sélectionné sur les cartes) ;
 - `gestures.js` : clic, Ctrl+clic, double-clic, clavier, survol et nom pour les lecteurs d'écran d'une personne dessinée (réseau, arbre, éventail, frise) ;
 - `depth.js` : les curseurs de générations et de degrés.
 
