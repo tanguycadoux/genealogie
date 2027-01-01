@@ -75,7 +75,7 @@ layers = [
     "services",
     "models | kinship_names",
     "fields | kinship",
-    "dates",
+    "dates | limits",
 ]
 
 [[tool.importlinter.contracts]]

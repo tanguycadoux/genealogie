@@ -20,12 +20,12 @@
     data-search         URL de la recherche de personnes (/api/v1/personnes)
     data-person         identifiant de la personne centrale ; vide : réseau entier
     data-degrees        degrés demandés (?degres=) ; vide : défaut de l'API
-    data-min-degrees, data-max-degrees  bornes du réglage des degrés
     data-person-url     gabarit de l'URL d'une fiche (/personnes/{id}/)
     data-page-url       gabarit de l'URL de cette page centrée sur une personne (/reseau/{id}/)
     data-whole-url      URL du réseau entier (/reseau/)
     data-positions      URL des positions enregistrées (/api/v1/reseau/positions) : PUT
                         pour en enregistrer, DELETE pour toutes les effacer
+    data-positions-limit  positions au plus par PUT
     data-kinship        gabarit de l'URL de l'API du lien de parenté, avec {id} et {other}
     data-person-api     gabarit de l'URL de l'API d'une personne (/api/v1/personnes/{id})
     data-csrf           jeton CSRF des écritures, renvoyé dans l'en-tête X-CSRFToken
@@ -39,12 +39,11 @@
            data-search="{{ mount.search }}"
            data-person="{{ mount.person }}"
            data-degrees="{{ mount.degrees }}"
-           data-min-degrees="{{ mount.min_degrees }}"
-           data-max-degrees="{{ mount.max_degrees }}"
            data-person-url="{{ mount.person_url }}"
            data-page-url="{{ mount.page_url }}"
            data-whole-url="{{ mount.whole_url }}"
            data-positions="{{ mount.positions }}"
+           data-positions-limit="{{ mount.positions_limit }}"
            data-kinship="{{ mount.kinship }}"
            data-person-api="{{ mount.person_api }}"
            data-csrf="{{ csrf_token }}">

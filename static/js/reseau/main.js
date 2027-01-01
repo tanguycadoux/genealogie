@@ -53,6 +53,7 @@ function start(mount) {
     pageUrl: mount.dataset.pageUrl,
     wholeUrl: mount.dataset.wholeUrl,
     positions: mount.dataset.positions,
+    positionsLimit: integer(mount.dataset.positionsLimit),
     csrf: mount.dataset.csrf,
     kinship: mount.dataset.kinship,
     person: mount.dataset.personApi,

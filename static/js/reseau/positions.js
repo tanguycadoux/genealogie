@@ -11,8 +11,6 @@ import { sendJSON } from "../shared/api.js";
 
 /** Délai entre la dernière demande et l'envoi (millisecondes). */
 const DELAY = 800;
-/** Positions au plus par requête (limite de l'API, MAX_POSITIONS). */
-const BATCH = 5000;
 /** Écart (unités du dessin) en deçà duquel une personne n'a pas « bougé ». */
 const TOLERANCE = 0.5;
 
@@ -20,7 +18,8 @@ const TOLERANCE = 0.5;
 const round = (value) => Math.round(value * 10) / 10;
 
 /**
- * Crée l'enregistreur. `config` : { positions (URL), csrf } ;
+ * Crée l'enregistreur. `config` : { positions (URL), positionsLimit (positions au plus
+ * par requête), csrf } ;
  * `isBusy()` : vrai pendant un glisser (l'envoi attend) ; `onError(message)`,
  * `onSaved()` : pour l'état affiché.
  */
@@ -59,8 +58,8 @@ export function createSaver(config, { isBusy = () => false, onError, onSaved }) 
     pending.clear();
     // L'échec est déjà signalé par onError.
     enqueue(async () => {
-      for (let start = 0; start < items.length; start += BATCH) {
-        const batch = items.slice(start, start + BATCH);
+      for (let start = 0; start < items.length; start += config.positionsLimit) {
+        const batch = items.slice(start, start + config.positionsLimit);
         try {
           await sendJSON(config.positions, {
             method: "PUT",

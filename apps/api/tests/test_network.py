@@ -2,7 +2,8 @@
 
 import pytest
 
-from apps.api.api import MAX_NETWORK_DEGREES, MAX_NETWORK_LIMIT
+from apps.api.api import MAX_NETWORK_LIMIT
+from apps.genealogy.limits import MAX_DEGREES
 from apps.genealogy.models import Event, Filiation, Person, Union
 
 pytestmark = pytest.mark.django_db
@@ -62,7 +63,7 @@ def test_limit(client, chain):
 
 
 def test_maximum_degrees_is_accepted(client, chain):
-    network = get_network(client, personne=chain[0].pk, degres=MAX_NETWORK_DEGREES)
+    network = get_network(client, personne=chain[0].pk, degres=MAX_DEGREES)
     assert len(network["persons"]) == 5
 
 
@@ -73,9 +74,9 @@ def test_maximum_degrees_is_accepted(client, chain):
     ("params", "parameter", "message"),
     [
         (
-            {"degres": str(MAX_NETWORK_DEGREES + 1), "personne": "1"},
+            {"degres": str(MAX_DEGREES + 1), "personne": "1"},
             "degres",
-            f"doit être inférieur ou égal à {MAX_NETWORK_DEGREES}.",
+            f"doit être inférieur ou égal à {MAX_DEGREES}.",
         ),
         ({"degres": "-1", "personne": "1"}, "degres", "doit être supérieur ou égal à 0."),
         ({"degres": "deux", "personne": "1"}, "degres", "doit être un nombre entier."),
