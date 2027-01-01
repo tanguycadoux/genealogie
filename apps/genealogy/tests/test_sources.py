@@ -6,7 +6,6 @@ from django.db import IntegrityError
 from django.db.models import ProtectedError
 
 from apps.genealogy.models import Citation, Event, Person, Place, Source, Union
-from apps.genealogy.services import person_citations, union_citations
 
 pytestmark = pytest.mark.django_db
 
@@ -227,52 +226,3 @@ def test_a_cited_source_cannot_be_deleted(registry, jean):
 def test_an_uncited_source_can_be_deleted(registry):
     registry.delete()
     assert not Source.objects.exists()
-
-
-# Lectures (services)
-
-
-def test_person_citations_include_those_of_its_events(registry, jean, marie, birth, union):
-    direct = Citation.objects.create(source=registry, person=jean)
-    on_birth = Citation.objects.create(source=registry, event=birth)
-    # Ni les citations d'une autre personne, ni celles des unions.
-    Citation.objects.create(source=registry, person=marie)
-    Citation.objects.create(source=registry, union=union)
-    marriage = Event.objects.create(kind=Event.Kind.MARRIAGE, union=union)
-    Citation.objects.create(source=registry, event=marriage)
-
-    assert person_citations(jean) == [direct, on_birth]
-
-
-def test_union_citations_include_those_of_its_events(registry, jean, union, birth):
-    direct = Citation.objects.create(source=registry, union=union)
-    marriage = Event.objects.create(kind=Event.Kind.MARRIAGE, union=union)
-    on_marriage = Citation.objects.create(source=registry, event=marriage)
-    Citation.objects.create(source=registry, person=jean)
-    Citation.objects.create(source=registry, event=birth)
-
-    assert union_citations(union) == [direct, on_marriage]
-
-
-def test_person_citations_take_one_query(registry, jean, birth, django_assert_num_queries):
-    Citation.objects.create(source=registry, person=jean, page="p. 1")
-    for page in ("acte 12", "acte 13", "acte 14"):
-        Citation.objects.create(source=registry, event=birth, page=page)
-    jean = Person.objects.get(pk=jean.pk)
-
-    with django_assert_num_queries(1):
-        labels = [str(citation) for citation in person_citations(jean)]
-
-    assert len(labels) == 4
-
-
-def test_union_citations_take_one_query(registry, union, django_assert_num_queries):
-    marriage = Event.objects.create(kind=Event.Kind.MARRIAGE, union=union, date="1925")
-    Citation.objects.create(source=registry, union=union)
-    Citation.objects.create(source=registry, event=marriage)
-    union = Union.objects.select_related("partner1", "partner2").get(pk=union.pk)
-
-    with django_assert_num_queries(1):
-        labels = [str(citation) for citation in union_citations(union)]
-
-    assert len(labels) == 2

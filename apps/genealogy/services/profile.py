@@ -1,4 +1,4 @@
-"""La fiche d'une personne, et les citations qui appuient une personne ou une union."""
+"""La fiche d'une personne : ses proches, ses événements et les citations qui les appuient."""
 
 from __future__ import annotations
 
@@ -9,47 +9,6 @@ from django.db.models import Prefetch, Q
 from apps.genealogy.models import Citation, Event, EventParticipant, Filiation, Person, Union
 from apps.genealogy.services.common import load_main_events, load_place_hierarchies, other_partner
 from apps.genealogy.services.relatives import SiblingLink, siblings
-
-
-def person_citations(person: Person) -> list[Citation]:
-    """Les citations qui appuient une personne : celles qui la concernent directement et
-    celles des événements dont elle est le sujet (naissance, décès…), par ordre de saisie.
-
-    Les citations de ses unions (mariage…) n'en font pas partie : voir
-    :func:`union_citations`. Source, événement et lieu de l'événement sont chargés dans la
-    même requête : ``str(citation)`` n'en fait pas d'autre.
-    """
-    citations = list(
-        Citation.objects.filter(Q(person=person) | Q(event__person=person)).select_related(
-            "source", "event__place"
-        )
-    )
-    for citation in citations:
-        # Le sujet est la personne déjà en mémoire : inutile de la recharger.
-        if citation.event_id:
-            citation.event.person = person
-        else:
-            citation.person = person
-    return citations
-
-
-def union_citations(union: Union) -> list[Citation]:
-    """Les citations qui appuient une union : celles qui la concernent directement et
-    celles de ses événements (mariage, divorce…), par ordre de saisie.
-
-    Comme :func:`person_citations`, en une requête.
-    """
-    citations = list(
-        Citation.objects.filter(Q(union=union) | Q(event__union=union)).select_related(
-            "source", "event__place"
-        )
-    )
-    for citation in citations:
-        if citation.event_id:
-            citation.event.union = union
-        else:
-            citation.union = union
-    return citations
 
 
 @dataclass(frozen=True)
