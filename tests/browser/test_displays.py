@@ -79,8 +79,6 @@ def test_page_fits_in_the_window(open_page, path, size):
 @pytest.mark.parametrize("size", SIZES)
 @pytest.mark.parametrize("path", graphs())
 def test_whole_drawing_is_visible(open_page, path, size):
-    if path == GRAPHS["frise"] and size[0] < 400:
-        pytest.skip("la frise ne resserre pas ses colonnes au point d'être illisible")
     page = open_page(path, size)
     show_all(page)
     page.wait_for_timeout(100)
@@ -150,6 +148,47 @@ def test_two_ctrl_clicks_tell_the_kinship(open_page, path):
 
     page.keyboard.press("Escape")
     expect(person(page, "Mère de Paul b")).to_have_css("opacity", "1")
+
+
+def boxes(page, selector):
+    return [item.bounding_box() for item in page.locator(selector).all()]
+
+
+def overlap(first, second) -> bool:
+    return (
+        first["x"] < second["x"] + second["width"]
+        and second["x"] < first["x"] + first["width"]
+        and first["y"] < second["y"] + second["height"]
+        and second["y"] < first["y"] + first["height"]
+    )
+
+
+@pytest.mark.parametrize("size", SIZES)
+def test_timeline_fills_the_window_and_the_box_hides_nobody(open_page, size):
+    page = open_page(GRAPHS["frise"], size)
+    graph = page.locator("[data-role=graph]").bounding_box()
+    assert graph["width"] == size[0]
+    assert graph["y"] + graph["height"] == size[1]
+
+    show_all(page)
+    page.wait_for_timeout(100)
+    # Sur téléphone, la boîte est repliée en un bouton.
+    selector = "[data-role=toggle]" if size[0] < 640 else "[data-role=box]"
+    (box,) = boxes(page, selector)
+    for bar in boxes(page, "[data-role=graph] [role=button] [data-shapes] > rect:first-child"):
+        assert not overlap(bar, box)
+
+
+def test_timeline_shows_all_beside_the_panel(open_page):
+    page = open_page(GRAPHS["frise"])
+    symbol(page, "Père de Paul").click()
+    panel = page.locator("[data-role=panel]")
+    expect(panel).to_be_visible()
+    show_all(page)
+    page.wait_for_timeout(100)
+    left = panel.bounding_box()["x"]
+    for bar in boxes(page, "[data-role=graph] [role=button] [data-shapes] > rect:first-child"):
+        assert bar["x"] + bar["width"] <= left
 
 
 @pytest.mark.parametrize("zoomed", [False, True], ids=["intact", "zoome"])
