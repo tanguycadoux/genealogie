@@ -42,10 +42,10 @@
 
     {% include "core/includes/map_controls.html" with whole_label="Toute la famille" %}
 
-    {% include "core/includes/minimap.html" only %}
-
-    {# Barre des années et décompte, en bas, au-dessus de l'attribution sur petit écran. #}
-    <div data-minimap-avoid class="glass-behind absolute bottom-7 left-3 right-3 z-10 flex flex-col gap-1 rounded-2xl border border-outline-variant py-2 pl-3 pr-2 text-sm text-on-surface-variant shadow-md sm:bottom-6 sm:right-auto sm:w-[36rem] sm:max-w-[calc(100%-1.5rem)]">
+    {# Bloc du bas à gauche : vue d'ensemble et zoom, puis barre des années, décompte et aide. #}
+    <div data-minimap-dock class="glass-behind absolute bottom-3 left-3 z-20 flex w-80 max-w-[calc(100%-1.5rem)] flex-col gap-1 rounded-2xl border border-outline-variant p-1 text-sm text-on-surface-variant shadow-md">
+      {% include "core/includes/minimap.html" only %}
+      <div class="flex flex-col gap-1 px-1">
       <div class="flex flex-wrap items-center gap-x-3" data-role="timebar" hidden>
         <p class="w-32 font-medium text-on-surface">
           <label for="migrations-annee">Année</label> :
@@ -70,7 +70,7 @@
         <div class="group shrink-0" data-role="help" hidden>
           {% include "components/help_button.html" with label="Aide sur les migrations" describedby="migrations-aide" only %}
           <div id="migrations-aide" role="tooltip"
-             class="help-bubble bottom-full right-0 mb-1 w-80 max-w-full">
+           class="help-bubble w-80 max-w-[calc(100vw-1.5rem)]">
             Chaque flèche relie deux lieux successifs d'une personne (naissance, mariage, résidences,
             décès) ; elle est d'autant plus épaisse que les déplacements sont nombreux, et les survoler
             dit qui et quand. Sans année choisie, chaque marqueur compte les personnes passées par ce
@@ -82,6 +82,7 @@
             montrées que sur toute la période.
           </div>
         </div>
+      </div>
       </div>
     </div>
   </div>

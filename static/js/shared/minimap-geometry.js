@@ -46,17 +46,17 @@ export function projection(bounds, size, { stretch = false, minSpan = 1, margin 
 }
 
 /**
- * Le cadre de la partie visible `viewport` (monde) dans la vignette, en pixels : coupé à
- * ses bords, et d'au moins `min` de côté, pour rester visible même quand la vue est
- * partie loin du dessin.
+ * Le cadre de la partie visible `viewport` (monde) dans la vignette, en pixels : borné à
+ * `inset` de ses bords, pour rester entier (coins arrondis compris), et d'au moins `min`
+ * de côté, pour rester visible même quand la vue est partie loin du dessin.
  */
-export function frameRect(view, viewport, size, min = 6) {
+export function frameRect(view, viewport, size, { min = 6, inset = 3 } = {}) {
   const [left, top] = view.toMap(viewport.x, viewport.y);
   const [right, bottom] = view.toMap(viewport.x + viewport.width, viewport.y + viewport.height);
   const clip = (from, to, max) => {
-    const start = Math.min(Math.max(from, 0), max - min);
-    const end = Math.max(Math.min(to, max), start + min);
-    return [start, Math.min(end, max) - start];
+    const start = Math.min(Math.max(from, inset), max - inset - min);
+    const end = Math.max(Math.min(to, max - inset), start + min);
+    return [start, end - start];
   };
   const [x, width] = clip(left, right, size.width);
   const [y, height] = clip(top, bottom, size.height);
@@ -79,31 +79,53 @@ export function marksTouch(marks, { x, y, k }, rect) {
 }
 
 /**
- * Place d'une boîte de taille `size` en bas à droite de la zone `area`, à côté de ce qui
- * y est déjà (`obstacles`, dans le repère de la zone) : devant chacun, le plus petit des
- * deux déplacements, vers la gauche ou vers le haut, qui la garde dans la zone.
- * Renvoie { right, bottom } : les distances aux bords de la zone.
+ * Distance au bas de la zone `area` d'un bloc { x, width, height } posé en bas, qui ne
+ * doit rien recouvrir : il monte au-dessus de chaque obstacle (dans le repère de la zone)
+ * qu'il toucherait, tant qu'il reste dans la zone.
  */
-export function cornerPlace(area, size, obstacles, gap = 12) {
-  let right = gap;
+export function clearBottom(area, box, obstacles, gap = 12) {
   let bottom = gap;
-  // Chaque tour écarte la boîte d'un obstacle, et ne la ramène jamais en arrière.
-  for (let turn = 0; turn <= obstacles.length; turn += 1) {
-    const box = {
-      x: area.width - right - size.width,
-      y: area.height - bottom - size.height,
-      width: size.width,
-      height: size.height,
-    };
-    const hit = obstacles.find((obstacle) => overlaps(box, obstacle));
+  // Chaque tour monte le bloc, au plus une fois par obstacle.
+  for (let turn = 0; turn < obstacles.length; turn += 1) {
+    const placed = { ...box, y: area.height - bottom - box.height };
+    const hit = obstacles.find((obstacle) => overlaps(placed, obstacle));
     if (!hit) break;
-    const left = area.width - hit.x + gap;
-    const up = area.height - hit.y + gap;
-    const fitsLeft = left + size.width <= area.width;
-    const fitsUp = up + size.height <= area.height;
-    if (fitsLeft && (!fitsUp || left - right < up - bottom)) right = left;
-    else if (fitsUp) bottom = up;
-    else break;
+    const above = area.height - hit.y + gap;
+    if (above + box.height > area.height) break;
+    bottom = above;
   }
-  return { right, bottom };
+  return bottom;
+}
+
+/**
+ * De combien déplacer le point { x, y } pour qu'il ne soit plus sous `block`, à `gap`
+ * près : au-dessus de lui ou à sa droite, au plus court, sans sortir de la partie libre
+ * `free` ({ left, width, height }). [0, 0] s'il n'est pas dessous, ou sans issue.
+ */
+export function stepAside({ x, y }, block, free, gap = 32) {
+  const right = block.x + block.width + gap;
+  const top = block.y - gap;
+  const under = x > block.x - gap && x < right && y > top && y < block.y + block.height + gap;
+  if (!under) return [0, 0];
+  const moves = [];
+  if (top >= gap) moves.push([0, top - y]);
+  if (right <= free.left + free.width - gap) moves.push([right - x, 0]);
+  moves.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+  return moves[0] ?? [0, 0];
+}
+
+/**
+ * Les marges d'un cadrage ({ paddingTopLeft, paddingBottomRight }, en [x, y]) réduites en
+ * proportion quand elles ne laisseraient pas `keep` pixels de la zone `size` : sans cela,
+ * des marges plus grandes que la zone feraient zoomer au maximum.
+ */
+export function capPadding(size, { paddingTopLeft, paddingBottomRight }, keep = 160) {
+  const [left, right] = shrink(paddingTopLeft[0], paddingBottomRight[0], size.width - keep);
+  const [top, bottom] = shrink(paddingTopLeft[1], paddingBottomRight[1], size.height - keep);
+  return { paddingTopLeft: [left, top], paddingBottomRight: [right, bottom] };
+}
+
+function shrink(start, end, room) {
+  const ratio = Math.min(1, Math.max(0, room) / (start + end || 1));
+  return [start * ratio, end * ratio];
 }

@@ -5,9 +5,10 @@
 // Le zoom ne change que l'échelle verticale (les années) : les colonnes gardent leur
 // largeur et le texte sa taille. « Tout voir » est le seul à resserrer les colonnes.
 //
-// La frise occupe la page ; la boîte des réglages (en bas à gauche) et le panneau de la
-// personne sont posés dessus. « Tout voir », « Personne centrale » et le cadrage d'un
-// chemin de parenté ou d'une personne se font à côté d'eux (freeArea, inset).
+// La frise occupe la page ; la boîte des réglages (en haut à gauche), le bloc de la vue
+// d'ensemble (en bas à gauche) et le panneau de la personne sont posés dessus. « Tout
+// voir », « Personne centrale » et le cadrage d'un chemin de parenté ou d'une personne se
+// font à côté d'eux (freeArea, measure, inset).
 //
 // Les couleurs viennent du thème, par les classes Tailwind : aucune couleur en dur ici.
 // Tailwind lit ce fichier : les classes doivent y être écrites en entier.
@@ -44,7 +45,8 @@ const PAN_STEP = 60;
 /**
  * Crée la vue dans `container` (élément positionné, qui contient déjà l'info-bulle).
  * `panel` et `controls`, facultatifs : le panneau de la personne et la boîte des réglages,
- * posés sur la frise, qui se cadre alors à côté. `minimap`, facultatif : la boîte de la vue
+ * posés sur la frise, qui se cadre alors à côté (`controls` : tout ce qui est en haut à
+ * gauche, bouton replié compris). `minimap`, facultatif : la boîte de la vue
  * d'ensemble (shared/minimap.js), où la frise se voit en entier, colonnes à leur taille.
  * Rappels : `onSelect(person, { add })` (`add` : avec Ctrl ou Cmd, pour la choisir dans un
  * lien de parenté), `onCenter(person)`, `onBackground()`, `onPeriod(from, to)` (années
@@ -95,6 +97,11 @@ export function createView(container, { tooltip, panelId, panel, controls, minim
   let frame = null;
   let selected = null;
   let uncovering = null;
+  // Marge au-dessus de la première année (plus grande quand « Tout voir » passe sous la
+  // boîte repliée).
+  let margin = TOP;
+  // Ce qui est posé à gauche de la frise, dans le repère de la zone (voir measure).
+  let blocks = [];
   // Chemin de parenté montré (voir showPath), ou null.
   let path = null;
 
@@ -120,30 +127,51 @@ export function createView(container, { tooltip, panelId, panel, controls, minim
   }
 
   /**
-   * Abscisse (après l'axe) à partir de laquelle une barre se voit : à droite de la boîte
-   * des réglages si la barre descend jusqu'à elle, avec le temps montré. Sur petit écran,
-   * la boîte est repliée (un simple bouton) ou ouverte sur presque toute la largeur : elle
-   * ne compte pas.
+   * Relève ce qui est posé à gauche de la frise : la boîte des réglages (ou son bouton) et
+   * le bloc de la vue d'ensemble. Une boîte ouverte sur presque toute la largeur ne compte
+   * pas. À appeler avant tout cadrage.
    */
-  function inset(bar) {
+  function measure() {
     const area = size();
-    const box = controls?.getBoundingClientRect();
-    if (!box?.width || box.width >= area.width / 2) return 8;
+    blocks = [controls?.getBoundingClientRect(), overview.rect()]
+      .filter((box) => box?.width && box.width < area.width * 0.7)
+      .map((box) => ({
+        x: box.left - area.left,
+        y: box.top - area.top,
+        width: box.width,
+        height: box.height,
+      }));
+  }
+
+  /** Un bloc peu haut (bouton replié, petit écran) : la frise passe au-dessous ou au-dessus. */
+  const isLow = (block) => block.height < size().height / 4;
+
+  /**
+   * Abscisse (après l'axe) à partir de laquelle une barre se voit : à droite des blocs
+   * qu'elle croise en hauteur, avec le temps montré. `among` : les blocs qui comptent.
+   */
+  function inset(bar, among = blocks) {
+    const top = TOP + (bar.top - view.year) * view.zoom;
     const bottom = TOP + (bar.bottom - view.year) * view.zoom;
-    return bottom > box.top - area.top ? box.right - area.left - AXIS + 4 : 8;
+    return Math.max(
+      8,
+      ...among
+        .filter((block) => top < block.y + block.height && bottom > block.y)
+        .map((block) => block.x + block.width - AXIS + 4),
+    );
   }
 
   /** Le plus petit `view.x` auquel aucune de ces barres n'est sous la boîte. */
-  const clearing = (bars) => Math.max(...bars.map((bar) => inset(bar) - columnX(bar.column)));
+  const clearing = (bars, among) => Math.max(...bars.map((bar) => inset(bar, among) - columnX(bar.column)));
 
   /**
    * Resserrement des colonnes pour que celles de `first` à `end` (exclue) tiennent dans
    * `room`, les barres `bars` restant à côté de la boîte des réglages.
    */
-  function squeeze(bars, first, end, room) {
+  function squeeze(bars, first, end, room, among) {
     const limits = bars
-      .filter((bar) => inset(bar) > 8)
-      .map((bar) => (room - 8 - inset(bar)) / ((end - bar.column) * COLUMN));
+      .filter((bar) => inset(bar, among) > 8)
+      .map((bar) => (room - 8 - inset(bar, among)) / ((end - bar.column) * COLUMN));
     return Math.max(MIN_COLUMN_SCALE, Math.min((room - 16) / ((end - first) * COLUMN), ...limits));
   }
 
@@ -159,7 +187,7 @@ export function createView(container, { tooltip, panelId, panel, controls, minim
     const { width } = size();
     // La hauteur libre : le bas de la frise peut remonter au-dessus d'une feuille.
     const { height } = freeArea();
-    const first = layout.minYear - TOP / view.zoom;
+    const first = layout.minYear - Math.max(TOP, margin - TOP) / view.zoom;
     const last = layout.maxYear - (height - 2 * TOP) / view.zoom;
     // La première année reste permise même sur une frise plus courte que la place (« Tout
     // voir » au-dessus de la vue d'ensemble).
@@ -457,6 +485,7 @@ export function createView(container, { tooltip, panelId, panel, controls, minim
 
   /** Amène les barres données dans la zone : colonnes resserrées et temps dézoomé au besoin. */
   function frameBars(bars) {
+    measure();
     const { width, height } = freeArea();
     if (!bars.length || !width || !height) return;
     const room = width - AXIS;
@@ -702,71 +731,87 @@ export function createView(container, { tooltip, panelId, panel, controls, minim
    */
   function home() {
     if (!layout) return;
+    measure();
+    const { width, height } = freeArea();
+    // Les blocs peu hauts se contournent en hauteur, les autres en largeur.
+    const low = blocks.filter(isLow);
+    const tall = blocks.filter((block) => !isLow(block));
+    const head = Math.max(TOP, ...low.filter((b) => b.y < height / 2).map((b) => b.y + b.height + 4));
+    const foot = Math.max(TOP, ...low.filter((b) => b.y >= height / 2 && b.y < height).map((b) => height - b.y + 4));
+    margin = head;
     view.columns = 1;
-    view.zoom = Math.max(2, fitZoom());
-    view.year = layout.minYear;
-    const room = freeArea().width - AXIS;
-    // Trop large : la personne centrale (et ses deux colonnes suivantes) contre le bord droit.
+    view.zoom = Math.max(2, (height - head - foot) / Math.max(1, layout.maxYear - layout.minYear));
+    view.year = layout.minYear - (head - TOP) / view.zoom;
+    const room = width - AXIS;
+    // Trop large : la personne centrale (et ses deux colonnes suivantes) contre le bord
+    // droit. Elle et ses parents ne passent pas sous un bloc.
     const last = Math.min(layout.columns, layout.rootColumn + 3);
+    const near = layout.bars.filter((bar) => bar.column >= layout.rootColumn - 2 && bar.column <= layout.rootColumn);
+    view.x = Math.max(
+      Math.min(clearing(layout.bars, tall), room - 8 - columnX(last)),
+      near.length ? clearing(near, tall) : 8 - columnX(layout.rootColumn),
+    );
     // Sur un écran étroit, la personne centrale passe avant : elle reste à l'écran.
-    view.x = Math.max(Math.min(clearing(layout.bars), room - 8 - columnX(last)), 8 - columnX(layout.rootColumn));
+    view.x = Math.min(view.x, room - columnX(layout.rootColumn + 1));
     schedule();
   }
 
-  /** Toute la frise dans une zone de `room` sur `height` (axe et marges exclus en largeur). */
-  function fitIn(room, height) {
-    view.zoom = Math.max(0.2, (height - 2 * TOP) / Math.max(1, layout.maxYear - layout.minYear));
-    view.year = layout.minYear;
-    view.columns = Math.min(1, squeeze(layout.bars, 0, layout.columns, room));
-    // Fenêtre trop étroite pour éviter la boîte, ou pour garder la marge de gauche à côté de
-    // la dernière barre (colonnes déjà au plus serré) : tout voir passe avant.
-    const x = Math.max(8, Math.min(clearing(layout.bars), room - 8 - columnX(layout.columns)));
+  /**
+   * Toute la frise entre les marges `head` et `foot`, sur `room` en largeur (axe exclu) ;
+   * `among` : les blocs à contourner par la droite.
+   */
+  function fitIn(room, height, head, foot, among) {
+    margin = head;
+    view.zoom = Math.max(0.2, (height - head - foot) / Math.max(1, layout.maxYear - layout.minYear));
+    view.year = layout.minYear - (head - TOP) / view.zoom;
+    view.columns = Math.min(1, squeeze(layout.bars, 0, layout.columns, room, among));
+    // Fenêtre trop étroite pour éviter les blocs, ou pour garder la marge de gauche à côté
+    // de la dernière barre (colonnes déjà au plus serré) : tout voir passe avant.
+    const x = Math.max(8, Math.min(clearing(layout.bars, among), room - 8 - columnX(layout.columns)));
     view.x = Math.max(0, Math.min(x, room - columnX(layout.columns - 1) - BAR - 12));
   }
 
-  /** Vrai si une barre passe sous `box` (dans le repère de la zone). */
-  function hides(box) {
+  /** Vrai si une barre passe sous un des blocs. */
+  function hides() {
     return layout.bars.some((bar) =>
-      overlaps(box, {
-        x: AXIS + view.x + columnX(bar.column),
-        y: TOP + (bar.top - view.year) * view.zoom,
-        width: COLUMN * view.columns,
-        height: (bar.bottom - bar.top) * view.zoom,
-      }),
+      blocks.some((block) =>
+        overlaps(block, {
+          x: AXIS + view.x + columnX(bar.column),
+          y: TOP + (bar.top - view.year) * view.zoom,
+          width: BAR + 12,
+          height: (bar.bottom - bar.top) * view.zoom,
+        }),
+      ),
     );
   }
 
   /**
-   * Toute la frise : la période entière et, s'il le faut, des colonnes resserrées. Si des
-   * barres passaient sous la vue d'ensemble, elle se serre au-dessus ou à côté d'elle,
-   * selon ce qui la laisse la plus grande.
+   * Toute la frise : la période entière et, s'il le faut, des colonnes resserrées. Deux
+   * façons d'éviter les blocs : passer à leur droite, ou entre ceux du haut et ceux du bas.
+   * Sans barre cachée, celle qui laisse la frise la plus grande l'emporte.
    */
   function fit() {
     if (!layout) return;
+    measure();
     const { width, height } = freeArea();
-    fitIn(width - AXIS, height);
+    const head = Math.max(TOP, ...blocks.filter((b) => b.y < height / 2).map((b) => b.y + b.height + 4));
+    const foot = Math.max(TOP, ...blocks.filter((b) => b.y >= height / 2 && b.y < height).map((b) => height - b.y + 4));
+    const ways = [[width - AXIS, height, TOP, TOP, blocks]];
+    if (height - head - foot > height / 2) ways.push([width - AXIS, height, head, foot, []]);
+    const score = (way) => {
+      fitIn(...way);
+      return (hides() ? 0 : 1e6) + view.zoom * view.columns;
+    };
+    const scores = ways.map(score);
+    fitIn(...ways[scores.indexOf(Math.max(...scores))]);
     touched = true;
     schedule();
-    const rect = overview.rect();
-    if (!rect) return;
-    const area = size();
-    const corner = { x: rect.left - area.left, y: rect.top - area.top, width: rect.width, height: rect.height };
-    if (!hides(corner)) return;
-    const parts = [
-      [width - AXIS, Math.min(height, corner.y)],
-      [Math.min(width, corner.x) - AXIS, height],
-    ];
-    const gain = (part) => {
-      fitIn(...part);
-      return view.zoom * view.columns;
-    };
-    const [above, beside] = parts.map(gain);
-    fitIn(...parts[above >= beside ? 0 : 1]);
   }
 
   /** Montre la période de l'année `from` à l'année `to`. */
   function showPeriod(from, to) {
     if (!layout || !(to > from)) return;
+    margin = TOP;
     view.zoom = Math.min(MAX_ZOOM, (freeArea().height - 2 * TOP) / (to - from));
     view.year = from;
     touched = true;
@@ -775,6 +820,7 @@ export function createView(container, { tooltip, panelId, panel, controls, minim
 
   /** Amène une barre dans la zone, sans changer le zoom. */
   function reveal(bar) {
+    measure();
     const { width, height } = freeArea();
     const visible = height / view.zoom;
     if (bar.top > view.year + visible * 0.9 || bar.bottom < view.year) view.year = bar.top - visible * 0.1;
@@ -788,6 +834,24 @@ export function createView(container, { tooltip, panelId, panel, controls, minim
   }
 
   /** Déplace le dessin juste assez pour que le panneau ne cache pas la personne choisie. */
+  /**
+   * De combien décaler la vue pour que le bloc du bas ne cache pas la barre choisie (de
+   * `left` à `right`, à partir de `top`) : [vers la droite] s'il reste de la place à côté
+   * du bloc, sinon [_, vers le haut]. Rien tant que son début se lit au-dessus du bloc.
+   */
+  function besideDock(left, right, top, height, free) {
+    const dock = overview.rect();
+    if (!dock) return [0, 0];
+    const box = size();
+    const block = { left: dock.left - box.left, right: dock.right - box.left, top: dock.top - box.top };
+    const under =
+      left < block.right && right > block.left && top + height > block.top &&
+      top < size().height && block.top - Math.max(top, TOP) < 40;
+    if (!under) return [0, 0];
+    const aside = block.right + 4 - left;
+    return left + aside < free.width - 40 ? [aside, 0] : [0, top - (block.top - 40)];
+  }
+
   function uncover() {
     const bar = layout?.bars.find((candidate) => candidate.person.id === selected && !candidate.repeat);
     if (!bar) return;
@@ -799,9 +863,10 @@ export function createView(container, { tooltip, panelId, panel, controls, minim
     // Seulement ce que le panneau couvre : une barre hors champ ailleurs y reste.
     const dx = free.width < area.width && left < area.width && right > free.width ? right - free.width : 0;
     const dy = free.height < area.height && top < area.height && top > free.height - 40 ? top - (free.height - 40) : 0;
-    if (!dx && !dy) return;
-    view.x -= dx;
-    view.year += dy / view.zoom;
+    const [ex, ey] = besideDock(left - dx, right - dx, top - dy, (bar.bottom - bar.top) * view.zoom, free);
+    if (!dx && !dy && !ex && !ey) return;
+    view.x += ex - dx;
+    view.year += (dy + ey) / view.zoom;
     touched = true;
     schedule();
   }
@@ -814,7 +879,7 @@ export function createView(container, { tooltip, panelId, panel, controls, minim
     else home();
   });
   observer.observe(container);
-  // La boîte des réglages change de hauteur (décompte) : la place libre avec elle.
+  // La boîte des réglages change de hauteur : la place libre avec elle.
   if (controls) observer.observe(controls);
 
   /** Dessine une disposition (résultat de layoutTimeline). */

@@ -62,11 +62,11 @@
 
     {% include "core/includes/map_controls.html" with whole_label="Tous les lieux" kinship=True %}
 
-    {% include "core/includes/minimap.html" only %}
-
-    {# Décompte des événements et aide, en bas à gauche, au-dessus de l'attribution sur petit écran. #}
-    <div data-minimap-avoid class="glass-behind absolute bottom-7 left-3 z-10 flex max-w-[calc(100%-1.5rem)] items-center gap-1 rounded-2xl border border-outline-variant py-1 pl-3 pr-1 text-sm text-on-surface-variant shadow-md sm:bottom-3 sm:max-w-lg">
-      <div>
+    {# Bloc du bas à gauche : vue d'ensemble et zoom, puis décompte et aide. #}
+    <div data-minimap-dock class="glass-behind absolute bottom-3 left-3 z-20 flex w-64 max-w-[calc(100%-1.5rem)] flex-col gap-1 rounded-2xl border border-outline-variant p-1 text-sm text-on-surface-variant shadow-md">
+      {% include "core/includes/minimap.html" only %}
+      <div class="flex items-center gap-1 pl-2">
+      <div class="min-w-0 flex-1">
         <p data-role="status" role="status" aria-live="polite"></p>
         <p class="text-error" data-role="tiles-status" role="status" hidden>
           Le fond de carte ne se charge pas (pas de connexion à Internet ?) ; les lieux restent affichés.
@@ -76,7 +76,7 @@
       <div class="group shrink-0" data-role="help" hidden>
         {% include "components/help_button.html" with label="Aide sur la carte" describedby="carte-aide" only %}
         <div id="carte-aide" role="tooltip"
-           class="help-bubble bottom-full left-0 mb-1 w-80 max-w-full">
+           class="help-bubble w-80 max-w-[calc(100vw-1.5rem)]">
           Chaque marqueur porte le nombre d'événements d'un lieu ; les lieux proches sont regroupés
           (cliquez sur un groupe pour zoomer). Un marqueur clair à bord en tirets est un lieu sans
           coordonnées précises, placé sur le lieu qui l'englobe. Cliquez sur un marqueur (ou Entrée
@@ -84,6 +84,7 @@
           lieux des personnes qui en relient deux ; le bouton en forme de chemin à côté d'un nom choisit
           la première, Ctrl+clic (Cmd sur Mac) sur lui la seconde. Un clic sur le fond ferme tout.
         </div>
+      </div>
       </div>
     </div>
   </div>

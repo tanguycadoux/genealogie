@@ -58,10 +58,11 @@
 {% block box_title %}{% if subject %}Réseau · {{ subject }}{% else %}Réseau entier{% endif %}{% endblock %}
 
 {% block search %}
-  <form class="relative flex items-center gap-1" role="search" data-role="search-form">
+  <form class="relative flex shrink-0 items-center gap-1" role="search" data-role="search-form">
     <label for="reseau-recherche" class="sr-only">Centrer sur une personne</label>
     {% include "components/search_field.html" with id="reseau-recherche" placeholder="Centrer sur une personne" role="search-input" class="mr-1 flex-1" only %}
-    <ul class="glass absolute left-0 right-0 top-full z-20 mt-1 flex max-h-72 flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant py-1 shadow-md"
+    {# Opaque : la liste peut recouvrir le bloc du bas, que le verre laisserait lire au travers. #}
+    <ul class="bg-surface absolute left-0 right-0 top-full z-20 mt-1 flex max-h-[min(18rem,calc(100dvh-14rem))] flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant py-1 shadow-md"
         data-role="search-results" aria-label="Personnes trouvées" hidden></ul>
   </form>
 {% endblock %}
@@ -77,26 +78,22 @@
   </div>
 {% endblock %}
 
-{% block corner_width %}sm:max-w-lg{% endblock %}
-
 {% block legend %}
-  <div class="flex flex-col gap-1 text-xs" data-role="legend">
-    <p class="flex items-center gap-2">
-      <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><rect x="-5" y="-5" width="10" height="10" class="fill-male-container stroke-male" stroke-width="1.5"/></svg>Homme
-      <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><circle r="5" class="fill-female-container stroke-female" stroke-width="1.5"/></svg>Femme
-      <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><path d="M0 -5.5 5.5 0 0 5.5 -5.5 0Z" class="fill-surface-container-high stroke-outline" stroke-width="1.5"/></svg>Inconnu
-    </p>
-    <p class="flex items-center gap-2">
-      <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><circle r="4" class="fill-none stroke-outline" stroke-width="1.5" stroke-dasharray="2 1.5"/></svg>D'autres proches hors du réseau
-    </p>
-    <p class="flex items-center gap-2">
-      <svg class="h-3 w-6" viewBox="0 0 24 12" aria-hidden="true"><line x1="0" y1="6" x2="24" y2="6" class="stroke-outline" stroke-width="1.5" stroke-dasharray="4 3"/></svg>Filiation non biologique
-    </p>
-  </div>
+  <p class="flex items-center gap-2">
+    <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><rect x="-5" y="-5" width="10" height="10" class="fill-male-container stroke-male" stroke-width="1.5"/></svg>Homme
+    <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><circle r="5" class="fill-female-container stroke-female" stroke-width="1.5"/></svg>Femme
+    <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><path d="M0 -5.5 5.5 0 0 5.5 -5.5 0Z" class="fill-surface-container-high stroke-outline" stroke-width="1.5"/></svg>Inconnu
+  </p>
+  <p class="flex items-center gap-2">
+    <svg class="size-3" viewBox="-6 -6 12 12" aria-hidden="true"><circle r="4" class="fill-none stroke-outline" stroke-width="1.5" stroke-dasharray="2 1.5"/></svg>D'autres proches hors du réseau
+  </p>
+  <p class="flex items-center gap-2">
+    <svg class="h-3 w-6" viewBox="0 0 24 12" aria-hidden="true"><line x1="0" y1="6" x2="24" y2="6" class="stroke-outline" stroke-width="1.5" stroke-dasharray="4 3"/></svg>Filiation non biologique
+  </p>
 {% endblock %}
 
 {% block status %}
-  <div>
+  <div class="flex-auto">
     <p data-role="status" role="status" aria-live="polite"></p>
     {# Échec d'enregistrement de la disposition : un message discret, le graphe reste utilisable. #}
     <p class="text-error empty:hidden" data-role="save-status" role="status" aria-live="polite"></p>
@@ -106,7 +103,7 @@
 {% block help %}
   {% include "components/help_button.html" with label="Aide sur le réseau" describedby="reseau-aide" only %}
   <div id="reseau-aide" role="tooltip"
-       class="help-bubble bottom-full left-0 mb-1 w-80 max-w-[calc(100vw-1.5rem)] sm:w-[30rem]">
+       class="help-bubble w-80 sm:w-[30rem] block max-w-[calc(100vw-1.5rem)]">
       Cliquez sur une personne (ou Entrée au clavier) pour afficher son résumé et mettre en
       évidence ses proches ; double-cliquez (ou « Centrer le réseau ici ») pour centrer le
       réseau sur elle. Échap ou un clic sur le fond ferme le résumé
@@ -114,7 +111,7 @@
       personnes donne leur lien de parenté ; le lien ouvert, un clic change la première
       personne, un Ctrl+clic la seconde. Survolez une personne
       pour voir ses dates. Molette ou pincement pour zoomer, glisser le fond pour se
-      déplacer (ou passer par la vue d'ensemble, en bas à droite). L'année en cours est au centre : plus une personne est née il y a longtemps,
+      déplacer (ou passer par la vue d'ensemble, en bas à gauche). L'année en cours est au centre : plus une personne est née il y a longtemps,
       plus elle en est loin (un cercle tous les 50 ans). Glissez une personne pour réorganiser
       le graphe : relâchée, elle retrouve sa place parmi ses proches, vers le cercle de son
       année. La disposition est enregistrée et partagée par tous les réseaux.

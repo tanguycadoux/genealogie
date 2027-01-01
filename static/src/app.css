@@ -94,11 +94,11 @@
 }
 
 /*
- * Bulle d'aide, montrée au survol du (?) ou quand il a le focus (le conteneur porte
- * « group ») ; sa place et sa taille restent dans le gabarit.
+ * Bulle d'aide ou de légende du bloc en bas à gauche, au-dessus de son bouton : montrée au
+ * survol ou au focus (le conteneur porte « group ») ; sa largeur reste dans le gabarit.
  */
 @utility help-bubble {
-  @apply glass invisible absolute rounded-xl border border-outline-variant p-3 shadow-md group-hover:visible group-focus-within:visible;
+  @apply glass scroll-inset invisible absolute bottom-full left-0 z-30 mb-1 max-h-[calc(100dvh-var(--dock-space,0px)-6rem)] overflow-y-auto rounded-xl border border-outline-variant p-3 shadow-md group-hover:visible group-focus-within:visible;
 }
 
 /*

@@ -53,125 +53,104 @@
   Vous pouvez chercher une personne et parcourir sa famille de fiche en fiche.
 {% endblock %}
 
-{% block display %}{% with prefix="frise" center_label="Centrer la frise ici" %}{{ block.super }}{% endwith %}{% endblock %}
+{# Boîte et bloc du bas commencent après l'axe des années. #}
+{% block display %}{% with prefix="frise" center_label="Centrer la frise ici" position="left-16 max-w-[calc(100%-4.75rem)]" toggle_class="shrink-0" %}{{ block.super }}{% endwith %}{% endblock %}
 
-{% block before_controls %}
-  {% include "core/includes/minimap.html" only %}
+{% block box_title %}{% if subject %}Frise · {{ subject }}{% else %}Frise{% endif %}{% endblock %}
+
+{% block search %}
+  <form class="relative flex shrink-0 items-center" role="search" data-role="search-form">
+    <label for="frise-recherche" class="sr-only">Centrer sur une personne</label>
+    {% include "components/search_field.html" with id="frise-recherche" placeholder="Centrer sur une personne" role="search-input" class="flex-1" only %}
+    {# Opaque : la liste peut recouvrir le bloc du bas, que le verre laisserait lire au travers. #}
+    <ul class="bg-surface absolute left-0 right-0 top-full z-20 mt-1 flex max-h-[min(18rem,calc(100dvh-14rem))] flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant py-1 shadow-md"
+        data-role="search-results" aria-label="Personnes trouvées" hidden></ul>
+  </form>
 {% endblock %}
 
-{% block controls %}
-  {% comment %}
-  Boîte des réglages ; sur petit écran, repliée en un bouton loupe, qui reste en bas (la boîte
-  s'ouvre au-dessus de lui). En bas à gauche : la
-  frise descend en diagonale, ce coin est libre. Elle commence après l'axe des années.
-  {% endcomment %}
-  <div class="absolute bottom-3 left-16 z-20 flex max-h-[calc(100%-1.5rem)] max-w-[calc(100%-4.75rem)] flex-col justify-end gap-2" data-role="controls" hidden>
-    {% include "core/includes/box_toggle.html" with controls="frise-commandes" class="order-last shrink-0" %}
-    {# Fenêtre très basse : la boîte défile plutôt que d'en sortir. #}
-    <div id="frise-commandes" data-role="box" data-minimap-avoid
-         class="glass-behind relative hidden min-h-0 w-80 max-w-full flex-col gap-2 rounded-2xl border border-outline-variant p-2 shadow-md sm:flex [@media(max-height:34rem)]:overflow-y-auto [@media(max-height:34rem)]:scroll-inset">
-      <div class="px-2">
-        <h1 class="text-lg font-medium" data-role="title">{% if subject %}Frise · {{ subject }}{% else %}Frise{% endif %}</h1>
-        <p class="text-sm text-on-surface-variant empty:hidden" data-role="dates">{% if subject %}{{ subject|lifespan }}{% endif %}</p>
-      </div>
-      <form class="relative flex items-center" role="search" data-role="search-form">
-        <label for="frise-recherche" class="sr-only">Centrer sur une personne</label>
-        {% include "components/search_field.html" with id="frise-recherche" placeholder="Centrer sur une personne" role="search-input" class="flex-1" only %}
-        {# La boîte est en bas : la liste s'ouvre vers le haut. #}
-        <ul class="glass absolute bottom-full left-0 right-0 z-20 mb-1 flex max-h-72 flex-col overflow-y-auto scroll-inset rounded-xl border border-outline-variant py-1 shadow-md"
-            data-role="search-results" aria-label="Personnes trouvées" hidden></ul>
-      </form>
+{% block settings %}
+  <div class="flex gap-4 px-2">
+    {% include "core/includes/generations_sliders.html" with prefix="frise" %}
+  </div>
 
-      <div class="flex gap-4 px-2">
-        {% include "core/includes/generations_sliders.html" with prefix="frise" %}
-      </div>
+  <form class="flex items-center justify-between gap-2 pl-2 text-sm font-medium text-on-surface-variant" data-role="period" aria-label="Zoom sur une période">
+    <label class="flex items-center gap-2">De
+      <input type="number" min="1" max="9999" step="1" required data-role="period-from" aria-label="De l'année"
+             class="h-9 w-20 rounded-full border border-outline bg-surface px-3 text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+    </label>
+    <label class="flex items-center gap-2">à
+      <input type="number" min="1" max="9999" step="1" required data-role="period-to" aria-label="à l'année"
+             class="h-9 w-20 rounded-full border border-outline bg-surface px-3 text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+    </label>
+    {% include "components/icon_button.html" with label="Voir cette période" icon="date_range" type="submit" only %}
+  </form>
 
-      <form class="flex items-center justify-between gap-2 pl-2 text-sm font-medium text-on-surface-variant" data-role="period" aria-label="Zoom sur une période">
-        <label class="flex items-center gap-2">De
-          <input type="number" min="1" max="9999" step="1" required data-role="period-from" aria-label="De l'année"
-                 class="h-9 w-20 rounded-full border border-outline bg-surface px-3 text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-        </label>
-        <label class="flex items-center gap-2">à
-          <input type="number" min="1" max="9999" step="1" required data-role="period-to" aria-label="à l'année"
-                 class="h-9 w-20 rounded-full border border-outline bg-surface px-3 text-on-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
-        </label>
-        {% include "components/icon_button.html" with label="Voir cette période" icon="date_range" type="submit" only %}
-      </form>
-
-      <div class="flex items-center justify-between gap-2 pl-2">
-        <label class="flex h-10 items-center gap-2 text-sm font-medium text-on-surface-variant">
-          <input type="checkbox" data-role="partners" class="size-4 accent-primary"{% if mount.partners == "oui" %} checked{% endif %}>
-          Conjoints
-        </label>
-        <div class="flex">
-          <span data-role="root">{% include "components/icon_button.html" with label="Personne centrale" icon="center_focus_strong" only %}</span>
-        </div>
-      </div>
-      <span data-role="kinship-open" class="self-start">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="text" only %}</span>
-
-      {# Décompte et aide, au bas de la boîte. #}
-      <div class="flex items-center justify-between gap-2 border-t border-outline-variant pl-2 pt-2 text-sm text-on-surface-variant">
-        <p data-role="status" role="status" aria-live="polite"></p>
-        {# Légende et aide, montrées au survol du (?) ou quand il a le focus (clic, toucher, Tab). #}
-        <div class="group shrink-0" data-role="help" hidden>
-          {% include "components/help_button.html" with label="Légende et aide" describedby="frise-aide" only %}
-          {# Placée d'après la boîte (et non le bouton), pour ne pas déborder à droite. #}
-          <div id="frise-aide" role="tooltip"
-               class="help-bubble bottom-10 left-0 z-30 flex max-h-[min(30rem,calc(100dvh-10rem))] w-[36rem] max-w-[calc(100vw-4.75rem)] flex-col gap-2 overflow-y-auto scroll-inset">
-          <ul class="flex flex-wrap gap-x-4 gap-y-1" aria-label="Légende">
-            <li class="flex items-center gap-1">
-              <svg class="size-3" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" class="fill-male"/></svg>Homme
-            </li>
-            <li class="flex items-center gap-1">
-              <svg class="size-3" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" class="fill-female"/></svg>Femme
-            </li>
-            <li class="flex items-center gap-1">
-              <svg class="size-3" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" class="fill-outline"/></svg>Sexe inconnu
-            </li>
-            <li class="flex items-center gap-1">
-              <svg class="h-5 w-3" viewBox="0 0 12 20" aria-hidden="true"><rect x="2" width="8" height="5" class="fill-outline" opacity="0.25"/><rect x="2" y="5" width="8" height="5" class="fill-outline" opacity="0.6"/><rect x="2" y="10" width="8" height="10" class="fill-outline"/></svg>Dégradé : date approchée
-            </li>
-            <li class="flex items-center gap-1">
-              <svg class="h-5 w-3" viewBox="0 0 12 20" aria-hidden="true"><path d="M2.5 0V10M9.5 0V10" class="stroke-outline" stroke-dasharray="3 3"/><rect x="2" y="10" width="8" height="10" class="fill-outline"/></svg>Bords en tirets : « avant » ou « après »
-            </li>
-            <li class="flex items-center gap-1">
-              <svg class="h-5 w-3" viewBox="0 0 12 20" aria-hidden="true"><rect x="2" width="8" height="9" class="fill-outline"/><path d="M6 10V20" class="stroke-outline" stroke-width="2" stroke-dasharray="2 4"/></svg>Pointillés : date inconnue ; †? : décès connu, sans date
-            </li>
-            <li class="flex items-center gap-1">
-              <svg class="h-5 w-3" viewBox="0 0 12 20" aria-hidden="true"><rect x="2" width="8" height="20" class="fill-outline"/></svg>Barre pleine jusqu'à aujourd'hui : aucun décès connu, donc en vie
-            </li>
-            <li class="flex items-center gap-1">
-              <svg class="h-5 w-3" viewBox="0 0 12 20" aria-hidden="true"><rect x="2" y="1" width="8" height="18" class="fill-none stroke-outline" stroke-width="1.5" stroke-dasharray="2 4"/></svg>Aucune date
-            </li>
-            <li class="flex items-center gap-1">
-              <svg class="h-3 w-6" viewBox="0 0 24 12" aria-hidden="true"><path d="M0 6H24" class="stroke-primary" stroke-width="2"/><path d="M12 1 17 6 12 11 7 6Z" class="fill-primary"/></svg>Mariage (tirets : date inconnue)
-            </li>
-            <li class="flex items-center gap-1">
-              <svg class="h-3 w-6" viewBox="0 0 24 12" aria-hidden="true"><path d="M0 6H24" class="stroke-outline" stroke-width="1.5" stroke-dasharray="6 4"/></svg>Filiation adoptive, d'accueil ou autre (pointillés : inconnue)
-            </li>
-          </ul>
-          <p>
-            Le temps descend : les ascendants sont au-dessus, à gauche de la personne centrale
-            (ses parents juste avant elle), les descendants au-dessous, à droite. Un trait part d'un
-            parent à la naissance de chaque enfant, avec un point sur la barre de l'autre parent ;
-            les enfants sont rangés du plus jeune au plus âgé. Molette ou pincement pour zoomer sur le temps, glisser pour se déplacer, ou passer par la vue d'ensemble en bas à droite (au
-            clavier : flèches, plus et moins). Cliquez sur une personne (ou Entrée) pour afficher
-            son résumé ; double-cliquez (ou « Centrer la frise ici ») pour centrer la frise sur elle.
-            Ctrl+clic (Cmd sur Mac) sur deux personnes donne leur lien de parenté ; le lien
-            ouvert, un clic change la première personne, un Ctrl+clic la seconde. Échap ou un
-            clic sur le fond ferme le résumé et le lien.
-          </p>
-          </div>
-        </div>
-      </div>
+  <div class="flex items-center justify-between gap-2 pl-2">
+    <label class="flex h-10 items-center gap-2 text-sm font-medium text-on-surface-variant">
+      <input type="checkbox" data-role="partners" class="size-4 accent-primary"{% if mount.partners == "oui" %} checked{% endif %}>
+      Conjoints
+    </label>
+    <div class="flex">
+      <span data-role="root">{% include "components/icon_button.html" with label="Personne centrale" icon="center_focus_strong" only %}</span>
     </div>
   </div>
+  <span data-role="kinship-open" class="self-start">{% include "components/button.html" with label="Lien de parenté" icon="route" variant="text" only %}</span>
 {% endblock %}
 
-{# La vue d'ensemble précède la boîte ; pas de boîte à part en bas à gauche. #}
-{% block after_controls %}{% endblock %}
+{% block legend_width %}w-80 max-w-[calc(100vw-4.75rem)]{% endblock %}
 
-{% block corner %}{% endblock %}
+{% block legend %}
+  <ul class="flex flex-wrap gap-x-4 gap-y-1" aria-label="Légende">
+    <li class="flex items-center gap-1">
+      <svg class="size-3" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" class="fill-male"/></svg>Homme
+    </li>
+    <li class="flex items-center gap-1">
+      <svg class="size-3" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" class="fill-female"/></svg>Femme
+    </li>
+    <li class="flex items-center gap-1">
+      <svg class="size-3" viewBox="0 0 12 12" aria-hidden="true"><rect width="12" height="12" class="fill-outline"/></svg>Sexe inconnu
+    </li>
+    <li class="flex items-center gap-1">
+      <svg class="h-5 w-3" viewBox="0 0 12 20" aria-hidden="true"><rect x="2" width="8" height="5" class="fill-outline" opacity="0.25"/><rect x="2" y="5" width="8" height="5" class="fill-outline" opacity="0.6"/><rect x="2" y="10" width="8" height="10" class="fill-outline"/></svg>Dégradé : date approchée
+    </li>
+    <li class="flex items-center gap-1">
+      <svg class="h-5 w-3" viewBox="0 0 12 20" aria-hidden="true"><path d="M2.5 0V10M9.5 0V10" class="stroke-outline" stroke-dasharray="3 3"/><rect x="2" y="10" width="8" height="10" class="fill-outline"/></svg>Bords en tirets : « avant » ou « après »
+    </li>
+    <li class="flex items-center gap-1">
+      <svg class="h-5 w-3" viewBox="0 0 12 20" aria-hidden="true"><rect x="2" width="8" height="9" class="fill-outline"/><path d="M6 10V20" class="stroke-outline" stroke-width="2" stroke-dasharray="2 4"/></svg>Pointillés : date inconnue ; †? : décès connu, sans date
+    </li>
+    <li class="flex items-center gap-1">
+      <svg class="h-5 w-3" viewBox="0 0 12 20" aria-hidden="true"><rect x="2" width="8" height="20" class="fill-outline"/></svg>Barre pleine jusqu'à aujourd'hui : aucun décès connu, donc en vie
+    </li>
+    <li class="flex items-center gap-1">
+      <svg class="h-5 w-3" viewBox="0 0 12 20" aria-hidden="true"><rect x="2" y="1" width="8" height="18" class="fill-none stroke-outline" stroke-width="1.5" stroke-dasharray="2 4"/></svg>Aucune date
+    </li>
+    <li class="flex items-center gap-1">
+      <svg class="h-3 w-6" viewBox="0 0 24 12" aria-hidden="true"><path d="M0 6H24" class="stroke-primary" stroke-width="2"/><path d="M12 1 17 6 12 11 7 6Z" class="fill-primary"/></svg>Mariage (tirets : date inconnue)
+    </li>
+    <li class="flex items-center gap-1">
+      <svg class="h-3 w-6" viewBox="0 0 24 12" aria-hidden="true"><path d="M0 6H24" class="stroke-outline" stroke-width="1.5" stroke-dasharray="6 4"/></svg>Filiation adoptive, d'accueil ou autre (pointillés : inconnue)
+    </li>
+  </ul>
+{% endblock %}
+
+{% block help %}
+  {% include "components/help_button.html" with label="Aide sur la frise" describedby="frise-aide" only %}
+  <div id="frise-aide" role="tooltip"
+       class="help-bubble w-[36rem] flex max-w-[calc(100vw-4.75rem)] flex-col gap-2">
+    <p>
+      Le temps descend : les ascendants sont au-dessus, à gauche de la personne centrale
+      (ses parents juste avant elle), les descendants au-dessous, à droite. Un trait part d'un
+      parent à la naissance de chaque enfant, avec un point sur la barre de l'autre parent ;
+      les enfants sont rangés du plus jeune au plus âgé. Molette ou pincement pour zoomer sur le temps, glisser pour se déplacer, ou passer par la vue d'ensemble en bas à gauche (au
+      clavier : flèches, plus et moins). Cliquez sur une personne (ou Entrée) pour afficher
+      son résumé ; double-cliquez (ou « Centrer la frise ici ») pour centrer la frise sur elle.
+      Ctrl+clic (Cmd sur Mac) sur deux personnes donne leur lien de parenté ; le lien
+      ouvert, un clic change la première personne, un Ctrl+clic la seconde. Échap ou un
+      clic sur le fond ferme le résumé et le lien.
+    </p>
+  </div>
+{% endblock %}
 
 {% block panel_links %}
   {% url "core:tree" as tree_url %}

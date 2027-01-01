@@ -111,7 +111,7 @@ function start(mount) {
     tooltip: ui.tooltip,
     panelId: role("panel")?.id,
     panel: role("panel"),
-    controls: ui.box,
+    controls: ui.controls,
     minimap: role("minimap"),
     onSelect: (person, { add }) => choose(person, add),
     onCenter: center,
