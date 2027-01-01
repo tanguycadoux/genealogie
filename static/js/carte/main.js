@@ -17,60 +17,46 @@
 // dans toute la base (la lignée affichée ne les contient pas forcément). Les deux
 // personnes sont dans l'adresse (?de=, ?a=). Changer de lignée ferme le lien.
 
+import { getJSON } from "../shared/api.js";
 import { setUpBox } from "../shared/box.js";
-import { ApiError, getJSON, urlFor } from "../shared/api.js";
-import { depthSetting, labelDepth, showDepthSlider } from "../shared/depth.js";
-import { createKinshipTool, readKinship, writeKinship } from "../shared/kinship.js";
+import {
+  createLoader,
+  createStore,
+  forEachMount,
+  integer,
+  onEscape,
+  plural,
+  readConfig,
+  reportError,
+  roles,
+  statusWriter,
+} from "../shared/display.js";
+import { createKinshipTool, readKinship, restoreKinship, writeKinship } from "../shared/kinship.js";
 import { setUpSearch } from "../shared/search.js";
+import { bindLineage, createLineageHeader, lineageQuery, lineageUi, lineageUrl, readLineage } from "./lineage.js";
 import { createPanel } from "./panel.js";
 import { placesOfPersons, placesWithEvents } from "./places.js";
 import { createView } from "./view.js";
 
-for (const mount of document.querySelectorAll("[data-carte]")) {
-  start(mount);
-}
-
-/** Entier lu dans un attribut data-* ; null s'il est vide ou invalide. */
-function integer(value) {
-  const number = Number.parseInt(value ?? "", 10);
-  return Number.isNaN(number) ? null : number;
-}
-
-/** « 1 événement », « 3 événements ». */
-function plural(count, word) {
-  return `${count} ${word}${count > 1 ? "s" : ""}`;
-}
+forEachMount("carte", start);
 
 function start(mount) {
   const config = {
-    api: mount.dataset.api,
-    search: mount.dataset.search,
+    ...readConfig(mount),
     tiles: mount.dataset.tiles,
-    personUrl: mount.dataset.personUrl,
-    pageUrl: mount.dataset.pageUrl,
-    wholeUrl: mount.dataset.wholeUrl,
-    allGenerations: integer(mount.dataset.allGenerations),
-    kinship: mount.dataset.kinship,
-    person: mount.dataset.personApi,
     pathEventLimit: integer(mount.dataset.pathEventLimit),
   };
-  const role = (name) => mount.querySelector(`[data-role="${name}"]`);
+  const { role, button } = roles(mount);
   const ui = {
-    title: role("title"),
+    ...lineageUi(role),
     controls: role("controls"),
     status: role("status"),
     tilesStatus: role("tiles-status"),
     map: role("map"),
     help: role("help"),
-    lineage: role("lineage"),
-    branch: role("branch"),
-    generations: role("generations"),
-    generationsValue: role("generations-value"),
-    whole: role("whole"),
     toggle: role("toggle"),
     box: role("box"),
-    toggleName: role("toggle-name"),
-    kinshipOpen: role("kinship-open")?.querySelector("button"),
+    kinshipOpen: button("kinship-open"),
     searchForm: role("search-form"),
     searchInput: role("search-input"),
     searchResults: role("search-results"),
@@ -81,15 +67,18 @@ function start(mount) {
   ui.controls?.removeAttribute("hidden");
   ui.map.removeAttribute("hidden");
   ui.help?.removeAttribute("hidden");
+  const setStatus = statusWriter(ui.status);
+  const loader = createLoader(mount, setStatus);
+  const header = createLineageHeader(mount, ui, "Carte");
 
-  let state = {
-    person: integer(mount.dataset.person),
-    branch: mount.dataset.branch || null,
-    generations: integer(mount.dataset.generations),
-    place: integer(new URLSearchParams(location.search).get("lieu")),
-    ...readKinship(location.search),
-  };
-  let request = null;
+  const store = createStore(
+    {
+      ...readLineage(mount),
+      place: integer(new URLSearchParams(location.search).get("lieu")),
+      ...readKinship(location.search),
+    },
+    pageUrl,
+  );
   let places = new Map();
   // La lignée chargée : ses lieux et son décompte, montrés sans lien de parenté.
   let base = { list: [], status: "" };
@@ -99,12 +88,6 @@ function start(mount) {
   let everythingData = null;
   // Vrai quand la carte montre les lieux d'un chemin.
   let onPath = false;
-  // Noms connus des personnes choisies (titre d'une carte sans événement localisé).
-  const names = new Map();
-  if (state.person !== null) names.set(state.person, mount.dataset.personName);
-  const titleSuffix = document.title.includes(" · ")
-    ? document.title.slice(document.title.lastIndexOf(" · "))
-    : "";
 
   const view = createView(ui.map, {
     tiles: config.tiles,
@@ -135,8 +118,7 @@ function start(mount) {
   const kinship = createKinshipTool(role, config, {
     onChange: () => draw(),
     onState: (people) => {
-      state = { ...state, ...people };
-      history.replaceState(state, "", pageUrl(state));
+      store.replace(people);
       showSelection(false);
     },
     onSelect: (person) => showPerson(person),
@@ -164,7 +146,7 @@ function start(mount) {
       const first = kinship.isOpen() ? kinship.state().de : null;
       if (first === null) {
         panel?.showBlank();
-        if (state.place !== null) showSelection(false);
+        if (store.state.place !== null) showSelection(false);
         kinship.pick(person);
       } else if (!add) {
         kinship.set({ de: person.id, a: null }, { notify: true });
@@ -192,45 +174,32 @@ function start(mount) {
 
   /** Change de lignée (recherche, réglages) : le lien de parenté, qui la masquait, se ferme. */
   function explore(changes) {
-    const next = { ...state, ...changes, place: null, de: null, a: null };
     // La nouvelle entrée d'abord : fermer l'outil réécrit l'entrée courante, et « Précédent »
     // doit retrouver le lien.
-    navigate(next);
+    store.push({ ...changes, place: null, de: null, a: null });
+    load();
     kinship?.close();
   }
 
-  function pageUrl({ person, branch, generations, place, de, a }) {
-    const params = new URLSearchParams();
-    if (person !== null) {
-      if (branch !== null) params.set("branche", branch);
-      if (generations !== null) params.set("generations", generations);
-    }
-    if (place !== null) params.set("lieu", place);
-    writeKinship(params, { de, a });
-    const url = person === null ? config.wholeUrl : urlFor(config.pageUrl, person);
-    return params.size ? `${url}?${params}` : url;
-  }
-
-  /** Va vers un nouvel état : nouvelle entrée de l'historique, puis chargement. */
-  function navigate(next) {
-    state = next;
-    history.pushState(state, "", pageUrl(state));
-    load();
+  function pageUrl(next) {
+    return lineageUrl(config, next, (params) => {
+      if (next.place !== null) params.set("lieu", next.place);
+      writeKinship(params, next);
+    });
   }
 
   /** Sélectionne un lieu (null : ferme le panneau), sans nouvelle entrée d'historique. */
   function select(placeId, { focus = false } = {}) {
-    state = { ...state, place: placeId };
-    history.replaceState(state, "", pageUrl(state));
+    store.replace({ place: placeId });
     showSelection(focus);
   }
 
   function showSelection(focus) {
-    const entry = state.place !== null ? places.get(state.place) : null;
-    view.select(entry ? state.place : null);
+    const entry = store.state.place !== null ? places.get(store.state.place) : null;
+    view.select(entry ? store.state.place : null);
     if (entry) {
       panel?.show(entry, { focus });
-      view.keepVisible(state.place, role("panel"));
+      view.keepVisible(store.state.place, role("panel"));
     } else if (kinship?.isOpen()) {
       panel?.showBlank();
     } else {
@@ -257,13 +226,12 @@ function start(mount) {
     // Un lieu sélectionné absent de la nouvelle carte est oublié (sauf si un chemin est
     // encore attendu : il peut l'avoir).
     const waiting = !ids && Boolean(kinship?.state().a) && !kinship.result();
-    if (state.place !== null && !places.has(state.place) && !waiting) {
-      state = { ...state, place: null };
-      history.replaceState(state, "", pageUrl(state));
+    if (store.state.place !== null && !places.has(store.state.place) && !waiting) {
+      store.replace({ place: null });
     }
     showSelection(false);
     view.render(list, role("panel"));
-    view.select(places.has(state.place) ? state.place : null);
+    view.select(places.has(store.state.place) ? store.state.place : null);
     setStatus(ids ? pathStatus(ids, list) : base.status);
   }
 
@@ -275,8 +243,7 @@ function start(mount) {
       draw();
     } catch (error) {
       everything = null;
-      setStatus(error instanceof ApiError ? error.message : "Les lieux du chemin n'ont pas pu être affichés.", true);
-      if (!(error instanceof ApiError)) console.error(error);
+      reportError(setStatus, error, "Les lieux du chemin n'ont pas pu être affichés.");
     }
   }
 
@@ -296,40 +263,6 @@ function start(mount) {
     return text;
   }
 
-  function setStatus(text, isError = false) {
-    if (!ui.status) return;
-    ui.status.textContent = text;
-    ui.status.classList.toggle("text-error", isError);
-    ui.status.classList.toggle("text-on-surface-variant", !isError);
-  }
-
-  /** Titre et réglages d'après la réponse (null : en cas d'erreur). */
-  function showHeader(data) {
-    const root = data?.persons.find((person) => person.id === state.person);
-    // Une personne sans aucun événement localisé n'est pas dans la réponse : son nom
-    // reste celui que la page ou la recherche a déjà donné.
-    const name = root?.display_name ?? (state.person !== null ? names.get(state.person) : null);
-    if (root) names.set(root.id, root.display_name);
-    // Dans la page, le nom suffit ; sans personne, le titre n'est lu que par les lecteurs
-    // d'écran (l'en-tête montre déjà « Carte »).
-    if (ui.title) {
-      ui.title.textContent = name ?? "Carte";
-      ui.title.className = name ? "px-2 text-lg font-medium" : "sr-only";
-    }
-    if (ui.toggleName) ui.toggleName.textContent = name ?? "";
-    document.title = `${name ? `Carte · ${name}` : "Carte"}${titleSuffix}`;
-    if (ui.lineage) ui.lineage.hidden = state.person === null;
-    if (ui.whole) ui.whole.hidden = state.person === null;
-    if (ui.branch) ui.branch.value = state.branch ?? "";
-    if (ui.generations && data?.filter) {
-      showDepthSlider(ui.generations, ui.generationsValue, {
-        setting: state.generations,
-        known: data.filter.depth,
-        all: "toutes",
-      });
-    }
-  }
-
   function statusText({ summary }, count) {
     const parts = [`${plural(summary.located, "événement")} sur ${count} lieu${count > 1 ? "x" : ""}`];
     if (summary.approximate) parts.push(`dont ${summary.approximate} en position approchée`);
@@ -347,82 +280,46 @@ function start(mount) {
   }
 
   /** Charge et dessine la carte de l'état courant ; annule un chargement en cours. */
-  async function load() {
-    request?.abort();
-    request = new AbortController();
-    const { signal } = request;
-    const current = state;
-    mount.setAttribute("aria-busy", "true");
-    setStatus("Chargement de la carte…");
-    try {
-      const data = await getJSON(
-        config.api,
-        current.person === null
-          ? {}
-          : {
-              personne: current.person,
-              branche: current.branch,
-              generations: current.generations ?? config.allGenerations,
-              profondeur: true,
-            },
-        { signal },
-      );
-      const list = placesWithEvents(data);
-      base = { list, status: statusText(data, list.length) };
-      showHeader(data);
-      // Un chemin de parenté déjà trouvé reste affiché.
-      show(everythingData ? pathIds() : null);
-      // Sinon les événements de toute la base restent à charger.
-      if (!everythingData) draw();
-    } catch (error) {
-      if (error.name === "AbortError") return;
-      places = new Map();
-      base = { list: [], status: "" };
-      onPath = false;
-      view.render([]);
-      showSelection(false);
-      showHeader(null);
-      setStatus(error instanceof ApiError ? error.message : "La carte n'a pas pu être affichée.", true);
-      if (!(error instanceof ApiError)) console.error(error);
-    } finally {
-      if (!signal.aborted) mount.removeAttribute("aria-busy");
-    }
+  function load() {
+    const current = store.state;
+    return loader.run({
+      loading: "Chargement de la carte…",
+      failure: "La carte n'a pas pu être affichée.",
+      onError: () => {
+        places = new Map();
+        base = { list: [], status: "" };
+        onPath = false;
+        view.render([]);
+        showSelection(false);
+        header.show(null, store.state);
+      },
+      work: async (signal) => {
+        const data = await getJSON(config.api, lineageQuery(config, current), { signal });
+        const list = placesWithEvents(data);
+        base = { list, status: statusText(data, list.length) };
+        header.show(data, store.state);
+        // Un chemin de parenté déjà trouvé reste affiché.
+        show(everythingData ? pathIds() : null);
+        // Sinon les événements de toute la base restent à charger.
+        if (!everythingData) draw();
+      },
+    });
   }
 
-  // Précédent et suivant du navigateur.
-  window.addEventListener("popstate", (event) => {
-    if (!event.state || !("person" in event.state)) return;
-    state = { place: null, de: null, a: null, ...event.state };
-    // Le lien de parenté suit l'entrée d'historique.
-    if (kinship) {
-      const { de, a } = state;
-      if (de === null && a === null) kinship.close();
-      else kinship.set({ de, a });
-    }
+  // Le lien de parenté suit l'entrée d'historique.
+  store.onBack({ place: null, de: null, a: null }, (state) => {
+    restoreKinship(kinship, state);
     load();
   });
 
-  // Échap ferme le panneau (sauf dans la liste de recherche, qui gère sa propre Échap).
-  mount.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape" || (state.place === null && !kinship?.isOpen())) return;
-    if (ui.searchForm?.contains(event.target)) return;
-    // composedPath : la liste d'une recherche a pu retirer l'élément visé entre-temps.
-    if (event.composedPath().includes(role("kinship"))) return;
-    clear();
+  onEscape(mount, {
+    searchForm: ui.searchForm,
+    kinship: role("kinship"),
+    isOpen: () => store.state.place !== null || Boolean(kinship?.isOpen()),
+    close: () => clear(),
   });
 
-  ui.branch?.addEventListener("change", () => {
-    explore({ branch: ui.branch.value || null });
-  });
-  ui.generations?.addEventListener("input", () => {
-    labelDepth(ui.generations, ui.generationsValue, "toutes");
-  });
-  ui.generations?.addEventListener("change", () => {
-    explore({ generations: depthSetting(ui.generations) });
-  });
-  ui.whole?.querySelector("button")?.addEventListener("click", () => {
-    explore({ person: null });
-  });
+  bindLineage(ui, explore);
 
   const openBox = setUpBox(ui.toggle, ui.box, () => ui.searchInput?.focus());
 
@@ -435,16 +332,16 @@ function start(mount) {
   });
 
   setUpSearch(config, ui, (person) => {
-    names.set(person.id, person.display_name);
+    header.remember(person);
     openBox(false);
     explore({ person: person.id });
   });
 
-  history.replaceState(state, "", location.href);
-  kinship?.set({ de: state.de, a: state.a });
+  store.start();
+  kinship?.set({ de: store.state.de, a: store.state.a });
   showSelection(false);
   load().then(() => {
     // Lien partagé avec ?lieu= : le marqueur est sorti de son groupe.
-    if (state.place !== null) view.reveal(state.place);
+    if (store.state.place !== null) view.reveal(store.state.place);
   });
 }

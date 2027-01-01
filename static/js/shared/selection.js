@@ -5,7 +5,7 @@
 //
 // Module partagé : il n'importe aucun affichage.
 
-import { createKinshipTool } from "./kinship.js";
+import { createKinshipTool, restoreKinship } from "./kinship.js";
 
 /**
  * Branche la sélection et l'outil « lien de parenté ». `find(name)` trouve un élément
@@ -151,12 +151,7 @@ export function createSelection(
       if (!kinship?.isAiming()) clear();
     },
     /** Précédent et suivant du navigateur : le lien suit l'entrée d'historique. */
-    restore() {
-      if (!kinship) return;
-      const { de, a } = store.state;
-      if (de === null && a === null) kinship.close();
-      else kinship.set({ de, a });
-    },
+    restore: () => restoreKinship(kinship, store.state),
     /** Échap : y a-t-il quelque chose à fermer ? */
     isOpen: () => store.state.selection !== null || Boolean(kinship?.isOpen()),
     element: () => find("kinship"),
