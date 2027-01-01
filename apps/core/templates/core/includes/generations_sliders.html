@@ -1,0 +1,9 @@
+{% comment %}
+Curseurs des générations d'ascendants et de descendants (arbre et frise). Paramètre :
+prefix, préfixe des identifiants. Lit « mount ».
+{% endcomment %}<div class="flex min-w-0 flex-1 flex-col">
+  {% include "components/range.html" with id=prefix|add:"-ascendants" label="Ascendants" role="ancestors" min=mount.min_generations max=mount.max_generations value=mount.ancestors start=mount.max_generations empty_label="tous" only %}
+</div>
+<div class="flex min-w-0 flex-1 flex-col">
+  {% include "components/range.html" with id=prefix|add:"-descendants" label="Descendants" role="descendants" min=mount.min_generations max=mount.max_generations value=mount.descendants start=mount.max_generations empty_label="tous" only %}
+</div>

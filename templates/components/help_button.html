@@ -1,0 +1,8 @@
+{% comment %}
+Le « (?) » d'une aide ou d'une légende. La bulle, qui suit le bouton, prend la classe
+help-bubble (static/src/app.css) et l'identifiant describedby ; le conteneur des deux porte
+« group ». Paramètres : label (nom accessible), describedby.
+{% endcomment %}<button type="button" aria-label="{{ label }}" aria-describedby="{{ describedby }}"
+        class="flex rounded-full p-1 hover:bg-surface-container-high">
+  {% include "components/icon.html" with name="help" class="text-lg/none" only %}
+</button>

@@ -1,0 +1,10 @@
+{% extends "components/nav_menu.html" %}
+{% comment %}
+Les deux cartes, dans un menu (leurs fonds arrondis, en retrait, restent dans ses coins).
+{% endcomment %}
+{% block items %}
+  {% url 'core:map' as map_url %}
+  {% url 'core:migrations' as migrations_url %}
+  <li>{% include "nav/menu_link.html" with href=map_url icon="location_on" label="Lieux" views="map map_person" %}</li>
+  <li>{% include "nav/menu_link.html" with href=migrations_url icon="route" label="Migrations" views="migrations migrations_person" %}</li>
+{% endblock %}

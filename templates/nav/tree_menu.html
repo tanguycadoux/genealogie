@@ -1,0 +1,29 @@
+{% extends "components/nav_menu.html" %}
+{% comment %}
+Les vues de l'arbre, dans un menu comme les cartes. Depuis la page de l'arbre, les liens
+gardent la personne centrale, et son module (static/js/arbre/) change de vue sans recharger
+la page ; il déplace alors data-active.
+{% endcomment %}
+{% block items %}
+  {% url 'core:tree' as tree_url %}
+  {% with view=request.resolver_match.url_name %}
+  <li>
+    <a href="{% if view == 'tree_person' %}{{ request.path }}{% else %}{{ tree_url }}{% endif %}" data-tree-view="arbre"
+       class="flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-on-surface not-data-active:hover:bg-surface-container-high data-active:bg-secondary-container data-active:text-on-secondary-container"
+       {% if view == 'tree' or view == 'tree_person' %}{% if request.GET.vue != 'eventail' %} data-active{% endif %}{% endif %}
+       {% if request.path == tree_url and request.GET.vue != 'eventail' %} aria-current="page"{% endif %}>
+      {% include "components/icon.html" with name="account_tree" class="text-lg/none" only %}
+      Arbre classique
+    </a>
+  </li>
+  <li>
+    <a href="{% if view == 'tree_person' %}{{ request.path }}{% else %}{{ tree_url }}{% endif %}?vue=eventail" data-tree-view="eventail"
+       class="flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-on-surface not-data-active:hover:bg-surface-container-high data-active:bg-secondary-container data-active:text-on-secondary-container"
+       {% if view == 'tree' or view == 'tree_person' %}{% if request.GET.vue == 'eventail' %} data-active{% endif %}{% endif %}
+       {% if request.path == tree_url and request.GET.vue == 'eventail' %} aria-current="page"{% endif %}>
+      {% include "components/icon.html" with name="donut_large" class="text-lg/none" only %}
+      Éventail
+    </a>
+  </li>
+  {% endwith %}
+{% endblock %}

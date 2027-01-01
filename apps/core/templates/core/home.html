@@ -25,7 +25,7 @@
           <p class="text-sm text-on-surface-variant">
             {% if more %}Les {{ search_limit }} premières personnes trouvées : précisez la recherche pour voir les autres.{% else %}{{ results|length }} personne{{ results|length|pluralize }} trouvée{{ results|length|pluralize }}.{% endif %}
           </p>
-          <ul class="flex flex-col divide-y divide-outline-variant rounded-xl border border-outline-variant bg-surface-container-low">
+          <ul class="card flex flex-col divide-y divide-outline-variant">
             {% for person in results %}
               <li class="flex flex-col gap-0.5 px-4 py-3 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
                 <span>{% include "core/includes/person_link.html" with person=person only %}</span>

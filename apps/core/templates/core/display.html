@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% comment %}
+Cadre des affichages en pleine page : la page tient dans la fenêtre, et le point de montage
+fournit un message sans JavaScript. Blocs :
+  mount           attributs data-* du point de montage ;
+  noscript_text   ce qui manque sans JavaScript et quoi faire ;
+  noscript_links  boutons proposés à la place ;
+  display         le dessin et ce qui est posé dessus.
+{% endcomment %}
+
+{# La page tient dans la fenêtre : le dessin prend la hauteur restante, sans défilement de la page. #}
+{% block body_class %}flex h-dvh flex-col overflow-hidden{% endblock %}
+{# Sans marge autour : le dessin va jusqu'aux bords. #}
+{% block main_class %}flex min-h-0 w-full flex-1 flex-col overflow-y-auto{% endblock %}
+
+{% block content %}
+  <section class="flex min-h-0 flex-1 flex-col" {% block mount %}{% endblock %}>
+    <noscript>
+      <div class="card m-4 flex flex-col gap-3 p-5">
+        <p>{% block noscript_text %}{% endblock %}</p>
+        <div class="flex flex-wrap gap-2">
+          {% block noscript_links %}
+            {% url "core:home" as home_url %}
+            {% include "components/button.html" with label="Rechercher une personne" icon="search" href=home_url only %}
+          {% endblock %}
+        </div>
+      </div>
+    </noscript>
+
+    <div class="relative flex min-h-0 flex-1 flex-col">
+      {% block display %}{% endblock %}
+    </div>
+  </section>
+{% endblock %}

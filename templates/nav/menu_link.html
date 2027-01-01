@@ -1,0 +1,8 @@
+{% comment %}
+Lien d'un menu de la navigation. Paramètres : href, icon, label, views (comme nav_link.html).
+{% endcomment %}<a href="{{ href }}"
+   class="flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium {% if request.resolver_match.url_name in views.split %}bg-secondary-container text-on-secondary-container{% else %}text-on-surface hover:bg-surface-container-high{% endif %}"
+   {% if request.path == href %}aria-current="page"{% endif %}>
+  {% include "components/icon.html" with name=icon class="text-lg/none" only %}
+  {{ label }}
+</a>

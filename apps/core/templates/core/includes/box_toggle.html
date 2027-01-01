@@ -1,0 +1,9 @@
+{% comment %}
+Bouton loupe qui replie la boîte des commandes sur petit écran (static/js/shared/box.js).
+Paramètres : controls (identifiant de la boîte), class (facultatif). Lit « subject ».
+{% endcomment %}<button type="button" data-role="toggle" aria-controls="{{ controls }}" aria-expanded="false" aria-label="Recherche et réglages"
+        class="glass flex h-11 min-w-11 items-center justify-center gap-2 self-start rounded-full border border-outline-variant px-3 text-primary shadow-md sm:hidden{% if class %} {{ class }}{% endif %}">
+  {% include "components/icon.html" with name="search" class="text-xl/none" only %}
+  {# Nom de la personne centrale, visible quand la boîte est repliée. #}
+  <span class="truncate text-sm font-medium text-on-surface empty:hidden" data-role="toggle-name">{% if subject %}{{ subject }}{% endif %}</span>
+</button>
